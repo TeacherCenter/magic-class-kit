@@ -1,0 +1,78 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { join } = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { projects, code, allowed } = require('./backup.cjs');
+
+function fixture(t) {
+  const base = fs.realpathSync(fs.mkdtempSync(join(require('node:os').tmpdir(),'kit-test-')));
+  t.after(() => fs.rmSync(base,{recursive:true,force:true}));
+  const cfg = { library:join(base,'library'), drive:join(base,'drive'), folderId:'school',
+    repo:join(base,'app'),origin:join(base,'remote.git') };
+  for(const key of ['library','drive','repo']) fs.mkdirSync(cfg[key]);
+  return cfg;
+}
+const save = rev => JSON.stringify({rev,library:{projects:[{id:'test',name:'test',pages:[{items:[]}]}]}});
+test('Drive retries offline, verifies the folder, skips unchanged copies and protects valid saves',t=>{
+  const cfg = fixture(t);
+  const file=join(cfg.library,'Saved work.json'), dest=join(cfg.drive,'Automatic','Saved work.json');
+  fs.mkdirSync(join(cfg.library,'Daily copies'));
+  const day='Daily copies/2026-12-25.json';
+  fs.writeFileSync(join(cfg.library,day),save('day'));
+  fs.writeFileSync(file,save('first'));
+  fs.writeFileSync(join(cfg.library,'unrelated.json'),'private');
+  const sync = last => projects(cfg,last,()=>'school');
+  assert.throws(()=>projects(cfg,{},()=>'personal'),/identity/);
+  assert.throws(()=>projects(cfg,{},()=>{throw Error('offline')}),/offline/);
+  assert(!fs.existsSync(dest));
+  const first=sync();
+  assert.equal(first.changed,2);
+  assert.equal(sync(first).changed,0);
+  assert(!fs.existsSync(join(cfg.drive,'Automatic','unrelated.json')));
+  fs.writeFileSync(file,'{"library":');
+  assert.throws(()=>sync(first));
+  fs.writeFileSync(file,'{}');
+  assert.throws(()=>sync(first));
+  assert.equal(fs.readFileSync(dest,'utf8'),save('first'));
+  fs.writeFileSync(file,save('newer'));
+  const next=sync(first);
+  assert.equal(next.changed,1);
+  assert.equal(fs.readFileSync(dest,'utf8'),save('newer'));
+  fs.writeFileSync(join(cfg.library,day),save('other'));
+  assert.throws(()=>sync(next),/recovery day differs/);
+  assert.equal(fs.readFileSync(join(cfg.drive,'Automatic',day),'utf8'),save('day'));
+  assert.equal(fs.readFileSync(file,'utf8'),save('newer'));
+});
+test('Git checkpoints survive offline runs, keep the index intact and exclude private files',t=>{
+  const cfg=fixture(t);
+  const git=(...args)=>execFileSync('git',args,{cwd:cfg.repo,encoding:'utf8'}).trim();
+  git('init','-q','-b','main');
+  git('config','user.name','Local test');
+  git('config','user.email','test@example.invalid');
+  git('remote','add','origin',cfg.origin);
+  fs.mkdirSync(join(cfg.repo,'studio'));
+  const edit = (file,s)=>fs.writeFileSync(join(cfg.repo,file),s);
+  const js='studio/studio.js';
+  for (const f of [js,'studio/desktop.cjs','Magic Class Kit.html']) edit(f,'first');
+  git('add','.'); git('commit','-qm','first');
+  cfg.base=git('rev-parse','HEAD');
+  edit('Saved work.json',save('private'));
+  edit('studio/private.js','new-file');
+  edit(js,'staged'); git('add',js); edit(js,'working');
+  assert.throws(()=>code(cfg));
+  const queued=git('rev-parse','mac-backups');
+  git('init','-q','--bare',cfg.origin);
+  edit(js,'newer');
+  const next=code(cfg);
+  assert.equal(git('rev-parse','mac-backups^'),queued);
+  assert.equal(git('show','mac-backups:'+js),'newer');
+  assert.equal(git('show',':'+js),'staged');
+  assert.equal(git('rev-parse','HEAD'),cfg.base);
+  assert.equal(git('ls-tree','--name-only','-r','mac-backups'),git('ls-tree','--name-only','-r','HEAD'));
+  assert.equal(code(cfg,next).pushed,next.pushed);
+  edit(js,'gh'+'p_'+'a'.repeat(37));
+  assert.throws(()=>code(cfg,next),/credential/);
+  assert.equal(git('rev-parse','mac-backups'),next.pushed);
+  for(const f of ['backups/one.js','.env','Saved work.json','studio/.env.js','studio/node_modules/tool.js']) assert(!allowed(f));
+});

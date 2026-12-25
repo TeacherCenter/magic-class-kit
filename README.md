@@ -4,7 +4,7 @@ The Mac app lives in [studio](studio/README.md). The standalone [Magic Class Kit
 
 ## Restoring the editor
 
-Download the repository ZIP from GitHub and unzip it, or clone it with Git. Choose `main` for the latest saved code. The tags `before-update-2`, `update-2` and `update-3` preserve the editor at three earlier checkpoints. Each includes the standalone HTML, source, built-in artwork and Mac packaging files.
+Download the repository ZIP from GitHub and unzip it, or clone it with Git. Choose `main` for reviewed code. The [mac-backups branch](https://github.com/TeacherCenter/magic-class-kit/tree/mac-backups) contains automatic work-in-progress checkpoints and may include unfinished edits. The tags `before-update-2`, `update-2` and `update-3` preserve the editor at three earlier checkpoints. Each includes the standalone HTML, source, built-in artwork and Mac packaging files.
 
 To check a copy without touching the installed app, open its standalone HTML in Chrome. The standalone file and desktop app have separate project libraries. An empty library in the standalone file is expected.
 
@@ -15,6 +15,23 @@ To rebuild from the repository root with Node.js, run `(cd studio && node build.
 This repository holds the application code, built-in art, tests and documentation. Projects, user uploads, local recovery folders, credentials and pre-update app bundles stay out of Git. The desktop app stores projects under `~/Magic Class Kit/`. Keep a separate copy of that folder or use **Back up everything** in the app.
 
 When saving a code change, rebuild the HTML, check the changes with `git status` and `git diff`, and stage the intended source and build files. Review `git diff --cached --stat` for personal data before committing. Push the reviewed commit with `git push origin main` and verify that the commit appears on GitHub. Saving an activity inside the app does not trigger a Git push.
+
+## Automatic Mac backups
+
+Two independent background jobs run at login and periodically while the Mac is awake and the user is signed in. They retry on later runs after a failure. The installed copy of [the backup script](tools/backup.cjs), local settings and the two status reports are in `~/Library/Application Support/Magic Class Kit/Backups/`. The scripts run outside the app, so reinstalling the app does not replace the settings.
+
+| Job | Interval | What to look for |
+| --- | --- | --- |
+| Projects | 2 minutes | School Drive → My Drive → Magic Class Kit Backups → Automatic → Saved work.json and Daily copies |
+| Code | 5 minutes | GitHub → mac-backups → commit history |
+
+The project job checks the school folder's identity, validates the library and verifies each write locally. Drive for desktop handles cloud uploads and may need time to catch up. The latest copy updates in place. Dated daily copies stay on Drive when the app rotates its local copies. The initial dated snapshot is separate. No job deletes cloud history.
+
+To recover work, quit the editor and keep a copy of the entire current `~/Magic Class Kit` folder first. Download the chosen file, then copy it to `~/Magic Class Kit/Saved work.json` and reopen the app. If restoring a daily copy, use the same destination name. The editor can merge changes with existing browser data. Check the projects and version history before discarding anything.
+
+The code job reads the working versions of approved application paths already committed on `main`. It leaves staging, local edits and `main` intact. Commit new source files to include them. Checkpoints can contain work in progress. Rebuild from source if the generated HTML is older. Each changed tree is saved locally before upload. If the push fails, later runs retry without force-pushing. The private key, machine configuration and classroom saves stay out of the repository.
+
+For troubleshooting, read `Code status.txt` and `Projects status.txt` in the local settings folder. The jobs are `local.magicclasskit.backup.code` and `local.magicclasskit.backup.projects` in `~/Library/LaunchAgents`. If the project or Drive account moves, check the paths in the local settings before resuming. Run `node --test tools/backup.test.cjs` for isolated tests.
 
 ## Chrome extension
 
