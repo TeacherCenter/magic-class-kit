@@ -2018,22 +2018,33 @@ document.onkeydown = (e) => {
     }
   }
 };
-function portable(project) {
-  let media = {};
-  for (let p of project.pages)
-    for (let o of p.items)
-      for (let key of [
-        o.font,
-        ...(o.runs || []).map((m) => m.font),
-        o.clickSound,
-        o.dropSound,
-        o.overSound,
-      ])
-        if (library.media[key]) media[key] = library.media[key];
-  let assets = {};
-  for (let p of project.pages)
-    for (let k of [p.bg, ...p.items.flatMap((o) => [o.asset, o.reverse])])
-      if (library.assets[k]) assets[k] = library.assets[k];
+// A daily project's history is part of the restored project, including media
+// that was removed from current pages. Single-project export stays unchanged.
+// One dependency walker for portable export and merge protection.
+function projectMediaKeys(project, versions = [], keys = { assets: new Set(), media: new Set() }) {
+  for (const p of [project, ...(Array.isArray(versions) ? versions.map((v) => v?.p) : [])])
+    for (const page of Array.isArray(p?.pages) ? p.pages : []) {
+      if (!page || !Array.isArray(page.items)) continue;
+      for (const key of [page.bg, ...page.items.flatMap((o) => o ? [o.asset, o.reverse] : [])])
+        if (typeof key === "string" && key) keys.assets.add(key);
+      for (const o of page.items) {
+        if (!o) continue;
+        for (const key of [
+          o.font,
+          ...(Array.isArray(o.runs) ? o.runs.map((m) => m?.font) : []),
+          o.clickSound, o.dropSound, o.overSound,
+        ])
+          if (typeof key === "string" && key) keys.media.add(key);
+      }
+    }
+  return keys;
+}
+function portable(project, versions = []) {
+  const keys = projectMediaKeys(project, versions), assets = {}, media = {};
+  for (const key of keys.assets)
+    if (Object.hasOwn(library.assets, key)) assets[key] = library.assets[key];
+  for (const key of keys.media)
+    if (Object.hasOwn(library.media, key)) media[key] = library.media[key];
   return { project, assets, media };
 }
 function projectFile() {
@@ -2057,8 +2068,42 @@ const mapParts = ["assets", "media", "names", "filing", "trash"],
   listParts = ["projects", "folders", "kits", "motionPresets", "projectFolders"],
   setParts = ["favorites", "recent", "favoriteFaces"],
   deskParts = ["folder", "star", "template", "trashed"];
-function signatures(lib) {
-  const out = { desks: {}, sets: {} };
+const immutableVersionText = new WeakMap();
+// Keep recovery-history media protected until that recovery is durably saved.
+// One 409 can perform two merges; an aborted save can retry the same recovery.
+const recoveryMediaPending = new Set();
+function freezeVersion(value) {
+  if (value && typeof value === "object") {
+    if (!Array.isArray(value) && Object.prototype.toString.call(value) !== "[object Object]")
+      throw Error("Unusual version data");
+    for (const child of Object.values(value)) freezeVersion(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+function historySignature(desk, cacheHistory = true) {
+  const versions = desk?.versions || [];
+  if (!Array.isArray(versions)) return JSON.stringify(versions);
+  return "[" + Array.from(versions, (v, i) => {
+    if (!v || typeof v !== "object") return JSON.stringify(v) ?? "null";
+    const cached = immutableVersionText.get(v);
+    if (cached !== undefined) return cached;
+    const text = JSON.stringify(v);
+    if (!cacheHistory) return text ?? "null";
+    // History is never edited in place: new versions are copied, restored
+    // activities get a fresh copy, and merging replaces/reorders wrappers.
+    // Clone before freezing so even malformed aliased history cannot freeze
+    // the live project. Unusual non-JSON data falls back to uncached text.
+    try {
+      const snapshot = freezeVersion(structuredClone(v));
+      versions[i] = snapshot;
+      immutableVersionText.set(snapshot, text);
+    } catch {}
+    return text ?? "null";
+  }).join(",") + "]";
+}
+function signatures(lib, cacheHistory = true) {
+  const out = { desks: {}, sets: {}, purges: mergedPurges(lib.purgedProjects) };
   // Picture data never changes under a key, so leave it out of the comparison.
   for (let part of mapParts)
     out[part] = new Map(
@@ -2071,6 +2116,11 @@ function signatures(lib) {
     out[part] = new Map(
       (lib[part] || []).map((x) => [x.id, JSON.stringify(x)]),
     );
+  // Keep exact history signatures as well as project contents. Reuse the
+  // already serialized project instead of serializing its pages twice.
+  out.projectStates = new Map([...out.projects].map(([id, serialized]) => [
+    id, "[" + serialized + "," + historySignature(lib.desks?.[id], cacheHistory) + "]",
+  ]));
   for (let [id, d] of Object.entries(lib.desks || {}))
     out.desks[id] = Object.fromEntries(deskParts.map((f) => [f, d[f]]));
   for (let part of setParts) out.sets[part] = [...(lib[part] || [])];
@@ -2101,17 +2151,101 @@ function mergeVersions(mine, theirs) {
     .sort((a, b) => b.date - a.date)
     .filter((v) => v.label || ++auto <= 10);
 }
+// Permanent deletion is by ID, not by absence from an older snapshot.
+// Tombstones survive browser and Mac-file synchronization. Explicit import and
+// daily restore already assign fresh project IDs, so they remain intentional.
+function mergedPurges(mine = {}, theirs = {}) {
+  const result = new Map();
+  for (const source of [mine, theirs])
+    for (const [key, at] of Object.entries(source || {}))
+      if (typeof at === "number" && Number.isFinite(at) && at > 0)
+        result.set(key, Math.max(result.get(key) || 0, at));
+  return Object.fromEntries(result);
+}
+// Store the exact project and its saved history, not a library-wide revision.
+function diskBaselineFor(checkpoint, rev) {
+  return checkpoint?.rev === rev && checkpoint?.projects instanceof Map ? checkpoint.projects : null;
+}
+function diskProjectSignatures(lib) {
+  return new Map((lib?.projects || []).map((p) => [
+    p.id, projectState(p, lib.desks?.[p.id], false),
+  ]));
+}
+function projectState(p, desk = {}, cacheHistory = true) {
+  return "[" + JSON.stringify(p) + "," + historySignature(desk, cacheHistory) + "]";
+}
+function existingPurgeRecovery(old, state) {
+  return library.projects.find((p) => {
+    const r = library.desks[p.id]?.purgeRecovery;
+    return p.id !== old && r?.id === old && r.state === state;
+  });
+}
+function recoverPurgedProject(p, reason = "unsaved edits", d = library.desks[p.id] || {}, state = projectState(p, d)) {
+  const old = p.id;
+  d ||= {};
+  p.id = uid();
+  p.name = (p.name || "Untitled") + " · recovered " + reason;
+  // All recovery paths (merge, detached editor, last-second note) protect
+  // history-only media until the new identity is committed.
+  recoveryMediaPending.add(p.id);
+  library.desks[p.id] = {
+    ...d, trashed: undefined,
+    // Exact provenance prevents a retry from making another identical copy.
+    purgeRecovery: { id: old, state },
+    versions: (d.versions || []).map((v) => ({ ...v, p: { ...v.p, id: p.id } })),
+  };
+  if (p === project) {
+    library.current = p.id;
+    priorDraft = JSON.stringify(p);
+    // Undo snapshots of the old identity must not later revive that ID.
+    historyStack = [];
+    future = [];
+  }
+  return p;
+}
 // Three-way merge: what this tab changed since the last sync wins, everything
 // else follows the stored copy. If both changed one project, keep both.
-function mergeLibrary(theirs) {
+function mergeLibrary(theirs, { recoverUnknown = false, purgeBaseline = null, incomingRecoveryReason = "unseen edits" } = {}) {
   const mine = signatures(library),
-    other = signatures(theirs),
+    // Incoming IDB copies are transient. Cache only survivors in the live
+    // result; do not clone/freeze every incoming history on each merge.
+    other = signatures(theirs, false),
     base = baseSigs || signatures({}),
     live = idleEditor();
   let heldProject = null,
     changed = false,
-    currentChanged = false;
+    currentChanged = false,
+    removedCurrent = false,
+    recovered = 0, repairedCurrent = false, freshAfterDamage = false;
   const conflicts = [];
+  const previousPurges = library.purgedProjects || {};
+  const purges = (library.purgedProjects = mergedPurges(previousPurges, theirs.purgedProjects));
+  // Drop old copies even when a recovered daily snapshot still contains them.
+  // A genuinely locally edited survivor receives a new identity instead.
+  library.projects = library.projects.filter((p) => {
+    if (!Object.hasOwn(purges, p.id)) return true;
+    const old = p.id;
+    const oldState = mine.projectStates.get(old);
+    const localChange = purgeBaseline
+      ? oldState !== purgeBaseline.get(old)
+      : baseSigs ? oldState !== base.projectStates.get(old) : false;
+    const busy = p === project && !live;
+    const unknown = !purgeBaseline && !baseSigs && recoverUnknown;
+    if (!Object.hasOwn(previousPurges, old) && (localChange || busy || unknown)) {
+      // A rollback/retry can encounter the exact same original again. Never
+      // discard a live gesture; otherwise keep just one recovered identity.
+      if (busy || !existingPurgeRecovery(old, oldState)) {
+        recoverPurgedProject(p, localChange ? "unsaved edits" : unknown ? "unverified copy" : "open copy");
+        if (p === project && live) currentChanged = true;
+        recovered++;
+        changed = true;
+        return true;
+      }
+    }
+    if (p === project) removedCurrent = true;
+    changed = true;
+    return false;
+  });
   const choose = (part, id) => {
     const m = mine[part].get(id),
       t = other[part].get(id),
@@ -2124,6 +2258,29 @@ function mergeLibrary(theirs) {
     const own = new Map((library[part] || []).map((x) => [x.id, x])),
       list = [];
     for (let x of theirs[part] || []) {
+      if (part === "projects" && Object.hasOwn(purges, x.id)) {
+        // A local deletion might not yet have reached another tab/profile.
+        // Keep its independently edited copy under a fresh ID, never under
+        // the permanently deleted one. Only a known pre-delete baseline can
+        // establish unseen content; an already acknowledged purge has no
+        // baseline entry and cannot revive from an older daily snapshot.
+        const old = x.id, incomingState = other.projectStates.get(old);
+        const prior = purgeBaseline || (baseSigs && !Object.hasOwn(base.purges, old) ? base.projectStates : null);
+        const knownEdit = prior?.has(old) && incomingState !== prior.get(old);
+        // A pre-upgrade already-diverged browser has no disk baseline at
+        // all. Preserve an ambiguous incoming copy, never its original ID.
+        // A *known* baseline lacking the ID is different: skip that stale
+        // copy, because the deletion was already acknowledged.
+        const unknown = !purgeBaseline && !baseSigs && recoverUnknown;
+        if (Object.hasOwn(previousPurges, old) &&
+            !Object.hasOwn(theirs.purgedProjects || {}, old) && (knownEdit || unknown) &&
+            !existingPurgeRecovery(old, incomingState)) {
+          list.push(recoverPurgedProject(copy(x), unknown ? "unverified copy" : incomingRecoveryReason, copy(theirs.desks?.[old] || {}), incomingState));
+          recovered++;
+          changed = true;
+        }
+        continue;
+      }
       const local = own.get(x.id),
         pick = choose(part, x.id);
       own.delete(x.id);
@@ -2146,9 +2303,18 @@ function mergeLibrary(theirs) {
         list.push(local);
       }
     }
-    for (let x of own.values())
-      if (choose(part, x.id) !== "theirs" || x === project) list.push(x);
-      else changed = true;
+    for (let x of own.values()) {
+      if (choose(part, x.id) !== "theirs") list.push(x);
+      else if (part === "projects" && x === project && !live) {
+        // Compatibility with older windows which could purge without a marker.
+        list.push(recoverPurgedProject(x, "open copy"));
+        recovered++;
+        changed = true;
+      } else {
+        if (part === "projects" && x === project) removedCurrent = true;
+        changed = true;
+      }
+    }
     if (list.length || library[part]) library[part] = list;
   }
   for (let [id, t] of Object.entries(theirs.desks || {})) {
@@ -2186,20 +2352,70 @@ function mergeLibrary(theirs) {
     if (next.length || library[part]) library[part] = next;
   }
   library.recent = library.recent.slice(0, 80);
+  if (removedCurrent) {
+    project = library.projects.find((p) => !library.desks[p.id]?.trashed && Array.isArray(p.pages) && p.pages.length && p.pages.every((page) => Array.isArray(page?.items)));
+    if (!project) {
+      project = fresh();
+      library.projects.push(project);
+      library.desks[project.id] = { versions: [] };
+    }
+    library.current = project.id;
+    idx = 0;
+    sel = null;
+    currentChanged = true;
+  }
   dropLooseDesks();
+  // Update 2 explicitly keeps pictures referenced by history, kits, undo
+  // and working clipboard state (workspace.js inUse / trashView). Keep that
+  // contract. For custom sounds/fonts, retain live content and newly
+  // recovered projects' history, but don't resurrect ordinary history-only
+  // media deliberately removed from one side.
+  const required = { assets: new Set(), media: new Set() };
+  const requireProject = (p, versions = []) => {
+    projectMediaKeys(p, [], required);
+    const older = projectMediaKeys(null, versions);
+    for (const k of older.assets) required.assets.add(k);
+    if (recoveryMediaPending.has(p.id))
+      for (const k of older.media) required.media.add(k);
+  };
+  for (const p of library.projects)
+    requireProject(p, library.desks[p.id]?.versions);
+  if (heldProject) requireProject(heldProject, library.desks[heldProject.id]?.versions);
+  for (const kit of library.kits || [])
+    projectMediaKeys({ pages: [{ items: kit?.items }] }, [], required);
+  for (const snapshot of [...historyStack, ...future])
+    for (const k of projectMediaKeys(snapshot?.p).assets) required.assets.add(k);
+  const stillUsed = (part, k) => {
+    if (required[part]?.has(k)) return true;
+    if (part !== "assets") return false;
+    try { return inUse(k); }
+    catch (e) {
+      // A damaged unrelated record must not cause an unsafe asset removal.
+      console.error("Picture use could not be checked", e);
+      return true;
+    }
+  };
+  const keepMedia = (part, k, value) => {
+    library[part][k] = value;
+    if (part === "media" && value?.kind === "font")
+      try { loadFace(k, value).catch(() => {}); } catch (e) { console.error(e); }
+  };
   for (let part of mapParts)
     for (let k of new Set([...mine[part].keys(), ...other[part].keys()])) {
       if (choose(part, k) !== "theirs") continue;
       changed = true;
-      if (other[part].has(k)) {
-        library[part][k] = theirs[part][k];
-        if (part === "media" && theirs.media[k].kind === "font")
-          loadFace(k, theirs.media[k]).catch(() => {});
-      } else if (part !== "assets" || !inUse(k)) delete library[part][k];
+      if (other[part].has(k)) keepMedia(part, k, theirs[part][k]);
+      else if (!stillUsed(part, k)) delete library[part][k];
     }
-  // A picture deleted in one tab may have just been used in the other.
-  for (let k of other.assets.keys())
-    if (!library.assets[k] && inUse(k)) library.assets[k] = theirs.assets[k];
+  // A dependency deleted on our side may still be in the incoming snapshot.
+  // Copy its exact record back; do not synthesize missing bytes.
+  for (const part of ["assets", "media"])
+    for (const k of other[part].keys())
+      if ((!Object.hasOwn(library[part], k) || typeof library[part][k]?.url !== "string") &&
+          typeof theirs[part]?.[k]?.url === "string" && stillUsed(part, k)) {
+        keepMedia(part, k, theirs[part][k]);
+        changed = true;
+      }
   library.lastBackup =
     Math.max(library.lastBackup || 0, theirs.lastBackup || 0) || undefined;
   library.since = Math.min(
@@ -2207,11 +2423,27 @@ function mergeLibrary(theirs) {
     theirs.since || Date.now(),
   );
   if (currentChanged) {
+    // Validate only a replaced/selected active project, not every library
+    // project on every save. Probe an independent copy: drawing must never
+    // alter the damaged original before we preserve it.
+    if (!draws(copy(project))) {
+      const fixed = repaired(project);
+      project = fixed || fresh();
+      library.projects.push(project);
+      library.desks[project.id] = { versions: [] };
+      library.current = project.id;
+      idx = 0;
+      sel = null;
+      repairedCurrent = !!fixed;
+      freshAfterDamage = !fixed;
+      changed = true;
+    }
     historyStack = [];
     future = [];
     extra = [];
-    idx = clamp(idx, 0, project.pages.length - 1);
-    if (!selected()) sel = null;
+    const count = Array.isArray(project?.pages) ? project.pages.length : 0;
+    idx = clamp(idx, 0, Math.max(0, count - 1));
+    if (!count || !Array.isArray(project.pages[idx]?.items) || !selected()) sel = null;
     priorDraft = JSON.stringify(project);
   }
   const out = heldProject
@@ -2223,34 +2455,157 @@ function mergeLibrary(theirs) {
       }
     : library;
   const base2 = signatures(out);
-  if (heldProject) base2.projects.set(project.id, mine.projects.get(project.id));
+  if (heldProject) {
+    base2.projects.set(project.id, mine.projects.get(project.id));
+    base2.projectStates.set(project.id, projectState(project, library.desks[project.id]));
+  }
   return {
     out,
     base: base2,
+    remoteBase: other,
     held: !!heldProject,
     changed,
     currentChanged,
     conflicts: conflicts.length,
+    recovered,
+    repairedCurrent,
+    freshAfterDamage,
   };
 }
 function settleRev(rev) {
   const done = ownRevs.get(rev);
   if (!done) return;
   ownRevs.delete(rev);
+  for (const id of done.recoveryMedia || []) recoveryMediaPending.delete(id);
   seenRev = rev;
   baseSigs = done.base;
   mustMerge = done.held;
 }
+// A failed draw can leave the old controls visible after the active object
+// changed. Block editor events before returning control to the browser.
+// The independent modal allows only export or save-and-reload.
+let redrawShield = null, redrawBlocked = false;
+const staleEditorEvents = [
+  "click", "dblclick", "contextmenu", "keydown", "keypress", "keyup",
+  "beforeinput", "input", "change", "compositionstart", "compositionupdate",
+  "compositionend", "pointerdown", "pointerup", "pointermove", "pointercancel",
+  "pointerover", "pointerout", "mousedown", "mouseup", "touchstart", "touchend",
+  "dragstart", "dragover", "dragend", "dragleave", "drop", "paste", "cut", "copy",
+  "blur", "focusout",
+];
+function blockStaleEditorEvent(e) {
+  if (!redrawBlocked || e.target === window || redrawShield?.contains(e.target)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}
+function showRedrawShield(shield) {
+  if (!redrawBlocked || shield !== redrawShield || shield.open) return;
+  try { shield.showModal(); }
+  catch (e) {
+    // Even if modal display is unsupported, the capture barrier still
+    // protects the editor; leave the independent recovery buttons visible.
+    console.error("Could not reopen redraw recovery modal", e);
+    shield.setAttribute("open", "");
+  }
+}
+function lockStaleEditor() {
+  if (!redrawBlocked) {
+    redrawBlocked = true;
+    for (const type of staleEditorEvents)
+      window.addEventListener(type, blockStaleEditorEvent, { capture: true, passive: false });
+  }
+  // Escape/close or a repeated failed draw must not strand the editor.
+  if (redrawShield) return showRedrawShield(redrawShield);
+  try {
+    const shield = redrawShield = document.createElement("dialog");
+    shield.setAttribute("aria-label", "Editor could not redraw safely");
+    shield.setAttribute("closedby", "none");
+    shield.innerHTML = '<div class="stack"><h2>Editor needs to reload</h2><p role="status">Editing is paused so changes cannot land in the wrong project. Save and reload, or export a backup. If data may be damaged, also keep the original rescue data.</p><button type="button" class="primary">Save and reload</button><button type="button" class="outline">Export backup (.magic.json)</button><button type="button" class="outline">Export original rescue data</button></div>';
+    for (const type of staleEditorEvents)
+      shield.addEventListener(type, (e) => e.stopPropagation());
+    shield.addEventListener("cancel", (e) => e.preventDefault());
+    shield.addEventListener("keydown", (e) => { if (e.key === "Escape") e.preventDefault(); });
+    // Older browsers may stop honoring canceled Escape events. Reopen even
+    // there, but never after a successful redraw has released the guard.
+    shield.addEventListener("close", () => showRedrawShield(shield));
+    const [reload, exportBackup, exportRaw] = shield.querySelectorAll("button");
+    const report = (text) => { shield.querySelector("[role=status]").textContent = text; };
+    reload.onclick = async () => {
+      reload.disabled = true;
+      try {
+        if (await saveNow()) {
+          location.reload();
+          return;
+        }
+      } catch (e) { console.error("Save and reload failed", e); }
+      reload.disabled = false;
+      report("The browser could not save. Export a backup and original rescue data before reloading.");
+    };
+    const rawRescue = () => {
+      // Keep the complete original library independently of the conversion
+      // to an importable backup. Damaged originals, IDs and markers matter.
+      saveBlob(new Blob([JSON.stringify(library)], { type: "application/json" }), "Magic Class Kit original rescue data.json");
+    };
+    exportRaw.onclick = () => {
+      try { rawRescue(); }
+      catch (e) { console.error(e); report("Original rescue export failed. Keep this window open and try Save and reload."); }
+    };
+    exportBackup.onclick = () => {
+      try {
+        saveBlob(fullBackup(), "Magic Class Kit rescue backup.magic.json");
+        report("Backup requested. If a damaged record prevents import, preserve the original rescue data too.");
+      } catch (e) {
+        console.error("Backup conversion failed; requesting original data", e);
+        try { rawRescue(); report("Backup conversion failed. Original rescue data requested; keep it for recovery."); }
+        catch (error) { console.error(error); report("Both exports failed. Keep this window open and try Save and reload."); }
+      }
+    };
+    document.body.append(shield);
+    showRedrawShield(shield);
+  } catch (e) {
+    console.error("Could not display redraw recovery controls", e);
+    redrawShield?.remove();
+    redrawShield = null;
+  }
+}
+function unlockStaleEditor() {
+  if (!redrawBlocked) return;
+  redrawBlocked = false;
+  for (const type of staleEditorEvents)
+    window.removeEventListener(type, blockStaleEditorEvent, true);
+  redrawShield?.remove();
+  redrawShield = null;
+}
+function safeMergeRender() {
+  try { render(); unlockStaleEditor(); return true; }
+  catch (e) {
+    console.error("Editor redraw after merge failed", e);
+    lockStaleEditor();
+    return false;
+  }
+}
 function afterMerge(result) {
-  if (result.conflicts)
+  if (result.repairedCurrent || result.freshAfterDamage)
+    toast(result.repairedCurrent
+      ? "The incoming project was damaged. Its original is retained; a repaired copy is open."
+      : "The incoming project was damaged. Its original is retained; a new project is open.");
+  else if (result.recovered)
+    toast("Kept a separate copy of a deleted project to protect local work.");
+  else if (result.conflicts)
     toast("Also edited in another tab. That copy is in Version history.");
   else if (result.currentChanged) toast("Updated from another tab");
-  if (result.changed && idleEditor()) render();
+  if (result.changed && !result.rendered && idleEditor()) safeMergeRender();
 }
 // Saving copies the whole library, so wait for a short pause in the work.
 let saveTimer,
-  saveSince = 0;
+  saveSince = 0,
+  lastBrowserSaveOK = null;
 function persist() {
+  if (project && !library.projects.includes(project)) {
+    recoverPurgedProject(project);
+    library.projects.push(project);
+    toast("Kept the open project's work as a separate recovered copy.");
+  }
   trackProject();
   if (!db) return saveNow();
   version++;
@@ -2279,6 +2634,8 @@ function readNote() {
     const note = JSON.parse(localStorage.getItem("MagicClassStudio1-last"));
     localStorage.removeItem("MagicClassStudio1-last");
     if (!note || !note.revs.includes(seenRev) || !draws(note.project)) return;
+    if (Object.hasOwn(library.purgedProjects || {}, note.project.id))
+      recoverPurgedProject(note.project);
     const at = library.projects.findIndex((p) => p.id === note.project.id);
     if (at < 0) library.projects.push(note.project);
     else library.projects[at] = note.project;
@@ -2290,9 +2647,18 @@ window.addEventListener("pagehide", finishSaving);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) finishSaving();
 });
-function saveNow() {
-  clearTimeout(saveTimer);
-  saveSince = 0;
+function saveNow({ diskConflict = null, beforeRender = false } = {}) {
+  // A file-conflict merge must not swap objects out from under a gesture,
+  // dialog or preview. Normal browser saves can still proceed while we wait.
+  if (diskConflict && !idleEditor()) {
+    diskConflict.deferred = true;
+    return false;
+  }
+  if (!diskConflict) {
+    clearTimeout(saveTimer);
+    saveSince = 0;
+  }
+  const previousLabel = saveLabel;
   let v = ++version;
   function status(s) {
     if (v === version) {
@@ -2300,19 +2666,71 @@ function saveNow() {
       if ($("#status")) $("#status").textContent = s;
     }
   }
-  if (!db) return status("Export to save");
+  if (!db) { status("Export to save"); return false; }
+  if (project && !library.projects.includes(project)) {
+    status("Save failed · export"); return false;
+  }
   try {
     status("Saving…");
     const tx = db.transaction("state", "readwrite"),
       store = tx.objectStore("state"),
       rev = uid();
-    let merged = null;
-    const write = (theirs) => {
+    let merged = null, deferred = false, finish;
+    // Resolve after the corresponding handler has settled the revision and
+    // status, not merely when the transaction event first fires.
+    const done = new Promise((resolve) => { finish = resolve; });
+    const write = (theirs, browserCheckpoint = null) => {
       try {
-        if (theirs) merged = mergeLibrary(theirs);
+        // Recheck after waiting for the read/write transaction. If the disk
+        // base changed meanwhile, retry with the actual current file.
+        if (diskConflict && (!idleEditor() ||
+            browserCheckpoint.base !== diskConflict.expectedBase)) {
+          diskConflict.deferred = deferred = true;
+          return tx.abort();
+        }
+        repairBrowserHeaders(library, store);
+        if (theirs) {
+          repairBrowserHeaders(theirs, store);
+          merged = mergeLibrary(theirs);
+        }
+        if (diskConflict) {
+          // The browser library was reread and merged *inside this same
+          // transaction*: include tab saves even if they landed during PUT.
+          const result = diskMerge(diskConflict.data.library, false, {
+            baseline: browserCheckpoint.baseline,
+            unknown: !browserCheckpoint.baseline && browserCheckpoint.rev !== browserCheckpoint.base,
+            // A pre-acknowledgment older or clock-skewed file is ambiguous;
+            // if its content differs from the known baseline, label a
+            // separate safe copy as unverified rather than claim newer work.
+            incomingRecoveryReason: Number.isFinite(diskConflict.data.at) &&
+              Number.isFinite(browserCheckpoint.at) && diskConflict.data.at < browserCheckpoint.at
+              ? "unverified copy" : "unseen edits",
+          });
+          merged = {
+            ...result,
+            changed: result.changed || !!merged?.changed,
+            currentChanged: result.currentChanged || !!merged?.currentChanged,
+            recovered: result.recovered + (merged?.recovered || 0),
+            conflicts: result.conflicts + (merged?.conflicts || 0),
+            repairedCurrent: result.repairedCurrent || !!merged?.repairedCurrent,
+            freshAfterDamage: result.freshAfterDamage || !!merged?.freshAfterDamage,
+          };
+          if (!beforeRender) trackProject();
+          // Checkpoint the exact remote snapshot captured before any merge
+          // or aliasing. Its revision and the merged browser data commit
+          // together, or neither does.
+          putDiskCheckpoint(store, diskConflict.checkpoint);
+        }
+        // The in-memory active project may already have switched. Do not
+        // leave stale controls live while IndexedDB is committing.
+        if (merged?.currentChanged && !beforeRender && idleEditor()) {
+          // A redraw failure must not abort otherwise valid data writes.
+          merged.rendered = safeMergeRender();
+        }
         ownRevs.set(rev, {
           base: merged?.base || signatures(library),
           held: !!merged?.held,
+          recoveryMedia: [...recoveryMediaPending],
         });
         store.put(merged?.out || library, "library");
         store.put(rev, "rev");
@@ -2325,23 +2743,60 @@ function saveNow() {
     const check = store.get("rev");
     check.onsuccess = () => {
       settleRev(check.result);
+      if (diskConflict) {
+        // IndexedDB processes requests in transaction order. Reading all
+        // three in the write transaction closes the stale-tab window.
+        const all = store.get("library"),
+          base = store.get("diskRev"),
+          at = store.get("diskAt"),
+          sig = store.get("diskProjectSigs");
+        sig.onsuccess = () => {
+          const baseline = diskBaselineFor(sig.result, base.result) ||
+            (all.result && base.result && check.result === base.result ? diskProjectSignatures(all.result) : null);
+          write(all.result, { rev: check.result, base: base.result, at: at.result, baseline });
+        };
+        return;
+      }
       if (!mustMerge && check.result === seenRev) return write();
       const all = store.get("library");
       all.onsuccess = () => write(all.result);
     };
     tx.oncomplete = () => {
-      settleRev(rev);
-      status(savedLabel());
-      tabChannel?.postMessage(rev);
-      saveToDisk();
-      if (merged) afterMerge(merged);
+      try {
+        lastBrowserSaveOK = true;
+        settleRev(rev);
+        status(savedLabel());
+        tabChannel?.postMessage(rev);
+        saveToDisk();
+        if (merged && !beforeRender) afterMerge(merged);
+        else if (merged && diskConflict?.onMerged) diskConflict.onMerged(merged);
+      } finally {
+        finish(true);
+      }
     };
     tx.onabort = () => {
-      ownRevs.delete(rev);
-      status("Save failed · export");
+      try {
+        ownRevs.delete(rev);
+        // Do not roll back in-memory projects or discard verified tombstones.
+        // The incoming-edit branch compares later tab saves with the still
+        // uncommitted baseline and recovers them under fresh IDs.
+        if (deferred) {
+          status(saveSince ? "Saving…" : lastBrowserSaveOK === false ? "Save failed · export" :
+            lastBrowserSaveOK === true ? savedLabel() :
+            previousLabel === "Saving…" ? "Saved in browser only" : previousLabel);
+        } else {
+          lastBrowserSaveOK = false;
+          status("Save failed · export");
+          if (merged?.changed && !beforeRender && !merged.rendered && idleEditor()) safeMergeRender();
+        }
+      } finally {
+        finish(false);
+      }
     };
+    return done;
   } catch {
     status("Save failed · export");
+    return false;
   }
 }
 // Bring in saves made by other tabs, but never while something is in use.
@@ -2357,11 +2812,15 @@ function pullChanges() {
     all.onsuccess = () => {
       if (!all.result) return;
       if (!idleEditor()) return schedulePull(1500);
+      if (Array.isArray(all.result.projects) && all.result.projects.some((p) =>
+        p && typeof p === "object" && (typeof p.id !== "string" || !p.id || typeof p.name !== "string")))
+        return persist(); // the read/write merge preserves and repairs old headers
       const result = mergeLibrary(all.result);
-      baseSigs = signatures(all.result);
+      baseSigs = result.remoteBase;
       seenRev = check.result;
       mustMerge = false;
       afterMerge(result);
+      if (result.recovered || result.repairedCurrent || result.freshAfterDamage) persist();
     };
   };
 }
@@ -2377,6 +2836,7 @@ document.addEventListener("visibilitychange", () => schedulePull(50));
 function savedLabel() {
   if (diskState === "ok") return "Saved";
   if (diskState === "failed") return "Saved in browser only";
+  if (diskState === "pending") return "Saved in browser · Mac copy pending";
   const from = library.lastBackup || library.since || Date.now();
   return !protectedStore && Date.now() - from > 7 * 86400000
     ? "Saved · backup due"
@@ -2391,9 +2851,12 @@ function askForStorage() {
     .catch(() => {});
 }
 function storageNote() {
+  if (diskState === "pending")
+    return "Work is saved in the browser. Waiting to update the Mac copy; the kit will retry when you finish editing.";
   if (diskState === "ok")
     return (
-      "Your work is also saved on this Mac in " + diskFolder + ", with a copy for each day you use it."
+      "Your work is also saved on this Mac in " + diskFolder + ", with a copy for each day you use it." +
+      (diskRecoveryNotice ? " " + diskRecoveryNotice : "")
     );
   return (
     (diskState === "failed"
@@ -2494,11 +2957,49 @@ function recoveryScreen(raw) {
     );
   $("#retry").onclick = () => location.reload();
 }
+// Keep an exact structured clone in IndexedDB before repairing old headers.
+// Never silently discard malformed non-object projects.
+function repairBrowserHeaders(lib, store) {
+  if (!Array.isArray(lib?.projects) || !lib.projects.length ||
+      lib.projects.some((p) => !p || typeof p !== "object" || Array.isArray(p)))
+    throw Error("Invalid project list; export the original data for recovery");
+  const invalid = (p) => typeof p.id !== "string" || !p.id ||
+    typeof p.name !== "string";
+  if (!lib.projects.some(invalid)) return false;
+  if (!store) throw Error("Cannot preserve original project headers");
+  store.put(lib, "headerRescue-" + uid());
+  const counts = new Map();
+  for (const p of lib.projects) counts.set(p.id, (counts.get(p.id) || 0) + 1);
+  for (const p of lib.projects.filter(invalid)) {
+    const old = p.id;
+    if (typeof old !== "string" || !old) {
+      p.id = uid();
+      // If the damaged ID uniquely identified an existing desk, keep its history.
+      if (old != null && counts.get(old) === 1) {
+        if (lib.current === old) lib.current = p.id;
+        if (lib.desks && Object.hasOwn(lib.desks, old)) {
+          lib.desks[p.id] = lib.desks[old];
+          delete lib.desks[old];
+        }
+      }
+    }
+    if (typeof p.name !== "string") p.name = "Untitled · recovered";
+  }
+  return true;
+}
+function transactionDone(tx) {
+  return new Promise((resolve, reject) => {
+    tx.addEventListener("complete", resolve, { once: true });
+    tx.addEventListener("abort", () => reject(tx.error || Error("Save aborted")), { once: true });
+  });
+}
 async function init() {
   let raw,
     diskRev,
     diskAt,
+    diskBaseline,
     fromDisk = null,
+    fromDiskCheckpoint = null,
     restored = false;
   try {
     raw = await new Promise((resolve, reject) => {
@@ -2512,11 +3013,13 @@ async function init() {
           a = store.get("library"),
           b = store.get("rev"),
           c = store.get("diskRev"),
-          d = store.get("diskAt");
+          d = store.get("diskAt"),
+          e = store.get("diskProjectSigs");
         tx.oncomplete = () => {
           seenRev = b.result;
           diskRev = c.result;
           diskAt = d.result || 0;
+          diskBaseline = diskBaselineFor(e.result, diskRev);
           resolve(a.result);
         };
         tx.onerror = tx.onabort = reject;
@@ -2525,26 +3028,56 @@ async function init() {
   } catch {
     db = null;
   }
+  // Seed the migration baseline when the existing browser copy is known to
+  // match the file revision. An already-diverged pre-update copy is ambiguous.
+  if (raw && diskRev && seenRev === diskRev && !diskBaseline) {
+    try {
+      diskBaseline = diskProjectSignatures(raw);
+      // Do not overwrite a newer disk checkpoint another window may have
+      // acknowledged since our initial read.
+      const tx = db.transaction("state", "readwrite"), store = tx.objectStore("state");
+      const done = transactionDone(tx);
+      const revCheck = store.get("diskRev");
+      revCheck.onsuccess = () => {
+        if (revCheck.result !== diskRev) return;
+        const sigCheck = store.get("diskProjectSigs");
+        sigCheck.onsuccess = () => {
+          if (!diskBaselineFor(sigCheck.result, diskRev))
+            store.put({ rev: diskRev, projects: diskBaseline }, "diskProjectSigs");
+        };
+      };
+      await done;
+    } catch (e) {
+      console.error(e);
+    }
+  }
   const info = db && (await diskInfo());
   if (info?.rev && (!raw || info.rev !== diskRev))
     try {
       fromDisk = await diskRead();
-      // Nothing new here, or nothing here at all: the file is the latest copy.
-      if (!raw || (seenRev === diskRev && fromDisk.at > diskAt)) {
-        restored = !raw;
-        raw = fromDisk.library;
-        seenRev = fromDisk.rev;
-        const store = diskStore("readwrite");
-        store.put(raw, "library");
-        store.put(seenRev, "rev");
-        await syncedWith(fromDisk, store);
-        fromDisk = null;
+      fromDiskCheckpoint = diskCheckpoint(fromDisk);
+      // Only adopt a file wholesale if the browser revision has not changed
+      // since the initial read, even if fetching the file took a long time.
+      if (!raw || (!info.recovery && seenRev === diskRev && fromDisk.at > diskAt)) {
+        if (await adoptDiskIfUnchanged(fromDisk, fromDiskCheckpoint, seenRev, diskRev)) {
+          restored = !raw;
+          raw = fromDisk.library;
+          seenRev = fromDisk.rev;
+          fromDisk = null;
+        }
       }
     } catch (e) {
       console.error(e);
       diskState = "failed";
     }
   try {
+    let repairedHeaders = false;
+    if (raw) {
+      const tx = db.transaction("state", "readwrite");
+      const done = transactionDone(tx);
+      repairedHeaders = repairBrowserHeaders(raw, tx.objectStore("state"));
+      await done;
+    }
     baseSigs = signatures(raw || {});
     library = raw;
     if (!library) {
@@ -2562,22 +3095,41 @@ async function init() {
       library.projects.push(project);
       library.desks[project.id] = { versions: [] };
     }
-    let notice = restored ? "Your work was brought back from the copy on this Mac." : "";
-    if (fromDisk) diskMerge(fromDisk.library, false);
+    let notice = [
+      restored ? "Your work was brought back from the copy on this Mac." : "",
+      repairedHeaders ? "Repaired missing project names or IDs; original data was retained." : "",
+      diskRecoveryNotice,
+    ].filter(Boolean).join(" ");
+    if (fromDisk) {
+      // Do not apply a file deletion to stale startup memory: reconcile the
+      // latest IndexedDB library and file in the same save transaction.
+      const conflict = {
+        data: fromDisk, checkpoint: fromDiskCheckpoint, expectedBase: diskRev,
+        onMerged: (result) => {
+          if (result.repairedCurrent || result.freshAfterDamage)
+            notice += result.repairedCurrent
+              ? " The damaged original was retained and a repaired copy was opened."
+              : " The damaged original was retained and a new project was opened.";
+          if (result.recovered)
+            notice += " A separate recovered project protects local work.";
+        },
+      };
+      const saved = await saveNow({ beforeRender: true, diskConflict: conflict });
+      if (!saved) diskState = conflict.deferred ? "pending" : "failed";
+    }
     if (!project || !draws(project)) {
       const name = project?.name;
       project = (project && repaired(project)) || fresh();
       library.projects.push(project);
       library.current = project.id;
       library.desks[project.id] = { versions: [] };
-      notice = "“" + name + "” was damaged. This is a repaired copy.";
+      notice += " “" + name + "” was damaged. This is a repaired copy.";
     }
     sel = page().items.findLast((item) => !item.editHidden)?.id;
     render();
     trackProject();
-    saveNow();
-    if (fromDisk) await syncedWith(fromDisk);
-    if (notice) toast(notice);
+    await saveNow();
+    if (notice) toast(notice.trim());
   } catch (e) {
     console.error(e);
     db = null;
@@ -2602,7 +3154,7 @@ function backupData(only) {
       const d = library.desks[p.id] || {};
       return [
         {
-          ...portable(p),
+          ...portable(p, Array.isArray(d.versions) ? d.versions : []),
           folder: library.projectFolders.find((f) => f.id === d.folder)?.name,
           star: d.star,
           template: d.template,
@@ -2663,7 +3215,79 @@ function backup(all = false) {
 }
 const isObject = (x) => !!x && typeof x === "object" && !Array.isArray(x),
   safeId = (x) => typeof x === "string" && /^[a-f0-9-]+$/i.test(x);
-// Pictures already stored under the same key are reused, not copied again.
+// Index exact data URLs (including media type) once per import. Reuse only
+// records with matching metadata: different names/credits remain distinct.
+function importMeta(value) {
+  if (Array.isArray(value)) return value.map(importMeta);
+  if (value && typeof value === "object")
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, importMeta(value[key])]));
+  return value;
+}
+function cleanImportedAsset(a) {
+  return {
+    ...a,
+    name: String(a.name || "Picture"),
+    ratio: a.ratio > 0 && Number.isFinite(a.ratio) ? a.ratio : 1,
+  };
+}
+function sameImportMedia(a, b, part) {
+  if (!a || a.url !== b.url) return false;
+  if (part === "assets") { a = cleanImportedAsset(a); b = cleanImportedAsset(b); }
+  const { url: aUrl, ...aMeta } = a;
+  const { url: bUrl, ...bMeta } = b;
+  return JSON.stringify(importMeta(aMeta)) === JSON.stringify(importMeta(bMeta));
+}
+function importIndex(added, part) {
+  const indexes = (added.indexes ??= {});
+  if (!indexes[part]) {
+    const index = (indexes[part] = new Map());
+    for (const [key, item] of Object.entries(library[part] || {})) {
+      if (!item || typeof item.url !== "string") continue;
+      const list = index.get(item.url) || [];
+      list.push([key, item]);
+      index.set(item.url, list);
+    }
+  }
+  return indexes[part];
+}
+function importFolderPath(id, folders) {
+  const parts = [], seen = new Set();
+  while (id && !seen.has(id)) {
+    seen.add(id);
+    const folder = (Array.isArray(folders) ? folders : []).find((f) => f?.id === id);
+    if (!folder) break;
+    parts.unshift(String(folder.name || "").toLowerCase());
+    id = folder.parent;
+  }
+  return parts;
+}
+function importAssetMeta(key, source) {
+  return {
+    name: source.names?.[key] ?? null,
+    folder: importFolderPath(source.filing?.[key], source.folders),
+    trashed: !!source.trash?.[key],
+  };
+}
+function reuseImport(key, item, part, added) {
+  const index = importIndex(added, part);
+  const source = added.sourceExtras;
+  const pending = (added.pendingMeta ??= new Map());
+  const meta = part === "assets" && source ? JSON.stringify(importAssetMeta(key, source)) : null;
+  const compatible = (k, existing) =>
+    sameImportMedia(existing, item, part) &&
+    (meta === null || meta === (pending.get(k) ?? JSON.stringify(importAssetMeta(k, library))));
+  const local = library[part]?.[key];
+  if (compatible(key, local)) return key;
+  const list = index.get(item.url) || [];
+  const match = list.find(([k, existing]) => compatible(k, existing));
+  if (match) return match[0];
+  const next = uid();
+  added[part][next] = item;
+  if (meta !== null) pending.set(next, meta);
+  list.push([next, item]);
+  index.set(item.url, list);
+  return next;
+}
 function mapAssets(assets, remap, added) {
   for (let [k, a] of Object.entries(assets)) {
     if (
@@ -2671,23 +3295,7 @@ function mapAssets(assets, remap, added) {
       !/^data:image\/[\w+.\-]+;base64,[a-zA-Z0-9+/=]+$/.test(a.url)
     )
       throw Error();
-    if (Object.hasOwn(library.assets, k) && library.assets[k].url === a.url) {
-      remap.set(k, k);
-      continue;
-    }
-    const twin = added.keys.get(k);
-    if (twin && added.assets[twin].url === a.url) {
-      remap.set(k, twin);
-      continue;
-    }
-    const id = uid();
-    added.keys.set(k, id);
-    added.assets[id] = {
-      ...a,
-      name: String(a.name || "Picture"),
-      ratio: a.ratio > 0 && Number.isFinite(a.ratio) ? a.ratio : 1,
-    };
-    remap.set(k, id);
+    remap.set(k, reuseImport(k, cleanImportedAsset(a), "assets", added));
   }
 }
 function mapMedia(media, remap, added) {
@@ -2699,19 +3307,7 @@ function mapMedia(media, remap, added) {
       !/^data:(audio|font)\/[a-z0-9.+_-]+;base64,[a-zA-Z0-9+/=]+$/i.test(m.url)
     )
       throw Error();
-    if (Object.hasOwn(library.media, k) && library.media[k].url === m.url) {
-      remap.set(k, k);
-      continue;
-    }
-    const twin = added.keys.get(k);
-    if (twin && added.media[twin]?.url === m.url) {
-      remap.set(k, twin);
-      continue;
-    }
-    const id = uid();
-    added.keys.set(k, id);
-    added.media[id] = m;
-    remap.set(k, id);
+    remap.set(k, reuseImport(k, m, "media", added));
   }
 }
 function validateItem(o, remap, mediaKeys) {
@@ -2936,11 +3532,12 @@ $("#importer").onchange = async (e) => {
 // Throws, with nothing changed, unless everything in the file checks out.
 function importData(data) {
     const batch = data.kitProjects || [data],
-      added = { assets: {}, media: {}, keys: new Map() };
+      added = { assets: {}, media: {} };
     if (!Array.isArray(batch) || !batch.length) throw Error();
     const x = data.kitProjects && isObject(data.extras) ? data.extras : null,
       restMap = new Map(),
       restMedia = new Map();
+    added.sourceExtras = x;
     if (x) {
       mapAssets(x.assets || {}, restMap, added);
       mapMedia(x.media || {}, restMedia, added);
@@ -3030,6 +3627,7 @@ function importData(data) {
 // a file, so clearing the browser or changing profiles does not lose work.
 let diskState = "", // "" when there is no helper, then "ok" or "failed"
   diskFolder = "",
+  diskRecoveryNotice = "",
   diskTimer,
   diskBusy = false,
   diskAgain = false;
@@ -3041,11 +3639,35 @@ const diskRequest = (req) =>
     req.onerror = () => reject(req.error);
   });
 const diskStore = (mode) => db.transaction("state", mode).objectStore("state");
-// Remember which save the file and this browser last had in common.
-const syncedWith = ({ rev, at }, store = diskStore("readwrite")) => {
+// Capture signatures before the file's project objects may become live.
+function diskCheckpoint({ rev, at, library: snapshot }) {
+  return { rev, at, projects: snapshot ? diskProjectSignatures(snapshot) : null };
+}
+function putDiskCheckpoint(store, { rev, at, projects }) {
   store.put(at, "diskAt");
-  return diskRequest(store.put(rev, "diskRev"));
+  store.put(rev, "diskRev");
+  store.put(projects ? { rev, projects } : null, "diskProjectSigs");
+}
+const syncedWith = (checkpoint, store = diskStore("readwrite")) => {
+  const done = transactionDone(store.transaction);
+  putDiskCheckpoint(store, checkpoint);
+  return done;
 };
+async function adoptDiskIfUnchanged(data, checkpoint, browserRev, diskRev) {
+  const store = diskStore("readwrite"), tx = store.transaction,
+    done = transactionDone(tx);
+  const browser = store.get("rev"), disk = store.get("diskRev");
+  let adopted = false;
+  disk.onsuccess = () => {
+    if (browser.result !== browserRev || disk.result !== diskRev) return;
+    store.put(data.library, "library");
+    store.put(data.rev, "rev");
+    putDiskCheckpoint(store, checkpoint);
+    adopted = true;
+  };
+  await done;
+  return adopted;
+}
 async function diskInfo() {
   if (location.protocol !== "http:" || location.hostname !== "127.0.0.1") return null;
   try {
@@ -3057,6 +3679,12 @@ async function diskInfo() {
     if (typeof info?.rev !== "string") return null;
     diskState = "ok";
     diskFolder = info.folder;
+    if (info.recovery) {
+      const { day, rescue } = info.recovery;
+      diskRecoveryNotice = (day ? "Recovered the Mac copy from " + day + ". " :
+        "The Mac copy needed recovery. ") +
+        (rescue ? "The damaged original is retained in Daily copies as " + rescue + "." : "");
+    }
     return info;
   } catch {
     diskState = "failed";
@@ -3072,12 +3700,15 @@ async function diskRead() {
 }
 // The file was changed by another browser or put back by hand. Keep everything
 // from both. If a project differs, the file's copy goes to Version history.
-function diskMerge(theirs, show = true) {
+function diskMerge(theirs, show = true, { baseline = null, unknown = false, incomingRecoveryReason = "unseen edits" } = {}) {
   const base = baseSigs;
   baseSigs = null;
   try {
-    const result = mergeLibrary(theirs);
+    // Use the last acknowledged disk project signatures just for tombstones;
+    // the rest of the merge remains a conservative union of both copies.
+    const result = mergeLibrary(theirs, { purgeBaseline: baseline, recoverUnknown: unknown, incomingRecoveryReason });
     if (show) afterMerge(result);
+    return result;
   } finally {
     baseSigs = base;
   }
@@ -3091,10 +3722,11 @@ function saveToDisk(ms = diskPause) {
 }
 async function writeDisk() {
   if (diskBusy) return (diskAgain = true);
+  if (diskState === "pending" && !idleEditor()) return saveToDisk(3000);
   diskBusy = true;
   diskAgain = false;
   const began = performance.now();
-  let ok = false;
+  let ok = false, deferred = false;
   try {
     ok = await navigator.locks.request("MagicClassStudio1-disk", async () => {
       for (let tries = 0; tries < 4; tries++) {
@@ -3104,6 +3736,7 @@ async function writeDisk() {
           );
         if (!lib || rev === base) return true;
         const at = Date.now();
+        const checkpoint = diskCheckpoint({ rev, at, library: lib });
         const res = await diskCall("/library", {
           method: "PUT",
           headers: { "x-kit-base": base || "" },
@@ -3112,18 +3745,20 @@ async function writeDisk() {
           ]),
         });
         if (res.ok) {
-          await syncedWith({ rev, at });
+          await syncedWith(checkpoint);
           return true;
         }
         if (res.status !== 409) return false;
         const there = await res.text();
         if (there) {
           const data = await diskRead();
-          diskMerge(data.library);
-          trackProject();
-          saveNow();
-          await syncedWith(data);
-        } else await syncedWith({ rev: "", at: 0 });
+          const checkpoint = diskCheckpoint(data);
+          const conflict = { data, checkpoint, expectedBase: base };
+          if (!await saveNow({ diskConflict: conflict })) {
+            deferred = !!conflict.deferred;
+            return false;
+          }
+        } else await syncedWith({ rev: "", at: 0, projects: null });
       }
       return false;
     });
@@ -3132,13 +3767,13 @@ async function writeDisk() {
   }
   diskPause = clamp((performance.now() - began) * 8, 1200, 10000);
   diskBusy = false;
-  diskState = ok ? "ok" : "failed";
+  diskState = ok ? "ok" : deferred ? "pending" : "failed";
   if (saveLabel.startsWith("Saved")) {
     saveLabel = savedLabel();
     if ($("#status")) $("#status").textContent = saveLabel;
   }
   if ($("#storageNote")) $("#storageNote").textContent = storageNote();
   if (diskAgain) saveToDisk();
-  else if (!ok) saveToDisk(30000);
+  else if (!ok) saveToDisk(deferred ? 3000 : 30000);
 }
 init();

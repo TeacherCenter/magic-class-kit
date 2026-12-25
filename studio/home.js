@@ -41,6 +41,7 @@ let homeView = "recent",
 function setupHome() {
   library.desks ??= {};
   library.projectFolders ??= [];
+  library.purgedProjects ??= {};
   for (let p of library.projects) library.desks[p.id] ??= { versions: [] };
   dropLooseDesks();
 }
@@ -225,6 +226,12 @@ function bringBack(id) {
 }
 function deskAction(k, v) {
   let p = library.projects.find((a) => a.id === v);
+  if (["starProject", "trashProject", "restoreProject", "purgeProject",
+       "copyDesk", "manageDesk", "saveDesk", "versions"].includes(k) && !p) {
+    toast("That project no longer exists here.");
+    if (dialog.open) projects();
+    return true;
+  }
   switch (k) {
     case "allBackup":
       backup(true);
@@ -299,6 +306,17 @@ function deskAction(k, v) {
         )
       )
         break;
+      if (p === project) {
+        const next = library.projects.find((a) => a !== p && !library.desks[a.id]?.trashed) || fresh();
+        openProject(next);
+        if (project === p) openProject(fresh());
+        if (project === p) {
+          toast("Could not switch projects safely. Nothing was deleted.");
+          break;
+        }
+      }
+      // One durable deletion marker for browser tabs and desktop file merges.
+      (library.purgedProjects ??= {})[v] = Date.now();
       library.projects = library.projects.filter((a) => a !== p);
       delete library.desks[v];
       persist();
