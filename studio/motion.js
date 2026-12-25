@@ -287,7 +287,9 @@ function animate(o, preview = false, pageStart = false) {
     items = tracks(o);
   if (!items.length) items = [{ name: "Bounce" }];
   let { rows, total } = arrange(items),
-    iterations = preview ? 1 : o.loop ? Infinity : msValue(o.cycles, 1, 1, 20);
+    still = calm() && !preview,
+    iterations =
+      preview || still ? 1 : o.loop ? Infinity : msValue(o.cycles, 1, 1, 20);
   let layers = rows.map((t, i) => {
     if (!i) return a;
     let el = document.createElement("div");
@@ -308,7 +310,8 @@ function animate(o, preview = false, pageStart = false) {
   let motions = ordered.map((i, j) =>
     layers[j].animate(timeFrames(rows[i], o, total), {
       id: "kit",
-      duration: total,
+      // With Reduce Motion on, go straight to how the animation ends.
+      duration: still ? 1 : total,
       delay: pageStart ? msValue(o.startDelay, 0, 0, 120000) : 0,
       iterations,
       fill: preview ? "none" : "both",
@@ -727,7 +730,7 @@ function transitionMenu() {
 }
 function pageTransition(prior) {
   let type = page().transition;
-  if (!type || type === "None") return;
+  if (!type || type === "None" || calm()) return;
   let duration = 620,
     opts = { duration, easing: "cubic-bezier(.22,.76,.28,1)" };
   if (type === "Match" && prior && W(prior) === W() && H(prior) === H()) {

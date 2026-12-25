@@ -42,6 +42,13 @@ function setupHome() {
   library.desks ??= {};
   library.projectFolders ??= [];
   for (let p of library.projects) library.desks[p.id] ??= { versions: [] };
+  dropLooseDesks();
+}
+// History of a project that is gone would keep its pictures "in use".
+function dropLooseDesks() {
+  const ids = new Set(library.projects.map((p) => p.id));
+  for (let id of Object.keys(library.desks))
+    if (!ids.has(id)) delete library.desks[id];
 }
 function versionOf(p, label) {
   let info = library.desks[p.id];
@@ -58,6 +65,8 @@ function trackProject() {
       let last = info.versions[0];
       if (!last || Date.now() - last.date >= 120000)
         versionOf(JSON.parse(priorDraft), "");
+      // Still being worked on, perhaps in another window: take it out of Trash.
+      delete info.trashed;
     }
     info.used = Date.now();
     priorDraft = current;
@@ -77,14 +86,21 @@ function homeCard(p) {
  <button class="project" data-act="open:${p.id}">${safeThumb(p, 204)}</button>
  <div class="spread"><strong>${esc(p.name)}</strong>${btn("starProject:" + p.id, "Star", "", m.star ? "starred" : "", m.star ? "Unfavorite" : "Favorite")}</div>
  <small>${esc(folder?.name || "My projects")} · ${p.pages?.length || 0} page${p.pages?.length === 1 ? "" : "s"}${m.template ? " · Template" : ""}</small>
- <div class="row">${btn("copyDesk:" + p.id, "Copy", m.template ? "Use template" : "Duplicate")}${btn("manageDesk:" + p.id, "Pencil", "", "", "Rename, move or mark as template")}${btn("versions:" + p.id, "History", "", "", "Version history")}</div></div>`;
+ <div class="row">${btn("copyDesk:" + p.id, "Copy", m.template ? "Use template" : "Duplicate")}${btn("manageDesk:" + p.id, "Pencil", "", "", "Rename, move or mark as template")}${btn("versions:" + p.id, "History", "", "", "Version history")}${btn("trashProject:" + p.id, "Trash2", "", "", "Delete project")}</div></div>`;
+}
+function trashCard(p) {
+  return `<div class="deskCard"><div class="project">${safeThumb(p, 204)}</div><strong>${esc(p.name)}</strong><small>Deleted ${new Date(library.desks[p.id].trashed).toLocaleDateString()}</small>
+ <div class="row">${btn("restoreProject:" + p.id, "RotateCcw", "Restore", "outline")}${btn("purgeProject:" + p.id, "Trash2", "Delete forever", "danger")}</div></div>`;
 }
 function homeResults() {
+  const inTrash = homeView === "trash";
   let items = library.projects
     .filter((p) => {
       let m = library.desks[p.id];
       return (
-        (homeView === "recent" ||
+        !!m.trashed === inTrash &&
+        (inTrash ||
+          homeView === "recent" ||
           m[homeView] === true ||
           m.folder === homeView) &&
         p.name.toLowerCase().includes(homeQuery.toLowerCase().trim())
@@ -95,20 +111,27 @@ function homeResults() {
         (library.desks[b.id].used || 0) - (library.desks[a.id].used || 0),
     );
   $("#homeGrid").innerHTML =
-    items.map(homeCard).join("") || "<p>No matching projects here yet.</p>";
+    items.map(inTrash ? trashCard : homeCard).join("") ||
+    (inTrash
+      ? "<p>No deleted projects here.</p>"
+      : "<p>No matching projects here yet.</p>");
 }
 function projects() {
   let navButton = (v, i, n) =>
     btn("deskView:" + v, i, n, homeView === v ? "active" : "");
-  dialog.innerHTML = `<div id="desk"><div class="spread"><h2>My projects</h2>${btn("dismiss", "X", "", "", "Back to editor")}</div>
+  const html = `<div id="desk"><div class="spread"><h2>My projects</h2>${btn("dismiss", "X", "", "", "Back to editor")}</div>
  <div class="deskLayout"><div class="stack deskNav">
- ${btn("new", "Plus", "New project", "primary")}${navButton("recent", "Clock3", "Recent")}${navButton("star", "Star", "Favorites")}${navButton("template", "LayoutTemplate", "Templates")}
+ ${btn("new", "Plus", "New project", "primary")}${navButton("recent", "Clock3", "Recent")}${navButton("star", "Star", "Favorites")}${navButton("template", "LayoutTemplate", "Templates")}${navButton("trash", "Trash2", "Trash")}
  <hr><h3>Folders</h3>${btn("deskFolder", "FolderPlus", "New folder", "outline")}${library.projectFolders.map((f) => navButton(f.id, "FolderOpen", f.name)).join("")}
- <hr>${btn("import", "Upload", "Import backup")}${btn("allBackup", "Download", "Back up everything")}${btn("clone", "Copy", "Copy current")}${btn("sample", "Sparkles", "Apple example")}
+ <hr>${btn("import", "Upload", "Import backup")}${btn("allBackup", "Download", "Back up everything")}${diskState ? btn("dailyCopies", "History", "Daily copies") : ""}${btn("clone", "Copy", "Copy current")}${btn("sample", "Sparkles", "Apple example")}
  <hr><h3>Drive via Finder</h3>${btn("driveSave", "Download", "Save a copy")}${btn("driveOpen", "FolderOpen", "Open project")}${btn("driveArt", "Images", "Add pictures")}
  </div><div class="deskBody"><div class="spread"><input id="homeSearch" placeholder="Search projects" aria-label="Search projects" value="${esc(homeQuery)}">${btn("versions:" + project.id, "History", "Version history", "outline")}</div>
- <p>${location.protocol === "file:" ? "Moving to the Mac app? Choose Back up everything here, then Import backup there." : "Saved in this browser profile. Use Import backup to bring in projects from the HTML editor."}</p><p id="storageNote">${esc(storageNote())}</p><div id="homeGrid"></div></div></div></div>`;
+ <p>${location.protocol === "file:" ? "Moving to the Mac app? Choose Back up everything here, then Import backup there." : "Use Import backup to bring in projects from the HTML editor."}</p><p id="storageNote">${esc(storageNote())}</p><div id="homeGrid"></div></div></div></div>`;
+  const again = dialog.open && document.activeElement?.dataset.act;
+  dialog.innerHTML = html;
   dialog.showModal();
+  if (again)
+    dialog.querySelector('[data-act="' + CSS.escape(again) + '"]')?.focus();
   $("#homeSearch").oninput = (e) => {
     homeQuery = e.target.value;
     homeResults();
@@ -124,7 +147,81 @@ function deskForm(label, html) {
     "</div>" +
     html +
     "</div>";
-  dialog.querySelector("input")?.focus();
+  (dialog.querySelector("input") || dialog.querySelector(".stack > :not(.spread) button, .stack > button") || dialog.querySelector("button"))?.focus();
+}
+function focusHome() {
+  if (keyboardUser) $("#homeSearch")?.focus();
+}
+// ---- Daily copies kept by the Mac app ----
+let openedCopy = null;
+const dayName = (d) =>
+  new Date(d + "T12:00").toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+async function showCopies() {
+  deskForm("Daily copies", "<p>Looking for daily copies…</p>");
+  let html;
+  try {
+    const res = await diskCall("/copies");
+    if (!res.ok) throw Error();
+    const days = await res.json();
+    html =
+      "<p>The app keeps a copy of your work from the start of each day you use it, for the last 14 days.</p>" +
+      (days
+        .map((d) => btn("dailyCopy:" + d, "History", dayName(d), "outline"))
+        .join("") || "<p>There are no daily copies yet.</p>");
+  } catch {
+    html =
+      "<p>Daily copies could not be opened. Close this window, then open Magic Class Kit from your Applications folder.</p>";
+  }
+  if (dialog.open) deskForm("Daily copies", html);
+}
+async function showCopy(day) {
+  let html;
+  try {
+    const res = await diskCall("/copies/" + day);
+    if (!res.ok) throw Error();
+    openedCopy = { day, library: (await res.json()).library };
+    const list = openedCopy.library.projects;
+    html =
+      "<p>Bringing a project back adds a separate copy. Your current projects are not changed.</p>" +
+      list
+        .map(
+          (p) =>
+            `<div class="spread historyLine"><div><strong>${esc(p.name)}</strong><p>${p.pages?.length || 0} page${p.pages?.length === 1 ? "" : "s"}</p></div>${btn("bringBack:" + p.id, "RotateCcw", "Bring back", "outline", "Bring back " + p.name)}</div>`,
+        )
+        .join("") +
+      (list.length > 1
+        ? btn("bringBack:all", "RotateCcw", "Bring back everything", "outline")
+        : "") +
+      btn("dailyCopies", "ChevronLeft", "Other days");
+  } catch {
+    openedCopy = null;
+    html =
+      "<p>This daily copy could not be read.</p>" +
+      btn("dailyCopies", "ChevronLeft", "Other days");
+  }
+  if (dialog.open) deskForm(dayName(day), html);
+}
+function bringBack(id) {
+  const { day, library: saved } = openedCopy;
+  try {
+    // Work on a copy, so the same day can be used again.
+    const data = structuredClone(
+      libraryBackup(saved, id === "all" ? null : [id]),
+    );
+    if (!data.kitProjects.length) throw Error();
+    for (let entry of data.kitProjects) {
+      entry.project.name += " · from " + day;
+      delete entry.trashed;
+    }
+    importData(data);
+    toast("Brought back from " + dayName(day));
+  } catch {
+    toast("This project is damaged and could not be brought back.");
+  }
 }
 function deskAction(k, v) {
   let p = library.projects.find((a) => a.id === v);
@@ -167,6 +264,55 @@ function deskAction(k, v) {
       library.desks[v].star = !library.desks[v].star;
       persist();
       homeResults();
+      break;
+    case "trashProject": {
+      if (p === project) {
+        const next =
+          library.projects
+            .filter((a) => a !== p && !library.desks[a.id].trashed)
+            .sort(
+              (a, b) =>
+                (library.desks[b.id].used || 0) -
+                (library.desks[a.id].used || 0),
+            )[0] || fresh();
+        openProject(next);
+      }
+      library.desks[v].trashed = Date.now();
+      persist();
+      projects();
+      focusHome();
+      toast("Moved to Trash. You can restore it in Projects, Trash.");
+      break;
+    }
+    case "restoreProject":
+      delete library.desks[v].trashed;
+      persist();
+      projects();
+      focusHome();
+      toast("Restored");
+      break;
+    case "purgeProject":
+      if (
+        !library.desks[v].trashed ||
+        !confirm(
+          "Permanently delete “" + p.name + "” and its version history? This cannot be undone.",
+        )
+      )
+        break;
+      library.projects = library.projects.filter((a) => a !== p);
+      delete library.desks[v];
+      persist();
+      projects();
+      focusHome();
+      break;
+    case "dailyCopies":
+      showCopies();
+      break;
+    case "dailyCopy":
+      showCopy(v);
+      break;
+    case "bringBack":
+      bringBack(v);
       break;
     case "copyDesk": {
       let c = { ...copy(p), id: uid(), name: p.name + " copy" };

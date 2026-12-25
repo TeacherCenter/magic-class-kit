@@ -2820,3 +2820,31 @@ aside.stack {
   background: #f6f4fc;
   cursor: text;
 }
+
+:is(button, input, select, textarea, summary, a, .obj, [tabindex]):focus-visible {
+  outline: 3px solid #1b6bff;
+  outline-offset: 2px;
+}
+header :focus-visible,
+#desk > .spread :focus-visible {
+  outline-color: white;
+}
+.obj.carried {
+  outline: 4px dashed #1b6bff;
+  outline-offset: 4px;
+}
+.deskCard .row {
+  flex-wrap: wrap;
+}
+.deskCard div.project {
+  opacity: 0.6;
+}
+
+.player ~ #toast {
+  top: 24px;
+  bottom: auto;
+}
+.deskCard div.project {
+  display: grid;
+  place-items: center;
+}

@@ -16,8 +16,15 @@ const icon = (k) =>
       icons[k] +
       "</svg>"
     : "";
+// Set while someone moves around with the keyboard, so focus can follow them.
+let keyboardUser = false;
+document.addEventListener("keydown", (e) => {
+  if (["Tab", "Enter", " "].includes(e.key)) keyboardUser = true;
+}, true);
+document.addEventListener("pointerdown", () => (keyboardUser = false), true);
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const btn = (key, i, label = "", cls = "", title = "", disabled = false) =>
-  `<button data-act="${esc(key)}" class="${cls}" title="${esc(title || label || key)}" ${disabled ? "disabled" : ""}>${icon(i)}${esc(label)}</button>`;
+  `<button data-act="${esc(key)}" class="${cls}" title="${esc(title || label || key)}" ${!label && title ? 'aria-label="' + esc(title) + '"' : ""} ${disabled ? "disabled" : ""}>${icon(i)}${esc(label)}</button>`;
 const img = (url, cls = "mini") =>
   `<img class="${cls}" alt="" draggable="false" src="${esc(url)}">`;
 let drawing = false,
@@ -43,10 +50,17 @@ let drawing = false,
   version = 0,
   saveLabel = "Saved",
   picking = false;
+// An open window covers the page, so messages move inside it.
+const toastBox = document.getElementById("toast");
 function toast(msg) {
-  $("#toast").textContent = msg;
+  const home = document.querySelector("dialog[open]") || document.body;
+  if (toastBox.parentNode !== home) home.append(toastBox);
+  toastBox.textContent = msg;
   clearTimeout(timer);
-  timer = setTimeout(() => ($("#toast").textContent = ""), 2800);
+  timer = setTimeout(
+    () => (toastBox.textContent = ""),
+    Math.max(2800, msg.length * 60),
+  );
 }
 const page = () => (playing ? live : project).pages[idx],
   find = (id) => page().items.find((o) => o.id === id),
@@ -176,7 +190,26 @@ function openProject(p) {
 function src(k) {
   if (Object.hasOwn(collectionArt, k)) return collectionArt[k];
   if (Object.hasOwn(clipart, k)) return clipUrl(k);
-  return Object.hasOwn(artwork, k) ? artwork[k] : library.assets[k]?.url || "";
+  if (Object.hasOwn(artwork, k)) return artwork[k];
+  const url = library.assets[k]?.url || "";
+  return url.length < 20000 ? url : shortUrl(k, url);
+}
+// Large pictures are shown through a short address, so redrawing the editor
+// does not copy the whole picture each time. The saved data is not changed.
+const shortUrls = new Map();
+function shortUrl(k, url) {
+  const known = shortUrls.get(k);
+  if (known?.url === url) return known.short;
+  if (known) URL.revokeObjectURL(known.short);
+  try {
+    const [, type, data] = url.match(/^data:([^;,]+);base64,(.*)$/s),
+      bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0)),
+      short = URL.createObjectURL(new Blob([bytes], { type }));
+    shortUrls.set(k, { url, short });
+    return short;
+  } catch {
+    return url;
+  }
 }
 function art(o, mini = false) {
   if (o.site) return siteArt(o, mini);
@@ -206,13 +239,34 @@ function resizeHandles(o) {
       .join("")
   );
 }
+// What a piece is called and whether the keyboard can reach it.
+const describe = (o) => String(o.alt || o.layerName || o.text || o.name || "Piece");
+const usable = (o) =>
+  lookOf(o) !== "Disabled" &&
+  !!(
+    o.drag ||
+    hasEvent(o, "Click") ||
+    o.click ||
+    o.tapEffect ||
+    o.clickSound ||
+    o.widget ||
+    o.scratch
+  );
+function spoken(o) {
+  const name = ' aria-label="' + esc(describe(o)) + '"';
+  if (!playing) return 'tabindex="0" role="button"' + name;
+  if (o.site) return "";
+  if (usable(o)) return 'tabindex="0" role="button"' + name;
+  if (o.text != null) return "";
+  return o.alt || o.zone === "drop" ? 'role="img"' + name : 'aria-hidden="true"';
+}
 function scene(p, zoom = 1, mini = false) {
   let s = mini ? null : selected(),
     t = find(s?.target);
-  return `<article style="width:${W(p)}px;height:${H(p)}px;transform:scale(${zoom});background-color:${p.color || "white"};${bgCSS(p)}">${p.items
+  return `<article ${mini ? 'aria-hidden="true"' : 'role="group" aria-label="' + esc(p.pageName || "Page") + '"'} style="width:${W(p)}px;height:${H(p)}px;transform:scale(${zoom});background-color:${p.color || "white"};${bgCSS(p)}">${p.items
     .map((o) => {
       let chosen = !mini && !playing && (o === s || extra.includes(o.id));
-      return `<div ${mini ? "" : 'data-id="' + o.id + '"'} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${hasEvent(o, "Click") || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
+      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${hasEvent(o, "Click") || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
     })
     .join(
       "",
@@ -392,6 +446,13 @@ function inspector(o) {
       o.text != null
         ? `<textarea data-field="text">${esc(o.text)}</textarea><label>Size<input type="number" min="8" max="220" data-field="size" value="${o.size}"></label>`
         : "";
+    if (o.text == null)
+      body +=
+        '<label>Description for screen readers<input data-field="alt" maxlength="300" placeholder="' +
+        esc(o.layerName || o.name) +
+        '" value="' +
+        esc(o.alt || "") +
+        '"></label>';
     if (!o.locked)
       body += btn("measure", "Scaling", "Size & position", "outline");
     if (o.site)
@@ -468,7 +529,27 @@ function switchMode(active) {
     $(".area").scrollTo(x, y);
   }
 }
+// Redrawing replaces the button in use. Put the focus back on its new copy.
+function focusKey() {
+  const el = document.activeElement;
+  if (!keyboardUser || !el || el === document.body || dialog.contains(el))
+    return "";
+  if (el.id) return "#" + CSS.escape(el.id);
+  for (let k of ["act", "field", "id"])
+    if (el.dataset[k])
+      return "[data-" + k + '="' + CSS.escape(el.dataset[k]) + '"]';
+  return "";
+}
 function render() {
+  const key = focusKey();
+  draw();
+  if (!key || document.activeElement !== document.body) return;
+  const el =
+    document.querySelector(key + ":not([disabled])") ||
+    (selected() && node(selected()));
+  el?.focus({ preventScroll: true });
+}
+function draw() {
   if (writing) finishWriting();
   if (!playing && !selected()) extra = [];
   const preview = Boolean(previewOrigin);
@@ -568,6 +649,7 @@ function render() {
         btn("cancelCrop", null, "Cancel", "outline") +
         btn("applyCrop", "Check", "Apply crop", "primary");
     main.classList.toggle("cropping", !!cropping);
+    const strip = [...document.querySelectorAll(".pageStrip .page")];
     main.innerHTML =
       "<nav>" +
       Object.entries(tabs)
@@ -588,17 +670,11 @@ function render() {
         "outline",
         "View and reorder pages",
       ) +
-      '<div class="pageStrip">' +
-      project.pages
-        .map(
-          (p, i) =>
-            `<button class="page ${idx === i ? "active" : ""}" title="${esc(pageName(p, i))}" aria-label="Page ${i + 1} · ${esc(pageName(p, i))}" data-act="page:${i}">${thumb(p, 96)}<b>${i + 1}</b></button>`,
-        )
-        .join("") +
-      "</div>" +
+      '<div class="pageStrip"></div>' +
       btn("addPage", "Plus", "", "outline", "Add page") +
       "</footer></section>" +
       inspector(o);
+    fillStrip(strip);
     if (cropping)
       document
         .querySelectorAll("nav,aside,footer,.workspaceTools,header")
@@ -626,6 +702,33 @@ function render() {
   initHoverTiles();
   drawRouteOverlay();
 }
+// Page pictures that did not change are moved over instead of drawn again.
+const drawnAs = new WeakMap();
+function fillStrip(old) {
+  const spare = new Map();
+  for (let el of old) {
+    const key = drawnAs.get(el);
+    if (key) spare.set(key, [...(spare.get(key) || []), el]);
+  }
+  $(".pageStrip").append(
+    ...project.pages.map((p, i) => {
+      const html = thumb(p, 96);
+      let el = spare.get(html)?.shift();
+      if (!el) {
+        el = document.createElement("button");
+        el.innerHTML = html + "<b></b>";
+        drawnAs.set(el, html);
+      }
+      el.className = "page" + (idx === i ? " active" : "");
+      el.title = pageName(p, i);
+      el.setAttribute("aria-label", "Page " + (i + 1) + " · " + el.title);
+      el.setAttribute("aria-current", idx === i ? "page" : "false");
+      el.dataset.act = "page:" + i;
+      el.lastChild.textContent = i + 1;
+      return el;
+    }),
+  );
+}
 function fit() {
   let a = $(".area");
   if (!a) return;
@@ -648,7 +751,7 @@ function add(o) {
     let r = Math.min(1, W() / o.w, H() / o.h);
     o.w *= r;
     o.h *= r;
-    if (o.size) o.size *= r;
+    if (r < 1) scaleType(o, r);
     o.x = clamp(o.x, 0, W() - o.w);
     o.y = clamp(o.y, 0, H() - o.h);
     page().items.push(o);
@@ -1058,6 +1161,14 @@ document.onchange = (e) => {
       commit(() => (o.otherTargets = [...extraTargets(o), el.value]));
     return;
   }
+  if (key === "alt") {
+    remember();
+    o.alt = el.value.trim();
+    node(o)?.setAttribute("aria-label", describe(o));
+    $("[data-act=undo]").disabled = false;
+    persist();
+    return;
+  }
   if (["text", "size", "color", "angle", "opacity"].includes(key)) {
     remember();
     if (key === "text") replaceWords(o, el.value);
@@ -1077,6 +1188,7 @@ document.onchange = (e) => {
     drawEditorTools();
     if (key === "color" && $(".paintRow"))
       $(".paintRow").outerHTML = colorTools(o);
+    drawnAs.delete($(".page.active"));
     $(".page.active .frame").innerHTML = scene(
       page(),
       Math.min(96 / W(), 67.2 / H()),
@@ -1556,6 +1668,19 @@ document.onpointercancel = (e) => {
     putBack(h);
   } else document.onpointerup(e);
 };
+// Camera photos are far larger than any page. Keep up to 2560 pixels a side.
+function shrunk(im, type) {
+  const r = 2560 / Math.max(im.naturalWidth, im.naturalHeight);
+  if (r >= 1 || !["image/jpeg", "image/png"].includes(type)) return "";
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(im.naturalWidth * r);
+  canvas.height = Math.round(im.naturalHeight * r);
+  const c = canvas.getContext("2d");
+  c.imageSmoothingQuality = "high";
+  c.drawImage(im, 0, 0, canvas.width, canvas.height);
+  const small = canvas.toDataURL(type, 0.9);
+  return small.length < im.src.length ? small : "";
+}
 async function upload(files, x, y, replace) {
   for (let f of files) {
     if (!f.type.startsWith("image/")) continue;
@@ -1569,6 +1694,7 @@ async function upload(files, x, y, replace) {
       let im = new Image();
       im.src = url;
       await im.decode();
+      url = shrunk(im, f.type) || url;
       if (playing) return;
       let k = uid();
       library.assets[k] = {
@@ -1670,6 +1796,147 @@ document.oncopy = (e) => {
     e.preventDefault();
   }
 };
+// ---- Using pieces with the keyboard ----
+let carried = null;
+function say(text) {
+  toast(text);
+}
+function putBackCarried() {
+  if (!carried) return;
+  const { o, orig, made } = carried;
+  carried = null;
+  document
+    .querySelectorAll(".area .carryStop")
+    .forEach((n) => (n.classList.remove("carryStop"), n.removeAttribute("tabindex")));
+  return { o, orig, made };
+}
+function pieceKeys(e) {
+  const el = e.target.closest?.(".area .obj"),
+    o = el && find(el.dataset.id);
+  if (lesson && !previewOrigin && lesson.mode !== "select") return false;
+  if (carried && (!node(carried.o) || carried.page !== page())) putBackCarried();
+  if (carried) {
+    const { o: piece, orig } = carried,
+      n = node(piece);
+    if (e.key === "Escape") {
+      const { made } = putBackCarried();
+      if (made) discardClone(piece);
+      else {
+        piece.x = orig.x;
+        piece.y = orig.y;
+        n.style.cssText = pos(piece);
+      }
+      n.classList.remove("carried");
+      node(find(orig.id))?.focus();
+      say("Put back");
+      e.preventDefault();
+      return true;
+    }
+    const step = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    }[e.key];
+    if (step) {
+      e.preventDefault();
+      const by = e.shiftKey ? 5 : 25;
+      piece.x = clamp(piece.x + step[0] * by, 0, W() - piece.w);
+      piece.y = clamp(piece.y + step[1] * by, 0, H() - piece.h);
+      n.style.cssText = pos(piece) + ";z-index:50";
+      carried.moved = true;
+      n.focus();
+      return true;
+    }
+    if ((e.key === "Enter" || e.key === " ") && o) {
+      e.preventDefault();
+      const { moved } = carried,
+        self = o === piece || o.id === orig.id,
+        { made } = putBackCarried();
+      n.classList.remove("carried");
+      if (self && !moved) {
+        if (made) discardClone(piece);
+        else n.style.cssText = pos(piece);
+        interact(find(orig.id));
+        return true;
+      }
+      if (!self) {
+        piece.x = clamp(o.x + (o.w - piece.w) / 2, 0, W() - piece.w);
+        piece.y = clamp(o.y + (o.h - piece.h) / 2, 0, H() - piece.h);
+        n.style.cssText = pos(piece);
+      }
+      const goals = eligible(piece),
+        r = n.getBoundingClientRect(),
+        inside = (t) =>
+          !t.hidden &&
+          piece.x + piece.w / 2 >= t.x &&
+          piece.x + piece.w / 2 <= t.x + t.w &&
+          piece.y + piece.h / 2 >= t.y &&
+          piece.y + piece.h / 2 <= t.y + t.h,
+        right = goals.some(inside);
+      finishDrop(piece, orig, {
+        clientX: r.left + r.width / 2,
+        clientY: r.top + r.height / 2,
+      });
+      say(
+        right
+          ? describe(piece) + ": correct"
+          : goals.length
+            ? describe(piece) + ": not there, try again"
+            : describe(piece) + " dropped",
+      );
+      (node(piece) || node(find(orig.id)))?.focus();
+      return true;
+    }
+    return false;
+  }
+  if (!o || !["Enter", " "].includes(e.key)) return false;
+  e.preventDefault();
+  if (!usable(o) || o.hidden) return true;
+  if (o.scratch) {
+    const canvas = node(o).querySelector("canvas");
+    if (canvas) {
+      const line = [0, 0, 480, 0];
+      for (let y = 0; y <= 480; y += 20) {
+        const row = [0, y, 480, y];
+        (o.strokes ??= []).push(row);
+        erase(canvas, row);
+      }
+    }
+    say(describe(o) + " uncovered");
+    return true;
+  }
+  if (!o.drag) {
+    interact(o);
+    return true;
+  }
+  const orig = copy(o);
+  let piece = o;
+  hoverEnd(false);
+  if (o.infinite) {
+    hold = { o };
+    piece = duplicateLive();
+    hold = null;
+  }
+  carried = { o: piece, orig, made: piece !== o, page: page() };
+  const n = node(piece);
+  n.style.zIndex = 50;
+  n.classList.add("carried");
+  for (let t of document.querySelectorAll(".area .obj:not([tabindex])")) {
+    t.tabIndex = 0;
+    t.classList.add("carryStop");
+    t.removeAttribute("aria-hidden");
+    t.setAttribute("role", "button");
+    t.setAttribute("aria-label", describe(find(t.dataset.id)));
+  }
+  n.focus();
+  say(
+    "Picked up " +
+      describe(o) +
+      ". Press Tab to choose a place, or use the arrow keys. Enter drops it, Escape puts it back.",
+  );
+  return true;
+}
 document.onkeydown = (e) => {
   if (bgDraft) {
     if (e.key === "Escape") act("bgCancel");
@@ -1678,6 +1945,7 @@ document.onkeydown = (e) => {
   }
   if (dialog.open) return;
   if (playing) {
+    if (pieceKeys(e)) return;
     if (lesson) {
       if (e.target.matches("input")) {
         if (e.key === "Enter") e.target.blur();
@@ -1701,6 +1969,20 @@ document.onkeydown = (e) => {
   if (editing(e)) return;
   if (cropping) {
     if (e.key === "Escape") act("cancelCrop");
+    return;
+  }
+  const piece = e.target.closest?.(".area .obj");
+  if (piece && ["Enter", " "].includes(e.key)) {
+    e.preventDefault();
+    const o = find(piece.dataset.id);
+    if (o === selected() && !extra.length && o.text != null && !o.locked)
+      startWriting(o);
+    else {
+      sel = o.id;
+      extra = [];
+      render();
+      say(readable(o) + " selected. Arrow keys move it.");
+    }
     return;
   }
   if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !hold) {
@@ -1774,7 +2056,7 @@ const tabChannel =
 const mapParts = ["assets", "media", "names", "filing", "trash"],
   listParts = ["projects", "folders", "kits", "motionPresets", "projectFolders"],
   setParts = ["favorites", "recent", "favoriteFaces"],
-  deskParts = ["folder", "star", "template"];
+  deskParts = ["folder", "star", "template", "trashed"];
 function signatures(lib) {
   const out = { desks: {}, sets: {} };
   // Picture data never changes under a key, so leave it out of the comparison.
@@ -1904,6 +2186,7 @@ function mergeLibrary(theirs) {
     if (next.length || library[part]) library[part] = next;
   }
   library.recent = library.recent.slice(0, 80);
+  dropLooseDesks();
   for (let part of mapParts)
     for (let k of new Set([...mine[part].keys(), ...other[part].keys()])) {
       if (choose(part, k) !== "theirs") continue;
@@ -1964,8 +2247,52 @@ function afterMerge(result) {
   else if (result.currentChanged) toast("Updated from another tab");
   if (result.changed && idleEditor()) render();
 }
+// Saving copies the whole library, so wait for a short pause in the work.
+let saveTimer,
+  saveSince = 0;
 function persist() {
   trackProject();
+  if (!db) return saveNow();
+  version++;
+  saveLabel = "Saving…";
+  if ($("#status")) $("#status").textContent = saveLabel;
+  clearTimeout(saveTimer);
+  saveSince ||= Date.now();
+  saveTimer = setTimeout(saveNow, Date.now() - saveSince > 2000 ? 0 : 200);
+}
+function finishSaving() {
+  if (saveSince) saveNow();
+}
+// A big save may not finish while the window closes. Leave the open project,
+// without its pictures, where the next start can pick it up.
+function leaveNote() {
+  if (!db || !project || !saveLabel.startsWith("Saving")) return;
+  try {
+    localStorage.setItem(
+      "MagicClassStudio1-last",
+      JSON.stringify({ revs: [seenRev, ...ownRevs.keys()], project }),
+    );
+  } catch {}
+}
+function readNote() {
+  try {
+    const note = JSON.parse(localStorage.getItem("MagicClassStudio1-last"));
+    localStorage.removeItem("MagicClassStudio1-last");
+    if (!note || !note.revs.includes(seenRev) || !draws(note.project)) return;
+    const at = library.projects.findIndex((p) => p.id === note.project.id);
+    if (at < 0) library.projects.push(note.project);
+    else library.projects[at] = note.project;
+    library.desks[note.project.id] ??= { versions: [] };
+  } catch {}
+}
+window.addEventListener("pagehide", leaveNote);
+window.addEventListener("pagehide", finishSaving);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) finishSaving();
+});
+function saveNow() {
+  clearTimeout(saveTimer);
+  saveSince = 0;
   let v = ++version;
   function status(s) {
     if (v === version) {
@@ -2227,9 +2554,14 @@ async function init() {
     setupLibrary();
     setupHome();
     library.since ??= Date.now();
-    project =
-      library.projects.find((p) => p.id === library.current) ||
-      library.projects[0];
+    if (raw && !fromDisk && !restored) readNote();
+    const usable = library.projects.filter((p) => !library.desks[p.id].trashed);
+    project = usable.find((p) => p.id === library.current) || usable[0];
+    if (!project) {
+      project = fresh();
+      library.projects.push(project);
+      library.desks[project.id] = { versions: [] };
+    }
     let notice = restored ? "Your work was brought back from the copy on this Mac." : "";
     if (fromDisk) diskMerge(fromDisk.library, false);
     if (!project || !draws(project)) {
@@ -2242,7 +2574,8 @@ async function init() {
     }
     sel = page().items.findLast((item) => !item.editHidden)?.id;
     render();
-    persist();
+    trackProject();
+    saveNow();
     if (fromDisk) await syncedWith(fromDisk);
     if (notice) toast(notice);
   } catch (e) {
@@ -2262,8 +2595,9 @@ async function init() {
 }
 
 // Older copies of the kit read kitProjects and ignore the additions.
-function fullBackup() {
+function backupData(only) {
   const kitProjects = library.projects.flatMap((p) => {
+    if (only && !only.includes(p.id)) return [];
     try {
       const d = library.desks[p.id] || {};
       return [
@@ -2272,6 +2606,7 @@ function fullBackup() {
           folder: library.projectFolders.find((f) => f.id === d.folder)?.name,
           star: d.star,
           template: d.template,
+          trashed: d.trashed,
           versions: d.versions,
         },
       ];
@@ -2279,6 +2614,7 @@ function fullBackup() {
       return [];
     }
   });
+  if (only) return { kitProjects };
   const rest = (part) =>
     Object.fromEntries(
       Object.entries(library[part]).filter(
@@ -2291,9 +2627,24 @@ function fullBackup() {
     "trash", "favorites", "recent", "favoriteFaces",
   ])
     extras[k] = library[k];
-  return new Blob([JSON.stringify({ kitProjects, extras })], {
-    type: "application/json",
-  });
+  return { kitProjects, extras };
+}
+const fullBackup = () =>
+  new Blob([JSON.stringify(backupData())], { type: "application/json" });
+// The Mac app's own files hold a whole library. Turn one into a backup.
+function libraryBackup(saved, only) {
+  const now = library;
+  try {
+    library = {
+      kits: [], motionPresets: [], folders: [], projectFolders: [], filing: {},
+      names: {}, trash: {}, favorites: [], recent: [], favoriteFaces: [],
+      media: {}, assets: {}, desks: {},
+      ...saved,
+    };
+    return backupData(only);
+  } finally {
+    library = now;
+  }
 }
 function backup(all = false) {
   saveBlob(
@@ -2427,6 +2778,7 @@ function validateItem(o, remap, mediaKeys) {
       throw Error();
 
   if (o.otherTargets && !Array.isArray(o.otherTargets)) throw Error();
+  if (o.alt != null) o.alt = String(o.alt).slice(0, 300);
   validateType(o, mediaKeys);
   validatePhoto(o);
   if (o.site) o.site = parseSite(o.site).url;
@@ -2572,8 +2924,18 @@ function applyExtras(x, added) {
 }
 $("#importer").onchange = async (e) => {
   try {
-    const data = JSON.parse(await e.target.files[0].text()),
-      batch = data.kitProjects || [data],
+    const data = JSON.parse(await e.target.files[0].text());
+    importData(isObject(data.library) ? libraryBackup(data.library) : data);
+  } catch {
+    alert(
+      "This file is damaged or is not a Magic Class Kit .magic.json backup. Nothing was imported.",
+    );
+  }
+  e.target.value = "";
+};
+// Throws, with nothing changed, unless everything in the file checks out.
+function importData(data) {
+    const batch = data.kitProjects || [data],
       added = { assets: {}, media: {}, keys: new Map() };
     if (!Array.isArray(batch) || !batch.length) throw Error();
     const x = data.kitProjects && isObject(data.extras) ? data.extras : null,
@@ -2648,24 +3010,21 @@ $("#importer").onchange = async (e) => {
           folder: folder?.id,
           star: !!entry.star,
           template: !!entry.template,
+          trashed: +entry.trashed || undefined,
         };
       }
       return p;
     });
     library.projects.push(...imported);
-    openProject(imported[0]);
+    openProject(
+      imported.find((p) => !library.desks[p.id]?.trashed) || project,
+    );
     if (imported.length > 1) {
       homeView = "recent";
       homeQuery = "";
       projects();
     } else toast("Imported a new copy");
-  } catch {
-    alert(
-      "This file is damaged or is not a Magic Class Kit .magic.json backup. Nothing was imported.",
-    );
-  }
-  e.target.value = "";
-};
+}
 // ---- A second copy in a file on this Mac (Mac app only) ----
 // The browser copy stays first and fast. The helper writes the same library to
 // a file, so clearing the browser or changing profiles does not lose work.
@@ -2723,7 +3082,9 @@ function diskMerge(theirs, show = true) {
     baseSigs = base;
   }
 }
-function saveToDisk(ms = 1200) {
+// Writing a very large library takes a moment, so do it less often.
+let diskPause = 1200;
+function saveToDisk(ms = diskPause) {
   if (!diskState || !db) return;
   clearTimeout(diskTimer);
   diskTimer = setTimeout(writeDisk, ms);
@@ -2732,6 +3093,7 @@ async function writeDisk() {
   if (diskBusy) return (diskAgain = true);
   diskBusy = true;
   diskAgain = false;
+  const began = performance.now();
   let ok = false;
   try {
     ok = await navigator.locks.request("MagicClassStudio1-disk", async () => {
@@ -2758,7 +3120,8 @@ async function writeDisk() {
         if (there) {
           const data = await diskRead();
           diskMerge(data.library);
-          persist();
+          trackProject();
+          saveNow();
           await syncedWith(data);
         } else await syncedWith({ rev: "", at: 0 });
       }
@@ -2767,6 +3130,7 @@ async function writeDisk() {
   } catch (e) {
     console.error(e);
   }
+  diskPause = clamp((performance.now() - began) * 8, 1200, 10000);
   diskBusy = false;
   diskState = ok ? "ok" : "failed";
   if (saveLabel.startsWith("Saved")) {

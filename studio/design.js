@@ -379,6 +379,13 @@ function pageTools() {
     "<p>Current page only · 320–4096 px</p><hr>"
   );
 }
+// Scale a text box's own size and every word that has a size of its own.
+function scaleType(o, r) {
+  if (o.size) o.size *= r;
+  for (let m of o.runs || []) if (m.size) m.size *= r;
+  if (o.pad) o.pad = Math.min(100, o.pad * r);
+  if (o.spacing) o.spacing = clamp(o.spacing * r, -3, 18);
+}
 function resizePage(w, h) {
   if (![w, h].every((v) => Number.isInteger(v) && v >= 320 && v <= 4096))
     return toast("Use whole numbers from 320 to 4096.");
@@ -389,7 +396,7 @@ function resizePage(w, h) {
       o.y = o.y * r + (h - H() * r) / 2;
       o.w *= r;
       o.h *= r;
-      if (o.size) o.size *= r;
+      scaleType(o, r);
       if (o.path) o.path = o.path.map((pair) => pair.map((n) => n * r));
     }
     for (let g of page().guides || [])
@@ -552,7 +559,7 @@ function cropPoint(e) {
 }
 async function editImage(o, rect) {
   if (
-    /^data:image\/(gif|apng|webp)/i.test(src(o.asset)) &&
+    /^data:image\/(gif|apng|webp)/i.test(library.assets[o.asset]?.url) &&
     !Object.hasOwn(artwork, o.asset) &&
     !confirm(
       "This edit creates a still PNG. If your image is animated, only one frame will remain on this page. The original stays in your library. Continue?",

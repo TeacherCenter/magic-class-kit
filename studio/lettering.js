@@ -73,7 +73,7 @@ function familyCSS(f) {
 function runStyle(m) {
   let css = "";
   if (m.font) css += familyCSS(m.font);
-  if (m.size) css += "font-size:" + clamp(Number(m.size), 8, 220) + "px;";
+  if (m.size) css += "font-size:" + clamp(Number(m.size), 1, 2000) + "px;";
   if (m.color) css += "color:" + hex(m.color, "#242338") + ";";
   if (m.bold != null) css += "font-weight:" + (m.bold ? 800 : 400) + ";";
   if (m.italic != null)
@@ -285,7 +285,7 @@ function validateType(o, mediaKeys) {
       r.to <= r.from ||
       r.to > o.text.length ||
       (r.size != null &&
-        (!Number.isFinite(r.size) || r.size < 8 || r.size > 220))
+        (!Number.isFinite(r.size) || r.size < 1 || r.size > 2000))
     )
       throw Error();
     end = r.to;

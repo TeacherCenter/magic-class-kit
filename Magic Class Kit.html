@@ -2821,6 +2821,34 @@ aside.stack {
   background: #f6f4fc;
   cursor: text;
 }
+
+:is(button, input, select, textarea, summary, a, .obj, [tabindex]):focus-visible {
+  outline: 3px solid #1b6bff;
+  outline-offset: 2px;
+}
+header :focus-visible,
+#desk > .spread :focus-visible {
+  outline-color: white;
+}
+.obj.carried {
+  outline: 4px dashed #1b6bff;
+  outline-offset: 4px;
+}
+.deskCard .row {
+  flex-wrap: wrap;
+}
+.deskCard div.project {
+  opacity: 0.6;
+}
+
+.player ~ #toast {
+  top: 24px;
+  bottom: auto;
+}
+.deskCard div.project {
+  display: grid;
+  place-items: center;
+}
 </style>
 <body><header></header><main></main><dialog></dialog><div id="toast" role="status"></div>
 <input hidden type=file id="upload" accept="image/*" multiple><input hidden type=file id="importer" accept=".json">
@@ -3937,7 +3965,7 @@ function libraryAction(k, v) {
       library.assets[id] = {
         ...a,
         name: labelFor(o.asset) + " styled",
-        url: src(o.asset),
+        url: library.assets[o.asset]?.url || src(o.asset),
         ratio: a?.ratio || (o.asset === "Meadow" ? 16 / 9 : 1),
         webOriginal: false,
         style,
@@ -4402,6 +4430,13 @@ function pageTools() {
     "<p>Current page only · 320–4096 px</p><hr>"
   );
 }
+// Scale a text box's own size and every word that has a size of its own.
+function scaleType(o, r) {
+  if (o.size) o.size *= r;
+  for (let m of o.runs || []) if (m.size) m.size *= r;
+  if (o.pad) o.pad = Math.min(100, o.pad * r);
+  if (o.spacing) o.spacing = clamp(o.spacing * r, -3, 18);
+}
 function resizePage(w, h) {
   if (![w, h].every((v) => Number.isInteger(v) && v >= 320 && v <= 4096))
     return toast("Use whole numbers from 320 to 4096.");
@@ -4412,7 +4447,7 @@ function resizePage(w, h) {
       o.y = o.y * r + (h - H() * r) / 2;
       o.w *= r;
       o.h *= r;
-      if (o.size) o.size *= r;
+      scaleType(o, r);
       if (o.path) o.path = o.path.map((pair) => pair.map((n) => n * r));
     }
     for (let g of page().guides || [])
@@ -4575,7 +4610,7 @@ function cropPoint(e) {
 }
 async function editImage(o, rect) {
   if (
-    /^data:image\/(gif|apng|webp)/i.test(src(o.asset)) &&
+    /^data:image\/(gif|apng|webp)/i.test(library.assets[o.asset]?.url) &&
     !Object.hasOwn(artwork, o.asset) &&
     !confirm(
       "This edit creates a still PNG. If your image is animated, only one frame will remain on this page. The original stays in your library. Continue?",
@@ -5260,6 +5295,7 @@ function redraw(o) {
   artEl.outerHTML = art(o);
 }
 function celebrate() {
+  if (calm()) return toast("Well done!");
   let container = $(".area article");
   for (let i = 0; i < 56; i++) {
     let dot = document.createElement("i");
@@ -5770,7 +5806,9 @@ function animate(o, preview = false, pageStart = false) {
     items = tracks(o);
   if (!items.length) items = [{ name: "Bounce" }];
   let { rows, total } = arrange(items),
-    iterations = preview ? 1 : o.loop ? Infinity : msValue(o.cycles, 1, 1, 20);
+    still = calm() && !preview,
+    iterations =
+      preview || still ? 1 : o.loop ? Infinity : msValue(o.cycles, 1, 1, 20);
   let layers = rows.map((t, i) => {
     if (!i) return a;
     let el = document.createElement("div");
@@ -5791,7 +5829,8 @@ function animate(o, preview = false, pageStart = false) {
   let motions = ordered.map((i, j) =>
     layers[j].animate(timeFrames(rows[i], o, total), {
       id: "kit",
-      duration: total,
+      // With Reduce Motion on, go straight to how the animation ends.
+      duration: still ? 1 : total,
       delay: pageStart ? msValue(o.startDelay, 0, 0, 120000) : 0,
       iterations,
       fill: preview ? "none" : "both",
@@ -6210,7 +6249,7 @@ function transitionMenu() {
 }
 function pageTransition(prior) {
   let type = page().transition;
-  if (!type || type === "None") return;
+  if (!type || type === "None" || calm()) return;
   let duration = 620,
     opts = { duration, easing: "cubic-bezier(.22,.76,.28,1)" };
   if (type === "Match" && prior && W(prior) === W() && H(prior) === H()) {
@@ -7591,6 +7630,13 @@ function setupHome() {
   library.desks ??= {};
   library.projectFolders ??= [];
   for (let p of library.projects) library.desks[p.id] ??= { versions: [] };
+  dropLooseDesks();
+}
+// History of a project that is gone would keep its pictures "in use".
+function dropLooseDesks() {
+  const ids = new Set(library.projects.map((p) => p.id));
+  for (let id of Object.keys(library.desks))
+    if (!ids.has(id)) delete library.desks[id];
 }
 function versionOf(p, label) {
   let info = library.desks[p.id];
@@ -7607,6 +7653,8 @@ function trackProject() {
       let last = info.versions[0];
       if (!last || Date.now() - last.date >= 120000)
         versionOf(JSON.parse(priorDraft), "");
+      // Still being worked on, perhaps in another window: take it out of Trash.
+      delete info.trashed;
     }
     info.used = Date.now();
     priorDraft = current;
@@ -7626,14 +7674,21 @@ function homeCard(p) {
  <button class="project" data-act="open:${p.id}">${safeThumb(p, 204)}</button>
  <div class="spread"><strong>${esc(p.name)}</strong>${btn("starProject:" + p.id, "Star", "", m.star ? "starred" : "", m.star ? "Unfavorite" : "Favorite")}</div>
  <small>${esc(folder?.name || "My projects")} · ${p.pages?.length || 0} page${p.pages?.length === 1 ? "" : "s"}${m.template ? " · Template" : ""}</small>
- <div class="row">${btn("copyDesk:" + p.id, "Copy", m.template ? "Use template" : "Duplicate")}${btn("manageDesk:" + p.id, "Pencil", "", "", "Rename, move or mark as template")}${btn("versions:" + p.id, "History", "", "", "Version history")}</div></div>`;
+ <div class="row">${btn("copyDesk:" + p.id, "Copy", m.template ? "Use template" : "Duplicate")}${btn("manageDesk:" + p.id, "Pencil", "", "", "Rename, move or mark as template")}${btn("versions:" + p.id, "History", "", "", "Version history")}${btn("trashProject:" + p.id, "Trash2", "", "", "Delete project")}</div></div>`;
+}
+function trashCard(p) {
+  return `<div class="deskCard"><div class="project">${safeThumb(p, 204)}</div><strong>${esc(p.name)}</strong><small>Deleted ${new Date(library.desks[p.id].trashed).toLocaleDateString()}</small>
+ <div class="row">${btn("restoreProject:" + p.id, "RotateCcw", "Restore", "outline")}${btn("purgeProject:" + p.id, "Trash2", "Delete forever", "danger")}</div></div>`;
 }
 function homeResults() {
+  const inTrash = homeView === "trash";
   let items = library.projects
     .filter((p) => {
       let m = library.desks[p.id];
       return (
-        (homeView === "recent" ||
+        !!m.trashed === inTrash &&
+        (inTrash ||
+          homeView === "recent" ||
           m[homeView] === true ||
           m.folder === homeView) &&
         p.name.toLowerCase().includes(homeQuery.toLowerCase().trim())
@@ -7644,20 +7699,27 @@ function homeResults() {
         (library.desks[b.id].used || 0) - (library.desks[a.id].used || 0),
     );
   $("#homeGrid").innerHTML =
-    items.map(homeCard).join("") || "<p>No matching projects here yet.</p>";
+    items.map(inTrash ? trashCard : homeCard).join("") ||
+    (inTrash
+      ? "<p>No deleted projects here.</p>"
+      : "<p>No matching projects here yet.</p>");
 }
 function projects() {
   let navButton = (v, i, n) =>
     btn("deskView:" + v, i, n, homeView === v ? "active" : "");
-  dialog.innerHTML = `<div id="desk"><div class="spread"><h2>My projects</h2>${btn("dismiss", "X", "", "", "Back to editor")}</div>
+  const html = `<div id="desk"><div class="spread"><h2>My projects</h2>${btn("dismiss", "X", "", "", "Back to editor")}</div>
  <div class="deskLayout"><div class="stack deskNav">
- ${btn("new", "Plus", "New project", "primary")}${navButton("recent", "Clock3", "Recent")}${navButton("star", "Star", "Favorites")}${navButton("template", "LayoutTemplate", "Templates")}
+ ${btn("new", "Plus", "New project", "primary")}${navButton("recent", "Clock3", "Recent")}${navButton("star", "Star", "Favorites")}${navButton("template", "LayoutTemplate", "Templates")}${navButton("trash", "Trash2", "Trash")}
  <hr><h3>Folders</h3>${btn("deskFolder", "FolderPlus", "New folder", "outline")}${library.projectFolders.map((f) => navButton(f.id, "FolderOpen", f.name)).join("")}
- <hr>${btn("import", "Upload", "Import backup")}${btn("allBackup", "Download", "Back up everything")}${btn("clone", "Copy", "Copy current")}${btn("sample", "Sparkles", "Apple example")}
+ <hr>${btn("import", "Upload", "Import backup")}${btn("allBackup", "Download", "Back up everything")}${diskState ? btn("dailyCopies", "History", "Daily copies") : ""}${btn("clone", "Copy", "Copy current")}${btn("sample", "Sparkles", "Apple example")}
  <hr><h3>Drive via Finder</h3>${btn("driveSave", "Download", "Save a copy")}${btn("driveOpen", "FolderOpen", "Open project")}${btn("driveArt", "Images", "Add pictures")}
  </div><div class="deskBody"><div class="spread"><input id="homeSearch" placeholder="Search projects" aria-label="Search projects" value="${esc(homeQuery)}">${btn("versions:" + project.id, "History", "Version history", "outline")}</div>
- <p>${location.protocol === "file:" ? "Moving to the Mac app? Choose Back up everything here, then Import backup there." : "Saved in this browser profile. Use Import backup to bring in projects from the HTML editor."}</p><p id="storageNote">${esc(storageNote())}</p><div id="homeGrid"></div></div></div></div>`;
+ <p>${location.protocol === "file:" ? "Moving to the Mac app? Choose Back up everything here, then Import backup there." : "Use Import backup to bring in projects from the HTML editor."}</p><p id="storageNote">${esc(storageNote())}</p><div id="homeGrid"></div></div></div></div>`;
+  const again = dialog.open && document.activeElement?.dataset.act;
+  dialog.innerHTML = html;
   dialog.showModal();
+  if (again)
+    dialog.querySelector('[data-act="' + CSS.escape(again) + '"]')?.focus();
   $("#homeSearch").oninput = (e) => {
     homeQuery = e.target.value;
     homeResults();
@@ -7673,7 +7735,81 @@ function deskForm(label, html) {
     "</div>" +
     html +
     "</div>";
-  dialog.querySelector("input")?.focus();
+  (dialog.querySelector("input") || dialog.querySelector(".stack > :not(.spread) button, .stack > button") || dialog.querySelector("button"))?.focus();
+}
+function focusHome() {
+  if (keyboardUser) $("#homeSearch")?.focus();
+}
+// ---- Daily copies kept by the Mac app ----
+let openedCopy = null;
+const dayName = (d) =>
+  new Date(d + "T12:00").toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+async function showCopies() {
+  deskForm("Daily copies", "<p>Looking for daily copies…</p>");
+  let html;
+  try {
+    const res = await diskCall("/copies");
+    if (!res.ok) throw Error();
+    const days = await res.json();
+    html =
+      "<p>The app keeps a copy of your work from the start of each day you use it, for the last 14 days.</p>" +
+      (days
+        .map((d) => btn("dailyCopy:" + d, "History", dayName(d), "outline"))
+        .join("") || "<p>There are no daily copies yet.</p>");
+  } catch {
+    html =
+      "<p>Daily copies could not be opened. Close this window, then open Magic Class Kit from your Applications folder.</p>";
+  }
+  if (dialog.open) deskForm("Daily copies", html);
+}
+async function showCopy(day) {
+  let html;
+  try {
+    const res = await diskCall("/copies/" + day);
+    if (!res.ok) throw Error();
+    openedCopy = { day, library: (await res.json()).library };
+    const list = openedCopy.library.projects;
+    html =
+      "<p>Bringing a project back adds a separate copy. Your current projects are not changed.</p>" +
+      list
+        .map(
+          (p) =>
+            `<div class="spread historyLine"><div><strong>${esc(p.name)}</strong><p>${p.pages?.length || 0} page${p.pages?.length === 1 ? "" : "s"}</p></div>${btn("bringBack:" + p.id, "RotateCcw", "Bring back", "outline", "Bring back " + p.name)}</div>`,
+        )
+        .join("") +
+      (list.length > 1
+        ? btn("bringBack:all", "RotateCcw", "Bring back everything", "outline")
+        : "") +
+      btn("dailyCopies", "ChevronLeft", "Other days");
+  } catch {
+    openedCopy = null;
+    html =
+      "<p>This daily copy could not be read.</p>" +
+      btn("dailyCopies", "ChevronLeft", "Other days");
+  }
+  if (dialog.open) deskForm(dayName(day), html);
+}
+function bringBack(id) {
+  const { day, library: saved } = openedCopy;
+  try {
+    // Work on a copy, so the same day can be used again.
+    const data = structuredClone(
+      libraryBackup(saved, id === "all" ? null : [id]),
+    );
+    if (!data.kitProjects.length) throw Error();
+    for (let entry of data.kitProjects) {
+      entry.project.name += " · from " + day;
+      delete entry.trashed;
+    }
+    importData(data);
+    toast("Brought back from " + dayName(day));
+  } catch {
+    toast("This project is damaged and could not be brought back.");
+  }
 }
 function deskAction(k, v) {
   let p = library.projects.find((a) => a.id === v);
@@ -7716,6 +7852,55 @@ function deskAction(k, v) {
       library.desks[v].star = !library.desks[v].star;
       persist();
       homeResults();
+      break;
+    case "trashProject": {
+      if (p === project) {
+        const next =
+          library.projects
+            .filter((a) => a !== p && !library.desks[a.id].trashed)
+            .sort(
+              (a, b) =>
+                (library.desks[b.id].used || 0) -
+                (library.desks[a.id].used || 0),
+            )[0] || fresh();
+        openProject(next);
+      }
+      library.desks[v].trashed = Date.now();
+      persist();
+      projects();
+      focusHome();
+      toast("Moved to Trash. You can restore it in Projects, Trash.");
+      break;
+    }
+    case "restoreProject":
+      delete library.desks[v].trashed;
+      persist();
+      projects();
+      focusHome();
+      toast("Restored");
+      break;
+    case "purgeProject":
+      if (
+        !library.desks[v].trashed ||
+        !confirm(
+          "Permanently delete “" + p.name + "” and its version history? This cannot be undone.",
+        )
+      )
+        break;
+      library.projects = library.projects.filter((a) => a !== p);
+      delete library.desks[v];
+      persist();
+      projects();
+      focusHome();
+      break;
+    case "dailyCopies":
+      showCopies();
+      break;
+    case "dailyCopy":
+      showCopy(v);
+      break;
+    case "bringBack":
+      bringBack(v);
       break;
     case "copyDesk": {
       let c = { ...copy(p), id: uid(), name: p.name + " copy" };
@@ -8769,7 +8954,7 @@ function familyCSS(f) {
 function runStyle(m) {
   let css = "";
   if (m.font) css += familyCSS(m.font);
-  if (m.size) css += "font-size:" + clamp(Number(m.size), 8, 220) + "px;";
+  if (m.size) css += "font-size:" + clamp(Number(m.size), 1, 2000) + "px;";
   if (m.color) css += "color:" + hex(m.color, "#242338") + ";";
   if (m.bold != null) css += "font-weight:" + (m.bold ? 800 : 400) + ";";
   if (m.italic != null)
@@ -8981,7 +9166,7 @@ function validateType(o, mediaKeys) {
       r.to <= r.from ||
       r.to > o.text.length ||
       (r.size != null &&
-        (!Number.isFinite(r.size) || r.size < 8 || r.size > 220))
+        (!Number.isFinite(r.size) || r.size < 1 || r.size > 2000))
     )
       throw Error();
     end = r.to;
@@ -10911,8 +11096,15 @@ const icon = (k) =>
       icons[k] +
       "</svg>"
     : "";
+// Set while someone moves around with the keyboard, so focus can follow them.
+let keyboardUser = false;
+document.addEventListener("keydown", (e) => {
+  if (["Tab", "Enter", " "].includes(e.key)) keyboardUser = true;
+}, true);
+document.addEventListener("pointerdown", () => (keyboardUser = false), true);
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const btn = (key, i, label = "", cls = "", title = "", disabled = false) =>
-  `<button data-act="${esc(key)}" class="${cls}" title="${esc(title || label || key)}" ${disabled ? "disabled" : ""}>${icon(i)}${esc(label)}</button>`;
+  `<button data-act="${esc(key)}" class="${cls}" title="${esc(title || label || key)}" ${!label && title ? 'aria-label="' + esc(title) + '"' : ""} ${disabled ? "disabled" : ""}>${icon(i)}${esc(label)}</button>`;
 const img = (url, cls = "mini") =>
   `<img class="${cls}" alt="" draggable="false" src="${esc(url)}">`;
 let drawing = false,
@@ -10938,10 +11130,17 @@ let drawing = false,
   version = 0,
   saveLabel = "Saved",
   picking = false;
+// An open window covers the page, so messages move inside it.
+const toastBox = document.getElementById("toast");
 function toast(msg) {
-  $("#toast").textContent = msg;
+  const home = document.querySelector("dialog[open]") || document.body;
+  if (toastBox.parentNode !== home) home.append(toastBox);
+  toastBox.textContent = msg;
   clearTimeout(timer);
-  timer = setTimeout(() => ($("#toast").textContent = ""), 2800);
+  timer = setTimeout(
+    () => (toastBox.textContent = ""),
+    Math.max(2800, msg.length * 60),
+  );
 }
 const page = () => (playing ? live : project).pages[idx],
   find = (id) => page().items.find((o) => o.id === id),
@@ -11071,7 +11270,26 @@ function openProject(p) {
 function src(k) {
   if (Object.hasOwn(collectionArt, k)) return collectionArt[k];
   if (Object.hasOwn(clipart, k)) return clipUrl(k);
-  return Object.hasOwn(artwork, k) ? artwork[k] : library.assets[k]?.url || "";
+  if (Object.hasOwn(artwork, k)) return artwork[k];
+  const url = library.assets[k]?.url || "";
+  return url.length < 20000 ? url : shortUrl(k, url);
+}
+// Large pictures are shown through a short address, so redrawing the editor
+// does not copy the whole picture each time. The saved data is not changed.
+const shortUrls = new Map();
+function shortUrl(k, url) {
+  const known = shortUrls.get(k);
+  if (known?.url === url) return known.short;
+  if (known) URL.revokeObjectURL(known.short);
+  try {
+    const [, type, data] = url.match(/^data:([^;,]+);base64,(.*)$/s),
+      bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0)),
+      short = URL.createObjectURL(new Blob([bytes], { type }));
+    shortUrls.set(k, { url, short });
+    return short;
+  } catch {
+    return url;
+  }
 }
 function art(o, mini = false) {
   if (o.site) return siteArt(o, mini);
@@ -11101,13 +11319,34 @@ function resizeHandles(o) {
       .join("")
   );
 }
+// What a piece is called and whether the keyboard can reach it.
+const describe = (o) => String(o.alt || o.layerName || o.text || o.name || "Piece");
+const usable = (o) =>
+  lookOf(o) !== "Disabled" &&
+  !!(
+    o.drag ||
+    hasEvent(o, "Click") ||
+    o.click ||
+    o.tapEffect ||
+    o.clickSound ||
+    o.widget ||
+    o.scratch
+  );
+function spoken(o) {
+  const name = ' aria-label="' + esc(describe(o)) + '"';
+  if (!playing) return 'tabindex="0" role="button"' + name;
+  if (o.site) return "";
+  if (usable(o)) return 'tabindex="0" role="button"' + name;
+  if (o.text != null) return "";
+  return o.alt || o.zone === "drop" ? 'role="img"' + name : 'aria-hidden="true"';
+}
 function scene(p, zoom = 1, mini = false) {
   let s = mini ? null : selected(),
     t = find(s?.target);
-  return `<article style="width:${W(p)}px;height:${H(p)}px;transform:scale(${zoom});background-color:${p.color || "white"};${bgCSS(p)}">${p.items
+  return `<article ${mini ? 'aria-hidden="true"' : 'role="group" aria-label="' + esc(p.pageName || "Page") + '"'} style="width:${W(p)}px;height:${H(p)}px;transform:scale(${zoom});background-color:${p.color || "white"};${bgCSS(p)}">${p.items
     .map((o) => {
       let chosen = !mini && !playing && (o === s || extra.includes(o.id));
-      return `<div ${mini ? "" : 'data-id="' + o.id + '"'} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${hasEvent(o, "Click") || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
+      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${hasEvent(o, "Click") || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
     })
     .join(
       "",
@@ -11287,6 +11526,13 @@ function inspector(o) {
       o.text != null
         ? `<textarea data-field="text">${esc(o.text)}</textarea><label>Size<input type="number" min="8" max="220" data-field="size" value="${o.size}"></label>`
         : "";
+    if (o.text == null)
+      body +=
+        '<label>Description for screen readers<input data-field="alt" maxlength="300" placeholder="' +
+        esc(o.layerName || o.name) +
+        '" value="' +
+        esc(o.alt || "") +
+        '"></label>';
     if (!o.locked)
       body += btn("measure", "Scaling", "Size & position", "outline");
     if (o.site)
@@ -11363,7 +11609,27 @@ function switchMode(active) {
     $(".area").scrollTo(x, y);
   }
 }
+// Redrawing replaces the button in use. Put the focus back on its new copy.
+function focusKey() {
+  const el = document.activeElement;
+  if (!keyboardUser || !el || el === document.body || dialog.contains(el))
+    return "";
+  if (el.id) return "#" + CSS.escape(el.id);
+  for (let k of ["act", "field", "id"])
+    if (el.dataset[k])
+      return "[data-" + k + '="' + CSS.escape(el.dataset[k]) + '"]';
+  return "";
+}
 function render() {
+  const key = focusKey();
+  draw();
+  if (!key || document.activeElement !== document.body) return;
+  const el =
+    document.querySelector(key + ":not([disabled])") ||
+    (selected() && node(selected()));
+  el?.focus({ preventScroll: true });
+}
+function draw() {
   if (writing) finishWriting();
   if (!playing && !selected()) extra = [];
   const preview = Boolean(previewOrigin);
@@ -11463,6 +11729,7 @@ function render() {
         btn("cancelCrop", null, "Cancel", "outline") +
         btn("applyCrop", "Check", "Apply crop", "primary");
     main.classList.toggle("cropping", !!cropping);
+    const strip = [...document.querySelectorAll(".pageStrip .page")];
     main.innerHTML =
       "<nav>" +
       Object.entries(tabs)
@@ -11483,17 +11750,11 @@ function render() {
         "outline",
         "View and reorder pages",
       ) +
-      '<div class="pageStrip">' +
-      project.pages
-        .map(
-          (p, i) =>
-            `<button class="page ${idx === i ? "active" : ""}" title="${esc(pageName(p, i))}" aria-label="Page ${i + 1} · ${esc(pageName(p, i))}" data-act="page:${i}">${thumb(p, 96)}<b>${i + 1}</b></button>`,
-        )
-        .join("") +
-      "</div>" +
+      '<div class="pageStrip"></div>' +
       btn("addPage", "Plus", "", "outline", "Add page") +
       "</footer></section>" +
       inspector(o);
+    fillStrip(strip);
     if (cropping)
       document
         .querySelectorAll("nav,aside,footer,.workspaceTools,header")
@@ -11521,6 +11782,33 @@ function render() {
   initHoverTiles();
   drawRouteOverlay();
 }
+// Page pictures that did not change are moved over instead of drawn again.
+const drawnAs = new WeakMap();
+function fillStrip(old) {
+  const spare = new Map();
+  for (let el of old) {
+    const key = drawnAs.get(el);
+    if (key) spare.set(key, [...(spare.get(key) || []), el]);
+  }
+  $(".pageStrip").append(
+    ...project.pages.map((p, i) => {
+      const html = thumb(p, 96);
+      let el = spare.get(html)?.shift();
+      if (!el) {
+        el = document.createElement("button");
+        el.innerHTML = html + "<b></b>";
+        drawnAs.set(el, html);
+      }
+      el.className = "page" + (idx === i ? " active" : "");
+      el.title = pageName(p, i);
+      el.setAttribute("aria-label", "Page " + (i + 1) + " · " + el.title);
+      el.setAttribute("aria-current", idx === i ? "page" : "false");
+      el.dataset.act = "page:" + i;
+      el.lastChild.textContent = i + 1;
+      return el;
+    }),
+  );
+}
 function fit() {
   let a = $(".area");
   if (!a) return;
@@ -11543,7 +11831,7 @@ function add(o) {
     let r = Math.min(1, W() / o.w, H() / o.h);
     o.w *= r;
     o.h *= r;
-    if (o.size) o.size *= r;
+    if (r < 1) scaleType(o, r);
     o.x = clamp(o.x, 0, W() - o.w);
     o.y = clamp(o.y, 0, H() - o.h);
     page().items.push(o);
@@ -11953,6 +12241,14 @@ document.onchange = (e) => {
       commit(() => (o.otherTargets = [...extraTargets(o), el.value]));
     return;
   }
+  if (key === "alt") {
+    remember();
+    o.alt = el.value.trim();
+    node(o)?.setAttribute("aria-label", describe(o));
+    $("[data-act=undo]").disabled = false;
+    persist();
+    return;
+  }
   if (["text", "size", "color", "angle", "opacity"].includes(key)) {
     remember();
     if (key === "text") replaceWords(o, el.value);
@@ -11972,6 +12268,7 @@ document.onchange = (e) => {
     drawEditorTools();
     if (key === "color" && $(".paintRow"))
       $(".paintRow").outerHTML = colorTools(o);
+    drawnAs.delete($(".page.active"));
     $(".page.active .frame").innerHTML = scene(
       page(),
       Math.min(96 / W(), 67.2 / H()),
@@ -12451,6 +12748,19 @@ document.onpointercancel = (e) => {
     putBack(h);
   } else document.onpointerup(e);
 };
+// Camera photos are far larger than any page. Keep up to 2560 pixels a side.
+function shrunk(im, type) {
+  const r = 2560 / Math.max(im.naturalWidth, im.naturalHeight);
+  if (r >= 1 || !["image/jpeg", "image/png"].includes(type)) return "";
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(im.naturalWidth * r);
+  canvas.height = Math.round(im.naturalHeight * r);
+  const c = canvas.getContext("2d");
+  c.imageSmoothingQuality = "high";
+  c.drawImage(im, 0, 0, canvas.width, canvas.height);
+  const small = canvas.toDataURL(type, 0.9);
+  return small.length < im.src.length ? small : "";
+}
 async function upload(files, x, y, replace) {
   for (let f of files) {
     if (!f.type.startsWith("image/")) continue;
@@ -12464,6 +12774,7 @@ async function upload(files, x, y, replace) {
       let im = new Image();
       im.src = url;
       await im.decode();
+      url = shrunk(im, f.type) || url;
       if (playing) return;
       let k = uid();
       library.assets[k] = {
@@ -12565,6 +12876,147 @@ document.oncopy = (e) => {
     e.preventDefault();
   }
 };
+// ---- Using pieces with the keyboard ----
+let carried = null;
+function say(text) {
+  toast(text);
+}
+function putBackCarried() {
+  if (!carried) return;
+  const { o, orig, made } = carried;
+  carried = null;
+  document
+    .querySelectorAll(".area .carryStop")
+    .forEach((n) => (n.classList.remove("carryStop"), n.removeAttribute("tabindex")));
+  return { o, orig, made };
+}
+function pieceKeys(e) {
+  const el = e.target.closest?.(".area .obj"),
+    o = el && find(el.dataset.id);
+  if (lesson && !previewOrigin && lesson.mode !== "select") return false;
+  if (carried && (!node(carried.o) || carried.page !== page())) putBackCarried();
+  if (carried) {
+    const { o: piece, orig } = carried,
+      n = node(piece);
+    if (e.key === "Escape") {
+      const { made } = putBackCarried();
+      if (made) discardClone(piece);
+      else {
+        piece.x = orig.x;
+        piece.y = orig.y;
+        n.style.cssText = pos(piece);
+      }
+      n.classList.remove("carried");
+      node(find(orig.id))?.focus();
+      say("Put back");
+      e.preventDefault();
+      return true;
+    }
+    const step = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    }[e.key];
+    if (step) {
+      e.preventDefault();
+      const by = e.shiftKey ? 5 : 25;
+      piece.x = clamp(piece.x + step[0] * by, 0, W() - piece.w);
+      piece.y = clamp(piece.y + step[1] * by, 0, H() - piece.h);
+      n.style.cssText = pos(piece) + ";z-index:50";
+      carried.moved = true;
+      n.focus();
+      return true;
+    }
+    if ((e.key === "Enter" || e.key === " ") && o) {
+      e.preventDefault();
+      const { moved } = carried,
+        self = o === piece || o.id === orig.id,
+        { made } = putBackCarried();
+      n.classList.remove("carried");
+      if (self && !moved) {
+        if (made) discardClone(piece);
+        else n.style.cssText = pos(piece);
+        interact(find(orig.id));
+        return true;
+      }
+      if (!self) {
+        piece.x = clamp(o.x + (o.w - piece.w) / 2, 0, W() - piece.w);
+        piece.y = clamp(o.y + (o.h - piece.h) / 2, 0, H() - piece.h);
+        n.style.cssText = pos(piece);
+      }
+      const goals = eligible(piece),
+        r = n.getBoundingClientRect(),
+        inside = (t) =>
+          !t.hidden &&
+          piece.x + piece.w / 2 >= t.x &&
+          piece.x + piece.w / 2 <= t.x + t.w &&
+          piece.y + piece.h / 2 >= t.y &&
+          piece.y + piece.h / 2 <= t.y + t.h,
+        right = goals.some(inside);
+      finishDrop(piece, orig, {
+        clientX: r.left + r.width / 2,
+        clientY: r.top + r.height / 2,
+      });
+      say(
+        right
+          ? describe(piece) + ": correct"
+          : goals.length
+            ? describe(piece) + ": not there, try again"
+            : describe(piece) + " dropped",
+      );
+      (node(piece) || node(find(orig.id)))?.focus();
+      return true;
+    }
+    return false;
+  }
+  if (!o || !["Enter", " "].includes(e.key)) return false;
+  e.preventDefault();
+  if (!usable(o) || o.hidden) return true;
+  if (o.scratch) {
+    const canvas = node(o).querySelector("canvas");
+    if (canvas) {
+      const line = [0, 0, 480, 0];
+      for (let y = 0; y <= 480; y += 20) {
+        const row = [0, y, 480, y];
+        (o.strokes ??= []).push(row);
+        erase(canvas, row);
+      }
+    }
+    say(describe(o) + " uncovered");
+    return true;
+  }
+  if (!o.drag) {
+    interact(o);
+    return true;
+  }
+  const orig = copy(o);
+  let piece = o;
+  hoverEnd(false);
+  if (o.infinite) {
+    hold = { o };
+    piece = duplicateLive();
+    hold = null;
+  }
+  carried = { o: piece, orig, made: piece !== o, page: page() };
+  const n = node(piece);
+  n.style.zIndex = 50;
+  n.classList.add("carried");
+  for (let t of document.querySelectorAll(".area .obj:not([tabindex])")) {
+    t.tabIndex = 0;
+    t.classList.add("carryStop");
+    t.removeAttribute("aria-hidden");
+    t.setAttribute("role", "button");
+    t.setAttribute("aria-label", describe(find(t.dataset.id)));
+  }
+  n.focus();
+  say(
+    "Picked up " +
+      describe(o) +
+      ". Press Tab to choose a place, or use the arrow keys. Enter drops it, Escape puts it back.",
+  );
+  return true;
+}
 document.onkeydown = (e) => {
   if (bgDraft) {
     if (e.key === "Escape") act("bgCancel");
@@ -12573,6 +13025,7 @@ document.onkeydown = (e) => {
   }
   if (dialog.open) return;
   if (playing) {
+    if (pieceKeys(e)) return;
     if (lesson) {
       if (e.target.matches("input")) {
         if (e.key === "Enter") e.target.blur();
@@ -12596,6 +13049,20 @@ document.onkeydown = (e) => {
   if (editing(e)) return;
   if (cropping) {
     if (e.key === "Escape") act("cancelCrop");
+    return;
+  }
+  const piece = e.target.closest?.(".area .obj");
+  if (piece && ["Enter", " "].includes(e.key)) {
+    e.preventDefault();
+    const o = find(piece.dataset.id);
+    if (o === selected() && !extra.length && o.text != null && !o.locked)
+      startWriting(o);
+    else {
+      sel = o.id;
+      extra = [];
+      render();
+      say(readable(o) + " selected. Arrow keys move it.");
+    }
     return;
   }
   if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !hold) {
@@ -12669,7 +13136,7 @@ const tabChannel =
 const mapParts = ["assets", "media", "names", "filing", "trash"],
   listParts = ["projects", "folders", "kits", "motionPresets", "projectFolders"],
   setParts = ["favorites", "recent", "favoriteFaces"],
-  deskParts = ["folder", "star", "template"];
+  deskParts = ["folder", "star", "template", "trashed"];
 function signatures(lib) {
   const out = { desks: {}, sets: {} };
   // Picture data never changes under a key, so leave it out of the comparison.
@@ -12799,6 +13266,7 @@ function mergeLibrary(theirs) {
     if (next.length || library[part]) library[part] = next;
   }
   library.recent = library.recent.slice(0, 80);
+  dropLooseDesks();
   for (let part of mapParts)
     for (let k of new Set([...mine[part].keys(), ...other[part].keys()])) {
       if (choose(part, k) !== "theirs") continue;
@@ -12859,8 +13327,52 @@ function afterMerge(result) {
   else if (result.currentChanged) toast("Updated from another tab");
   if (result.changed && idleEditor()) render();
 }
+// Saving copies the whole library, so wait for a short pause in the work.
+let saveTimer,
+  saveSince = 0;
 function persist() {
   trackProject();
+  if (!db) return saveNow();
+  version++;
+  saveLabel = "Saving…";
+  if ($("#status")) $("#status").textContent = saveLabel;
+  clearTimeout(saveTimer);
+  saveSince ||= Date.now();
+  saveTimer = setTimeout(saveNow, Date.now() - saveSince > 2000 ? 0 : 200);
+}
+function finishSaving() {
+  if (saveSince) saveNow();
+}
+// A big save may not finish while the window closes. Leave the open project,
+// without its pictures, where the next start can pick it up.
+function leaveNote() {
+  if (!db || !project || !saveLabel.startsWith("Saving")) return;
+  try {
+    localStorage.setItem(
+      "MagicClassStudio1-last",
+      JSON.stringify({ revs: [seenRev, ...ownRevs.keys()], project }),
+    );
+  } catch {}
+}
+function readNote() {
+  try {
+    const note = JSON.parse(localStorage.getItem("MagicClassStudio1-last"));
+    localStorage.removeItem("MagicClassStudio1-last");
+    if (!note || !note.revs.includes(seenRev) || !draws(note.project)) return;
+    const at = library.projects.findIndex((p) => p.id === note.project.id);
+    if (at < 0) library.projects.push(note.project);
+    else library.projects[at] = note.project;
+    library.desks[note.project.id] ??= { versions: [] };
+  } catch {}
+}
+window.addEventListener("pagehide", leaveNote);
+window.addEventListener("pagehide", finishSaving);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) finishSaving();
+});
+function saveNow() {
+  clearTimeout(saveTimer);
+  saveSince = 0;
   let v = ++version;
   function status(s) {
     if (v === version) {
@@ -13122,9 +13634,14 @@ async function init() {
     setupLibrary();
     setupHome();
     library.since ??= Date.now();
-    project =
-      library.projects.find((p) => p.id === library.current) ||
-      library.projects[0];
+    if (raw && !fromDisk && !restored) readNote();
+    const usable = library.projects.filter((p) => !library.desks[p.id].trashed);
+    project = usable.find((p) => p.id === library.current) || usable[0];
+    if (!project) {
+      project = fresh();
+      library.projects.push(project);
+      library.desks[project.id] = { versions: [] };
+    }
     let notice = restored ? "Your work was brought back from the copy on this Mac." : "";
     if (fromDisk) diskMerge(fromDisk.library, false);
     if (!project || !draws(project)) {
@@ -13137,7 +13654,8 @@ async function init() {
     }
     sel = page().items.findLast((item) => !item.editHidden)?.id;
     render();
-    persist();
+    trackProject();
+    saveNow();
     if (fromDisk) await syncedWith(fromDisk);
     if (notice) toast(notice);
   } catch (e) {
@@ -13157,8 +13675,9 @@ async function init() {
 }
 
 // Older copies of the kit read kitProjects and ignore the additions.
-function fullBackup() {
+function backupData(only) {
   const kitProjects = library.projects.flatMap((p) => {
+    if (only && !only.includes(p.id)) return [];
     try {
       const d = library.desks[p.id] || {};
       return [
@@ -13167,6 +13686,7 @@ function fullBackup() {
           folder: library.projectFolders.find((f) => f.id === d.folder)?.name,
           star: d.star,
           template: d.template,
+          trashed: d.trashed,
           versions: d.versions,
         },
       ];
@@ -13174,6 +13694,7 @@ function fullBackup() {
       return [];
     }
   });
+  if (only) return { kitProjects };
   const rest = (part) =>
     Object.fromEntries(
       Object.entries(library[part]).filter(
@@ -13186,9 +13707,24 @@ function fullBackup() {
     "trash", "favorites", "recent", "favoriteFaces",
   ])
     extras[k] = library[k];
-  return new Blob([JSON.stringify({ kitProjects, extras })], {
-    type: "application/json",
-  });
+  return { kitProjects, extras };
+}
+const fullBackup = () =>
+  new Blob([JSON.stringify(backupData())], { type: "application/json" });
+// The Mac app's own files hold a whole library. Turn one into a backup.
+function libraryBackup(saved, only) {
+  const now = library;
+  try {
+    library = {
+      kits: [], motionPresets: [], folders: [], projectFolders: [], filing: {},
+      names: {}, trash: {}, favorites: [], recent: [], favoriteFaces: [],
+      media: {}, assets: {}, desks: {},
+      ...saved,
+    };
+    return backupData(only);
+  } finally {
+    library = now;
+  }
 }
 function backup(all = false) {
   saveBlob(
@@ -13322,6 +13858,7 @@ function validateItem(o, remap, mediaKeys) {
       throw Error();
 
   if (o.otherTargets && !Array.isArray(o.otherTargets)) throw Error();
+  if (o.alt != null) o.alt = String(o.alt).slice(0, 300);
   validateType(o, mediaKeys);
   validatePhoto(o);
   if (o.site) o.site = parseSite(o.site).url;
@@ -13467,8 +14004,18 @@ function applyExtras(x, added) {
 }
 $("#importer").onchange = async (e) => {
   try {
-    const data = JSON.parse(await e.target.files[0].text()),
-      batch = data.kitProjects || [data],
+    const data = JSON.parse(await e.target.files[0].text());
+    importData(isObject(data.library) ? libraryBackup(data.library) : data);
+  } catch {
+    alert(
+      "This file is damaged or is not a Magic Class Kit .magic.json backup. Nothing was imported.",
+    );
+  }
+  e.target.value = "";
+};
+// Throws, with nothing changed, unless everything in the file checks out.
+function importData(data) {
+    const batch = data.kitProjects || [data],
       added = { assets: {}, media: {}, keys: new Map() };
     if (!Array.isArray(batch) || !batch.length) throw Error();
     const x = data.kitProjects && isObject(data.extras) ? data.extras : null,
@@ -13543,24 +14090,21 @@ $("#importer").onchange = async (e) => {
           folder: folder?.id,
           star: !!entry.star,
           template: !!entry.template,
+          trashed: +entry.trashed || undefined,
         };
       }
       return p;
     });
     library.projects.push(...imported);
-    openProject(imported[0]);
+    openProject(
+      imported.find((p) => !library.desks[p.id]?.trashed) || project,
+    );
     if (imported.length > 1) {
       homeView = "recent";
       homeQuery = "";
       projects();
     } else toast("Imported a new copy");
-  } catch {
-    alert(
-      "This file is damaged or is not a Magic Class Kit .magic.json backup. Nothing was imported.",
-    );
-  }
-  e.target.value = "";
-};
+}
 // ---- A second copy in a file on this Mac (Mac app only) ----
 // The browser copy stays first and fast. The helper writes the same library to
 // a file, so clearing the browser or changing profiles does not lose work.
@@ -13618,7 +14162,9 @@ function diskMerge(theirs, show = true) {
     baseSigs = base;
   }
 }
-function saveToDisk(ms = 1200) {
+// Writing a very large library takes a moment, so do it less often.
+let diskPause = 1200;
+function saveToDisk(ms = diskPause) {
   if (!diskState || !db) return;
   clearTimeout(diskTimer);
   diskTimer = setTimeout(writeDisk, ms);
@@ -13627,6 +14173,7 @@ async function writeDisk() {
   if (diskBusy) return (diskAgain = true);
   diskBusy = true;
   diskAgain = false;
+  const began = performance.now();
   let ok = false;
   try {
     ok = await navigator.locks.request("MagicClassStudio1-disk", async () => {
@@ -13653,7 +14200,8 @@ async function writeDisk() {
         if (there) {
           const data = await diskRead();
           diskMerge(data.library);
-          persist();
+          trackProject();
+          saveNow();
           await syncedWith(data);
         } else await syncedWith({ rev: "", at: 0 });
       }
@@ -13662,6 +14210,7 @@ async function writeDisk() {
   } catch (e) {
     console.error(e);
   }
+  diskPause = clamp((performance.now() - began) * 8, 1200, 10000);
   diskBusy = false;
   diskState = ok ? "ok" : "failed";
   if (saveLabel.startsWith("Saved")) {

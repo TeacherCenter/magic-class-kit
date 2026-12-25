@@ -835,7 +835,7 @@ function libraryAction(k, v) {
       library.assets[id] = {
         ...a,
         name: labelFor(o.asset) + " styled",
-        url: src(o.asset),
+        url: library.assets[o.asset]?.url || src(o.asset),
         ratio: a?.ratio || (o.asset === "Meadow" ? 16 / 9 : 1),
         webOriginal: false,
         style,

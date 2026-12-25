@@ -469,6 +469,7 @@ function redraw(o) {
   artEl.outerHTML = art(o);
 }
 function celebrate() {
+  if (calm()) return toast("Well done!");
   let container = $(".area article");
   for (let i = 0; i < 56; i++) {
     let dot = document.createElement("i");

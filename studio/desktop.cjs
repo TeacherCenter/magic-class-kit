@@ -142,6 +142,11 @@ const server = http.createServer((req, res) => {
       return reply(200, JSON.stringify({ rev: current(), folder }), "application/json");
     if (route === "GET /library")
       return current() ? sendFile(saved, "application/json") : reply(404);
+    if (route === "GET /copies")
+      return reply(200, JSON.stringify(dailyCopies().reverse().map((f) => f.slice(0, 10))), "application/json");
+    const wanted = route.match(/^GET \/copies\/(\d{4}-\d\d-\d\d)$/);
+    if (wanted && dailyCopies().includes(wanted[1] + ".json"))
+      return sendFile(path.join(backups, wanted[1] + ".json"), "application/json");
   } catch (e) {
     console.error(e);
     return reply(500);
