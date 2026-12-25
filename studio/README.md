@@ -1,0 +1,110 @@
+Open ../Magic Class Kit.html in Chrome. It is self-contained and works offline. Use File > New project to start fresh. Export downloads a portable JSON copy including all used images. File > Import backup opens a new copy. Use one editing tab at a time. Browser data clearing, changing profiles and private windows can cause loss of autosaves.
+
+The standalone file is generated. Edit studio.js, studio.css and index.html, then run node build.cjs here. For regression testing use node smoke.cjs with playwright-core on the Node module path and Google Chrome installed. Tests use a fresh temporary profile. The bundled Lucide icons are covered by LICENSE.
+
+## Design tools
+Shift-click or drag a selection rectangle to select several objects. Group with Command-G, ungroup with Shift-Command-G. Use Layers to select a single group member. Groups are for arranging objects in Edit. Preview uses each member's own behavior. Hold Option during a move to suppress snapping guides.
+
+The page dimensions below the canvas open page size settings. Zoom percentages are relative to Fit. Cropping requires an unrotated, unflipped image. Crop and white cleanup produce still PNG copies. Only near-white areas connected to the edges are cleared.
+
+Source modules include design.js. Run both node smoke.cjs and node design-tests.cjs after rebuilding.
+
+## Images and media
+Images > Clip art searches 1,128 bundled Noto Emoji illustrations offline. Web > Enter submits only the search term and standard search parameters to Wikimedia Commons. Results load thumbnails from Wikimedia. Web results are uncurated, so browse before presenting. Click the eye for details and save to a folder, or click the image to add it. A copy of the thumbnail (requested at 960px) and available credit metadata are kept locally. Check source pages for licensing. Google Images opens separately.
+
+Use the heart or ellipsis on saved items for favorites, naming and filing. Create subfolders by selecting a parent. Media accepts local fonts and audio up to 10 MB each. Only use media licensed for embedding. Export backs up assets used in one project, not library folders or unused media. Keep a separate backup of your originals.
+
+Build with node build.cjs. The bundled clipart.js and ART-LICENSE.txt are included; no install is needed to run or build. See make-art.cjs for the Noto generation script (requires @iconify-json/noto and emojilib). Run node library-tests.cjs with playwright-core and Chrome on Mac; this test uses a live Commons search and a local Mac test font.
+
+## Activities
+For an example choose File > New project > Activities > Count to five > Preview. Drag five apple copies to the basket. Replay page restores the original designs. Counters support one goal each. Clones score once each. A saved activity stores the selected pieces and linked targets in the browser library. Add it to a page to include it in that project's export. The back of a two-state image is set in Interact. Dice, random lists, spinners and scratch covers respond during playback.
+
+File > Google Drive via Finder uses the installed desktop Drive folder. Save a copy opens a native save dialog in supported Chrome versions, otherwise a downloaded backup can be moved manually. Open project imports a copy. There is no automatic cloud sync of browser autosaves. Run node interaction-tests.cjs with playwright-core available to test interactions and simulated file-picker writing.
+
+## Animation studio
+Select an object → Animate. Tiles use that object's artwork. Click to add, including repeated choices. Use Pause tiles for hover-only previews. Select a sequence row to change speed, duration, delay, order and repeat count or to remove that effect. With previous joins the same timing group. After previous waits for that group's longest effect. Start delays within a group are relative to its start. Play all tests one cycle. Loop continuously repeats the complete sequence in Preview and Present. For click-only motion turn off Play when shown and set Interact → When clicked → Animate.
+
+Draw one motion route per object and use Adjust path to drag its control points. Copy/paste transfers a sequence. Applying a preset replaces the destination's sequence, and Undo restores it. Saved preset names live in this browser. Applied effects travel with exported project files.
+
+Timeline below the canvas shows the first cycle for each animated object, with a separate initial delay for automatic playback. The size control opens Page settings. Select a transition on the incoming page. Match movement uses shared object IDs on duplicated pages of equal size, interpolating position and scale. Change pages in Preview to test. Run node motion-tests.cjs with playwright-core available.
+
+## Workspace and hover
+Uploads → trash icon removes an image from library views. Restore in Uploads → Trash. Only unused assets can be deleted forever. Background below the canvas opens Fit/Fill, zoom and positioning. Drag the image, then Done to commit or Cancel to discard. New folder is available from image details and web result previews.
+
+Select a picture or hotspot → Interact → When hovered. Pick a tile or a saved animation preset. Use the optional click animation to layer a click over idle and hover motion. Preview or Present with a mouse or trackpad. Hover does not trigger on touch. The current files include workspace.js and hover.js. Browser tests: workspace-tests.cjs and hover-tests.cjs.
+
+## Classroom tools in Present
+
+Drag the dotted handle to move the toolbar. The chevron collapses it and returns to Interact. With a tool active, Escape returns to Interact. Use Interact to click and drag lesson pieces.
+
+Pen, Highlight and Eraser share undo and redo with Cover. Drag a rectangle to hide an answer, then use Interact and click the eye to reveal it. Use Cover again to move or resize it. Spotlight and Magnify follow your mouse and click to pin. Magnify uses a 2× copy of the page and may differ from moving animations. The visual timer keeps running across pages, even when hidden.
+
+Reset item restores a single visible piece. Reset page restores the entire current activity including its annotations. Marks, covers and activity changes stay on their page until reset or leaving Present. They are never written to the design.
+
+The classroom tools live in present.js. Run node presentation-tests.cjs for the classroom regression suite.
+
+## Mac app, dashboard and online content
+
+Open Magic Class Kit.app in your home Applications folder. The Mac launcher uses the installed Google Chrome and /usr/local/bin/node. It serves the bundled editor only on http://127.0.0.1:49371/ and starts at My projects. Keep the same Chrome profile. The launcher starts a local helper supervised by macOS for the current login session. It restarts if interrupted. After logging out or restarting your Mac, open Magic Class Kit.app before using restored Chrome tabs.
+
+Your original local file and the desktop app have separate browser storage. To move existing work, save and refresh the original file in its original browser, then choose Projects → Export all projects. In the app choose Import backup and select that JSON file once. It adds copies of your projects, used media, folders associated with those projects, favorites and template flags. This transfer excludes unused uploads, old versions and editor presets. The two libraries do not sync.
+
+Use the pencil on a project to rename, move or mark it as a template. In Templates, clicking a thumbnail creates a copy. Click the clock arrow for version history. Edits capture up to ten prior states per project, spaced at least two minutes apart. Save named versions before major edits. Restore copy keeps your current project. Autosave and versions use local browser data. Export a backup to protect against browser data loss.
+
+Use Embed with an HTTPS link or iframe code. Only the source address is used. In Preview or Present click Load website or Load video. Use Open if the site blocks embedding or requires a separate sign-in. Test each link before class. Online embeds require internet and the host controls its player, ads, permissions and content.
+
+YouTube search opens a results tab by default. Paste a share link into YouTube and choose Add video. For results inside the panel, expand Search inside the editor and connect a YouTube Data API v3 key. Restrict the key to that API and the desktop address http://127.0.0.1:49371/* in Google Cloud. It is held in tab memory until disconnected or reloaded and excluded from projects. Search requests strict filtering and embeddable videos. Review results before sharing with children.
+
+Development uses node build.cjs followed by bash package-mac.sh for the desktop copy. The helper reads the latest bundled HTML per request. After changing desktop.cjs, restart the helper with launchctl stop local.magicclasskit.editor. Run node final-tests.cjs with the helper running in addition to the existing suites. The test uses a simulated search response and local browser profiles.
+
+## Finding images
+
+Choose Browse categories from Images, Clip art or Elements. Select a picture to filter the collection, then type a search term to narrow it further. Use the X next to the category to see everything again. In Uploads, open an image’s ••• menu, choose a category and save. The category is stored on that image independently of its folder. Run node topic-tests.cjs to check the image picker and saved assignments.
+
+## Phase 8 editing tools
+
+Select one object and choose Design → Size & position. Width, height, X and Y use unscaled page pixels. Rotation is measured in degrees. To stretch pictures, uncheck Lock proportions and drag the new edge handles. Corner resizing keeps the current proportions. Text edge handles leave font size unchanged. Swap pictures using Replace from library or choose Replace for Finder. Both keep the same object and its behaviors.
+
+Open Layers to drag rows, rename, lock or hide items in Edit. The top row is the front of the scene. Use Interact → Hidden at start to change how something appears when playing. The small floating toolbar appears only if there is unobstructed space above or below the selection. The Design inspector and right-click menu also have editing commands.
+
+Use the ruler icon below the page to add vertical and horizontal guides. Pink bars show matching space between neighbors. Hold Option during a drag to ignore snapping. Arrow keys nudge by one pixel, Shift and arrows by ten. Command and [ or ] move one layer, adding Shift sends it to the back or front. Copy style and Paste style transfer compatible formatting without changing text, pictures or actions. Use the eyedropper in supported browsers or select a project color.
+
+Wait for Saved before closing the editor. Rebuild with node build.cjs and bash package-mac.sh. Run node precision-tests.cjs for size, format, layers, snapping, guide, replacement and save checks. Pass the loopback URL as the first argument to test the desktop package.
+
+## Phase 8.5 • Text and lettering
+
+Double-click a text box or select Design → Edit on canvas. The text starts selected. Type to replace it, or select a word or a few letters and use the toolbar above the page. You can change the selection's font, size, color, bold, italic and underline. If no letters are selected, those controls apply to the whole box. Clear removes local formatting from the selection. Done, Escape or Command + Enter returns to the design. Enter inserts a new line. The text is straight while typing so you can place the cursor. Effects and curves return when you finish.
+
+Design → Browse fonts shows your own sample text. Choose a category, search by name or star favorites. Media → Upload font adds your own licensed font. The built-in choices use system fonts, so appearance can vary on other computers. Uploaded fonts used in a selection are included in a project backup. Favorites stay in the browser library.
+
+The Design panel has text effects, a curve slider for single-line titles, case and list controls, padding, vertical alignment and a rounded background. Tracing is a visual lettering effect. Select Auto-fit as I type to shrink or grow to the text up to the chosen wrap width. Manual edge resizing turns auto-fit off. For a fixed box, use Fit box to text once or resize the edges. Text needs enough room to fit on the page.
+
+The implementation lives in lettering.js. Run node lettering-tests.cjs for canvas entry, word-level styles, font browsing, effects, auto-fit, project import and playback. The optional first argument is the desktop URL. The original tests for resizing are in text-tests.cjs.
+
+## Phase 9 • Pictures and frames
+
+Open Graphics to choose Paper cut, Stickers or Coloring. Select one of the 12 subjects and use Design → Picture style to switch to a matching illustration. Coloring provides black-and-white line art.
+
+Use Frames → Add new and drag a picture onto the frame, or select a picture and use Frames → Apply. Choose Reposition picture to pan, zoom or fit the entire picture. Frame background adds color behind transparent areas. Empty frame keeps the frame and Unframe keeps the picture.
+
+Edit image saves a separate PNG in Uploads, up to 2048 pixels on the longest side. Background removal works best with a plain, contrasting backdrop. Use the erase and restore brushes to refine edges. Use Organize uploads to move or categorize several pictures together.
+
+The standard build uses collections.js directly. Only run node pack-graphics.cjs with sharp available when rebuilding graphics from the three source sheets in graphics/. Run node build.cjs afterward.
+
+## Phase 10 • Visual interaction builder
+
+Select a picture, shape, text box or hotspot. Open Interact → Add interaction. Choose Click, Hover in, Hover out, Correct drop or Missed drop. For drop events, first enable Draggable and choose a drop target. Select an action, choose its target by picture and save. Click a saved interaction to edit it. The X removes the rule. Starting visibility belongs to the target, so you can still change Hidden at start after removing a reveal rule.
+
+Leave Source state on Any state for a simple action. To make a two-click reveal, add Click → Toggle selection to the first picture. Add a second Click → Reveal rule for the answer picture with Source state set to Selected. The first click selects the picture and the next click reveals the answer. Conditions use the source's state at the beginning of the event. Rules run in list order before the original click and drop actions.
+
+Normal, Selected, Correct, Try again, Dimmed and Disabled are preset states. Disabled prevents direct clicks, hover and dragging. Another object can switch it back to Normal. Preview and Present each use a temporary copy. Reset restores the saved starting states.
+
+## Phase 11 • Finding tools and organizing pages
+
+Click the magnifying glass beside File, or press / when the canvas is active. Type a tool name and press Enter to open the first match. Select a picture or text box before searching for tools that apply to it. Use Jump to in long panels to reach controls farther down.
+
+Pages opens an overview of the current project. Click a picture to go there, edit the name underneath it, or drag a card onto another position. The arrow buttons move one page at a time. Duplicate makes a separate copy beside the original. Undo inside the overview applies to changes made since opening it. A blank name falls back to the first visible text or page number. Custom names are included in backups.
+
+Image library filters and scrolling are remembered while switching panels in the same open project. Preview returns to the original page, selection and zoomed canvas position. Changes made during playback are temporary.
+
+Run node polish-tests.cjs after rebuilding. To check the installed desktop version, pass the local app URL as the first argument.

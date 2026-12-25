@@ -1,0 +1,691 @@
+// Reusable interactive pieces and live-only state. Runtime mutations stay in live.pages.
+let copiedBehavior,
+  artMode,
+  kitSelection = [];
+const refs = [
+  "to",
+  "target",
+  "reveal",
+  "counter",
+  "reward",
+  "missReveal",
+  "overTarget",
+  "overReveal",
+  "overHide",
+  "leaveTarget",
+];
+const settings = [
+  "hover",
+  "overEffect",
+  "overColor",
+  "overDelay",
+  "overLoop",
+  "overSound",
+  "overPreset",
+  "leaveAction",
+  "leaveMode",
+  "hand",
+  "tapEffect",
+  "tapPreset",
+  "drag",
+  "snap",
+  "infinite",
+  "consume",
+  "freeze",
+  "missShake",
+  "missChime",
+  "chime",
+  "back",
+  "dropSound",
+  "clickSound",
+  "click",
+  "actions",
+  "rules",
+  "look",
+  "otherTargets",
+  "hidden",
+  "auto",
+  "anim",
+  "tracks",
+  "cycles",
+  "startDelay",
+  "duration",
+  "loop",
+  "path",
+  "goal",
+  "celebrate",
+  "reverse",
+  "scratch",
+  "zone",
+  ...refs,
+];
+const presets = [
+  ["flip", "Flip card", "clip-butterfly"],
+  ["clone", "Infinite cloner", "Red apple"],
+  ["zone", "Drop zone", ""],
+  ["hot", "Hotspot", ""],
+  ["counter", "Counter", ""],
+  ["gift", "Mystery box", "clip-wrapped-gift"],
+  ["scratch", "Scratch off", "Gold star"],
+  ["picker", "Random picker", "clip-magic-wand"],
+  ["dice", "Dice", "clip-game-die"],
+  ["wheel", "Spinner", ""],
+  ["kit", "Count to five", "Basket"],
+];
+const actionTypes = [
+  "Reveal",
+  "Hide",
+  "Toggle",
+  "Animate",
+  "Flip",
+  "Add one",
+  "Subtract one",
+  "Reset count",
+  "Celebrate",
+  "Chime",
+  "Next page",
+];
+const goalNumber = (o) => clamp(Math.floor(Number(o.goal) || 0), 0, 999);
+const entries = (o) =>
+  String(o.choices || "")
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
+const extraTargets = (o) =>
+  (o.otherTargets || []).filter((id) => id !== o.target && find(id));
+const eligible = (o) =>
+  [o.target, ...extraTargets(o)].map(find).filter(Boolean);
+function readable(o) {
+  let name = o.layerName || o.text || o.name;
+  let matches = page().items.filter(
+    (a) => (a.layerName || a.text || a.name) === name,
+  );
+  return (
+    name + (matches.length > 1 ? " (" + (matches.indexOf(o) + 1) + ")" : "")
+  );
+}
+function playShelf() {
+  return panel(
+    "Activities",
+    '<p>Add a piece, then customize it in Interact.</p><div class="grid activityGrid">' +
+      presets
+        .map(
+          ([id, name, key]) =>
+            `<button class="tile" data-act="preset:${id}">${key ? img(src(key), "") : id === "wheel" ? '<span class="tinyWheel"></span>' : id === "counter" ? "<b>123</b>" : '<b class="dotted">' + (id === "zone" ? "↓" : "☝") + "</b>"}<span>${name}</span></button>`,
+        )
+        .join("") +
+      '</div><hr><div class="spread"><h3>Saved activities</h3>' +
+      btn("saveKit", "Plus", "", "outline", "Save selection") +
+      "</div>" +
+      ((library.kits || [])
+        .map((k) => btn("useKit:" + k.id, "Copy", k.name, "outline layer"))
+        .join("") ||
+        "<p>Select one or more objects and save them together to reuse on another page.</p>"),
+  );
+}
+function addPreset(k) {
+  let [, name, key] = presets.find((a) => a[0] === k);
+  if (k === "kit") {
+    let target = piece("Basket", 515, 146, 310, 310),
+      prize = piece("Gold star", 631, 50, 120, 120, {
+        hidden: true,
+        anim: "Bounce",
+      });
+    let count = piece("Counter", 365, 128, 148, 115, {
+      widget: "counter",
+      goal: 5,
+      celebrate: true,
+      reward: prize.id,
+    });
+    let apple = piece("Red apple", 108, 215, 160, 160, {
+      drag: true,
+      infinite: true,
+      target: target.id,
+      counter: count.id,
+      back: true,
+      consume: true,
+      missShake: true,
+      chime: true,
+    });
+    let list = [target, prize, count, apple];
+    let r = Math.min(W() / 960, H() / 540);
+    for (let a of list) {
+      a.x = a.x * r + (W() - 960 * r) / 2;
+      a.y = a.y * r + (H() - 540 * r) / 2;
+      a.w *= r;
+      a.h *= r;
+    }
+    commit(() => {
+      page().items.push(...list);
+      selectMany([apple]);
+      right = "Interact";
+    });
+    return;
+  }
+  let opts = {
+    flip: { reverse: "clip-honeybee", click: "Flip" },
+    clone: { drag: true, infinite: true },
+    zone: { zone: "drop" },
+    hot: { zone: "click", click: "Chime" },
+    counter: { widget: "counter", click: "Add one", goal: 5, celebrate: true },
+    gift: { reverse: "Gold star", click: "Flip" },
+    scratch: { scratch: true },
+    picker: { widget: "picker", choices: "Rabbit\nFrog\nButterfly\nBear" },
+    dice: { widget: "dice" },
+    wheel: { widget: "wheel", choices: "Red\nBlue\nGreen\nYellow" },
+  }[k];
+  let w = k === "picker" ? 330 : 190,
+    h = k === "picker" || k === "counter" ? 116 : w;
+  let o = piece(name, (W() - w) / 2, (H() - h) / 2, w, h, {
+    asset: key,
+    ...opts,
+  });
+  commit(() => {
+    page().items.push(o);
+    selectMany([o]);
+    right = "Interact";
+  });
+}
+function widgetArt(o) {
+  if (o.zone)
+    return (
+      '<div class="art zoneBox">' +
+      (playing ? "" : o.zone === "drop" ? "Drop zone" : "Hotspot") +
+      "</div>"
+    );
+  if (o.widget === "wheel") {
+    let a = entries(o).slice(0, 10);
+    if (!a.length) a = ["?"];
+    return `<div class="art wheel" style="font-size:${o.w * 0.074}px"><div class="disc" style="transform:rotate(${Number(o.turn || 0)}deg);background:conic-gradient(${a.map((_, i) => "hsl(" + Math.round((i * 360) / a.length + 255) + " 72% 82%) " + (i / a.length) * 100 + "% " + ((i + 1) / a.length) * 100 + "%").join(",")})">${a.map((s, i) => '<b style="transform:rotate(' + ((i + 0.5) * 360) / a.length + 'deg) translateY(-3.8em)">' + esc(s.slice(0, 9)) + "</b>").join("")}</div><strong>▼</strong><span>${esc(o.answer || "Spin")}</span></div>`;
+  }
+  if (o.widget) {
+    let value =
+      o.widget === "counter"
+        ? Number(o.count || 0)
+        : o.widget === "dice"
+          ? ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"][o.roll || 0]
+          : o.answer || "Pick one";
+    return `<div class="art widget" style="font-size:${Math.min(o.h * (o.widget === "dice" ? 0.85 : 0.55), (o.w * 1.5) / Math.max(2, String(value).length))}px">${esc(value)}</div>`;
+  }
+  if (o.scratch)
+    return (
+      '<div class="art scratchBox">' +
+      img(src(o.asset), "art") +
+      '<canvas width="480" height="480"></canvas></div>'
+    );
+  if (o.flipped && src(o.reverse)) return img(src(o.reverse), "art");
+}
+function widgetControls(o) {
+  let html = "";
+  if (o.zone)
+    html +=
+      '<label>Width<input type="number" min="20" max="' +
+      Math.round(W() - o.x) +
+      '" data-field="zoneW" value="' +
+      Math.round(o.w) +
+      '"></label><label>Height<input type="number" min="20" max="' +
+      Math.round(H() - o.y) +
+      '" data-field="zoneH" value="' +
+      Math.round(o.h) +
+      '"></label>';
+  if (o.widget === "counter")
+    html +=
+      '<h3>Counting goal</h3><input aria-label="Counting goal" data-field="goal" type="number" min="0" max="999" value="' +
+      goalNumber(o) +
+      '">' +
+      check("celebrate", "Celebrate at goal", o) +
+      targets("reward", o, "Reveal at goal…") +
+      "<p>Use 0 for no goal. Connect a draggable piece under Correct drop.</p>";
+  if (o.widget === "picker" || o.widget === "wheel")
+    html +=
+      '<h3>One choice per line</h3><textarea data-field="choices" rows="5">' +
+      esc(o.choices) +
+      "</textarea><p>" +
+      (o.widget === "wheel"
+        ? "Up to ten short labels."
+        : "Click to choose at random.") +
+      "</p>";
+  if (o.zone)
+    html +=
+      "<p>Invisible in Preview. " +
+      (o.zone === "drop"
+        ? "Choose this zone as a drop target."
+        : "Set a click action below.") +
+      "</p>";
+  if (o.scratch)
+    html +=
+      "<p>Rub the cover in Preview to reveal the picture. Use Design → Replace to change it.</p>";
+  if (src(o.asset) && !o.scratch) {
+    html +=
+      '<div class="pair">' +
+      btn("face:asset", "Images", "Front", "outline") +
+      btn("face:reverse", "Copy", o.reverse ? "Back" : "Add back", "outline") +
+      "</div>";
+    if (o.reverse)
+      html +=
+        '<div class="row">' +
+        img(src(o.asset)) +
+        icon("ArrowRight") +
+        img(src(o.reverse)) +
+        "</div><p>Flip switches between these images.</p>";
+  }
+  return html;
+}
+function chooseFace(key) {
+  artMode = key;
+  dialog.innerHTML =
+    '<div class="stack"><div class="spread"><h2>Choose ' +
+    (key === "asset" ? "front" : "back") +
+    " image</h2>" +
+    btn("dismiss", "X") +
+    '</div><input type="search" id="faceQuery" placeholder="Search pictures and uploads"><div class="faces"></div></div>';
+  dialog.showModal();
+  $("#faceQuery").oninput = faceGrid;
+  faceGrid();
+}
+function faceGrid() {
+  let q = $("#faceQuery").value.toLowerCase();
+  $(".faces").innerHTML =
+    [...uploadKeys().reverse(), ...Object.keys(artwork), ...clipKeys]
+      .filter((k) => labelFor(k).toLowerCase().includes(q))
+      .slice(0, 48)
+      .map(
+        (k) =>
+          '<button class="tile" data-act="setFace:' +
+          k +
+          '">' +
+          img(src(k), "") +
+          esc(labelFor(k)) +
+          "</button>",
+      )
+      .join("") || "No matches";
+}
+function moreDrops(o) {
+  let list = extraTargets(o)
+    .map(
+      (id) =>
+        '<div class="spread">' +
+        esc(readable(find(id))) +
+        btn("unTarget:" + id, "X", "", "", "Remove target") +
+        "</div>",
+    )
+    .join("");
+  return (
+    list +
+    options(
+      "addTarget",
+      [
+        ["", "+ Another valid target"],
+        ...page()
+          .items.filter((t) => t !== o && !eligible(o).includes(t))
+          .map((t) => [t.id, readable(t)]),
+      ],
+      "",
+    )
+  );
+}
+function correctSettings(o) {
+  let counters = page().items.filter((a) => a.widget === "counter" && a !== o);
+  return (
+    check("consume", "Disappear on drop", o) +
+    (o.consume ? "" : check("freeze", "Lock after drop", o)) +
+    (counters.length
+      ? options(
+          "counter",
+          [
+            ["", "Add to a counter…"],
+            ...counters.map((t) => [t.id, readable(t)]),
+          ],
+          o.counter,
+        )
+      : btn("makeCounter", "Plus", "Add a counter", "outline"))
+  );
+}
+function behaviorTools(o) {
+  return (
+    "<hr><h3>Reuse</h3>" +
+    btn("copyRules", "Copy", "Copy interactions", "outline") +
+    (copiedBehavior
+      ? btn("pasteRules", null, "Paste interactions", "outline")
+      : "") +
+    btn("saveKit", "Heart", "Save activity", "outline")
+  );
+}
+function saveKit() {
+  let list = selection();
+  if (!list.length) return toast("Select pieces on the canvas first.");
+  let included = new Set(list);
+  for (let o of included)
+    for (let id of [
+      ...refs.map((key) => o[key]),
+      ...extraTargets(o),
+      ...rulesOf(o).map((r) => r.to),
+      ...(o.actions || []).map((a) => a.to),
+    ])
+      if (find(id)) included.add(find(id));
+  kitSelection = copy(page().items.filter((o) => included.has(o)));
+  dialog.innerHTML =
+    '<div class="stack"><h2>Save activity</h2><p>Includes ' +
+    kitSelection.length +
+    ' pieces, including connected targets and rewards. Available in Activities across projects in this browser.</p><input id="kitName" maxlength="60" value="' +
+    esc(selected().name) +
+    '">' +
+    btn("storeKit", "Heart", "Save activity", "primary") +
+    btn("dismiss", null, "Cancel") +
+    "</div>";
+  dialog.showModal();
+}
+function activityCommand(k, v, o) {
+  switch (k) {
+    case "preset":
+      addPreset(v);
+      break;
+    case "copyRules":
+      copiedBehavior = copy(o);
+      render();
+      toast("Select another object and choose Paste interactions");
+      break;
+    case "pasteRules":
+      commit(() => {
+        let keepZone = o.zone,
+          keepScratch = o.scratch;
+        for (let key of settings) {
+          delete o[key];
+          if (Object.hasOwn(copiedBehavior, key))
+            o[key] = copy(copiedBehavior[key]);
+        }
+        o.zone = keepZone;
+        o.scratch = keepScratch;
+        if (keepScratch || keepZone) o.drag = false;
+        for (let key of refs)
+          if (o[key] === o.id || !find(o[key])) delete o[key];
+        o.otherTargets = extraTargets(o).filter((id) => id !== o.id);
+        if (o.rules) o.rules = rulesOf(o).filter((r) => !r.to || find(r.to));
+        o.actions = o.actions?.filter((a) => !a.to || find(a.to));
+      });
+      break;
+    case "saveKit":
+      saveKit();
+      break;
+    case "storeKit": {
+      let name = $("#kitName").value.trim();
+      if (!name) return;
+      library.kits ??= [];
+      library.kits.push({ name, id: uid(), items: kitSelection });
+      dialog.close();
+      persist();
+      left = "Activities";
+      render();
+      toast("Saved in Activities");
+      break;
+    }
+    case "useKit": {
+      let list = copy(library.kits.find((t) => t.id === v).items),
+        b = bounds(list),
+        r = Math.min(1, W() / b.w, H() / b.h);
+      for (let a of list) {
+        a.x = (a.x - b.x) * r + (W() - b.w * r) / 2;
+        a.y = (a.y - b.y) * r + (H() - b.h * r) / 2;
+        a.w *= r;
+        a.h *= r;
+        if (a.size) a.size *= r;
+      }
+      commit(() => copySet(list));
+      break;
+    }
+    case "face":
+      chooseFace(v);
+      break;
+    case "setFace":
+      dialog.close();
+      commit(() => {
+        o[artMode] = v;
+        if (artMode === "reverse" && !o.click) o.click = "Flip";
+      });
+      break;
+    case "unTarget":
+      commit(() => (o.otherTargets = extraTargets(o).filter((id) => id !== v)));
+      break;
+    case "makeCounter":
+      commit(() => {
+        let c = piece("Counter", 24, 24, 132, 96, {
+          widget: "counter",
+          goal: 5,
+          celebrate: true,
+        });
+        page().items.push(c);
+        o.counter = c.id;
+      });
+      break;
+    default:
+      return false;
+  }
+  return true;
+}
+function redraw(o) {
+  let n = node(o);
+  if (!n) return;
+  let artEl = n.querySelector(".art");
+  artEl.outerHTML = art(o);
+}
+function celebrate() {
+  let container = $(".area article");
+  for (let i = 0; i < 56; i++) {
+    let dot = document.createElement("i");
+    dot.className = "confetti";
+    dot.style.left = Math.random() * 97 + "%";
+    dot.style.background = [
+      "#fe6395",
+      "#18bfc0",
+      "#ffcb31",
+      "#7744eb",
+      "#78db65",
+    ][i % 5];
+    container.append(dot);
+    dot
+      .animate(
+        [
+          { transform: "translateY(-30px)" },
+          {
+            transform:
+              "translate(" +
+              (Math.random() * 100 - 50) +
+              "px," +
+              (H() + 60) +
+              "px) rotate(600deg)",
+          },
+        ],
+        { duration: 950 + Math.random() * 800, delay: Math.random() * 330 },
+      )
+      .finished.then(() => dot.remove());
+  }
+}
+function adjust(t, action) {
+  if (!t || t.widget !== "counter") return;
+  let before = t.count || 0;
+  t.count =
+    action === "Reset count"
+      ? 0
+      : Math.max(0, before + (action === "Subtract one" ? -1 : 1));
+  redraw(t);
+  let goal = goalNumber(t);
+  if (goal && before < goal && t.count >= goal) {
+    if (t.celebrate) celebrate();
+    show(find(t.reward));
+  }
+  if (goal && t.count < goal && before >= goal) show(find(t.reward), true);
+}
+function turn(o) {
+  if (!o.reverse) return;
+  o.flipped = !o.flipped;
+  redraw(o);
+  node(o)
+    .querySelector(".art")
+    .animate([{ transform: "rotateY(90deg)" }, { transform: "rotateY(0)" }], {
+      duration: 260,
+      easing: "ease-out",
+    });
+}
+function chooseRandom(o) {
+  if (o.widget === "dice") {
+    o.roll = Math.floor(Math.random() * 6);
+    redraw(o);
+    animate(o);
+    return;
+  }
+  if (!["picker", "wheel"].includes(o.widget)) return;
+  let values = entries(o).slice(0, o.widget === "wheel" ? 10 : Infinity);
+  if (!values.length) return;
+  let index = Math.floor(Math.random() * values.length),
+    prior = o.turn || 0;
+  o.answer = values[index];
+  o.turn =
+    360 * (Math.ceil(prior / 360) + 4) - ((index + 0.5) * 360) / values.length;
+  redraw(o);
+  if (o.widget === "wheel")
+    node(o)
+      .querySelector(".disc")
+      .animate(
+        [
+          { transform: "rotate(" + prior + "deg)" },
+          { transform: "rotate(" + o.turn + "deg)" },
+        ],
+        { duration: 1600, easing: "cubic-bezier(.2,.6,.2,1)" },
+      );
+  else animate(o);
+}
+function coverScratch(o) {
+  let canvas = node(o).querySelector("canvas"),
+    c = canvas.getContext("2d");
+  let g = c.createLinearGradient(0, 0, 480, 480);
+  g.addColorStop(0, "#9c75ff");
+  g.addColorStop(1, "#4b2cd3");
+  c.fillStyle = g;
+  c.fillRect(0, 0, 480, 480);
+  c.fillStyle = "white";
+  c.font = "bold 140px system-ui";
+  c.textAlign = "center";
+  c.fillText("?", 240, 250);
+  c.font = "bold 40px system-ui";
+  c.fillText("Rub to reveal", 240, 350);
+  for (let line of o.strokes || []) erase(canvas, line);
+}
+function erase(canvas, line) {
+  let c = canvas.getContext("2d");
+  c.globalCompositeOperation = "destination-out";
+  c.lineCap = "round";
+  c.lineWidth = 82;
+  c.beginPath();
+  c.moveTo(line[0], line[1]);
+  c.lineTo(line[2] + 0.01, line[3]);
+  c.stroke();
+}
+function scratchAt(e) {
+  let { o, last } = hold,
+    canvas = node(o).querySelector("canvas"),
+    r = canvas.getBoundingClientRect(),
+    pt = [
+      (480 * (e.clientX - r.left)) / r.width,
+      (480 * (e.clientY - r.top)) / r.height,
+    ];
+  let line = [...(last || pt), ...pt];
+  hold.last = pt;
+  o.strokes ??= [];
+  o.strokes.push(line);
+  erase(canvas, line);
+}
+function duplicateLive() {
+  let source = hold.o,
+    clone = { ...copy(source), id: uid(), infinite: false, spawn: true };
+  page().items.push(clone);
+  let n = node(source).cloneNode(true);
+  n.dataset.id = clone.id;
+  $(".area article").append(n);
+  hold.o = clone;
+  return clone;
+}
+function finishDrop(o, orig, e) {
+  let [x, y] = point(e),
+    targets = eligible(o);
+  let contains = (t, x, y) =>
+    !t.hidden && x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h;
+  let t =
+    targets.find((t) => contains(t, x, y)) ||
+    targets.find((t) => contains(t, o.x + o.w / 2, o.y + o.h / 2));
+  if (t) {
+    if (o.snap) {
+      o.x = clamp(t.x + (t.w - o.w) / 2, 0, W() - o.w);
+      o.y = clamp(t.y + (t.h - o.h) / 2, 0, H() - o.h);
+    }
+    fireRules(o, "Correct drop");
+    if (o.dropSound) playSound(o.dropSound);
+    else if (o.chime) ding();
+    show(find(o.reveal));
+    if (!o.scored) {
+      adjust(find(o.counter), "Add one");
+      o.scored = true;
+    }
+    if (o.freeze) o.drag = false;
+    if (o.consume) {
+      show(o, true);
+      if (o.spawn) return discardClone(o);
+    } else animate(o);
+  } else if (targets.length) {
+    fireRules(o, "Missed drop");
+    if (o.missChime) ding();
+    show(find(o.missReveal));
+    if (o.back) {
+      if (o.spawn && !orig.spawn) {
+        if (o.missShake)
+          node(find(orig.id))?.animate(
+            [{ translate: "-7px" }, { translate: "7px" }, { translate: "0px" }],
+            { duration: 110, iterations: 2 },
+          );
+        return discardClone(o);
+      }
+      o.x = orig.x;
+      o.y = orig.y;
+    }
+    if (o.missShake)
+      node(o).animate(
+        [{ translate: "-8px" }, { translate: "8px" }, { translate: "0px" }],
+        { duration: 110, iterations: 2 },
+      );
+  }
+  let n = node(o);
+  n.style.cssText = pos(o) + (o.hidden ? ";display:none" : "");
+  n.classList.toggle("grab", !!o.drag);
+}
+function discardClone(o) {
+  node(o)?.remove();
+  page().items = page().items.filter((a) => a !== o);
+}
+async function saveThroughFinder() {
+  if (!window.showSaveFilePicker) {
+    backup();
+    toast("Move the downloaded backup to Google Drive in Finder.");
+    return;
+  }
+  try {
+    let blob = projectFile(),
+      handle = await window.showSaveFilePicker({
+        id: "magic-class-backups",
+        suggestedName: project.name.replace(/[\\/:]/g, "-") + ".magic.json",
+        types: [
+          {
+            description: "Magic Class Kit project",
+            accept: { "application/json": [".json"] },
+          },
+        ],
+      });
+    let stream = await handle.createWritable();
+    await stream.write(blob);
+    await stream.close();
+    toast("Saved " + handle.name);
+  } catch (e) {
+    if (e.name !== "AbortError") {
+      backup();
+      toast("Downloaded a backup instead. Move it to Drive in Finder.");
+    }
+  }
+}

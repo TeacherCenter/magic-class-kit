@@ -1,0 +1,32 @@
+# Local recovery data, including copies embedded in pre-update folders
+backups/
+Daily copies/
+Saved work*/
+Saved work*.json*
+*.json
+!manifest.json
+*.jsonl
+*.sqlite*
+*.db
+*.zip
+*.app/
+.saving-*
+
+# Machine settings, credentials and dependencies
+.DS_Store
+.claude/
+.codex/
+.env*
+*.pem
+*.key
+*.p12
+*.log
+node_modules/
+playwright-report/
+test-results/
+
+# Local preview screenshots and recordings
+/studio/*-preview.png
+/studio/preview.png
+/studio/*-preview.gif
+/studio/graphics-sampler.png
