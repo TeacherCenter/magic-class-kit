@@ -1,0 +1,23 @@
+*{box-sizing:border-box}
+body{margin:0;width:320px;font-family:ui-rounded,"Nunito","Segoe UI Rounded","Segoe UI",system-ui,sans-serif;color:#2b2350;background:#f7f3ff;padding:0 0 10px}
+header{display:flex;gap:10px;align-items:center;padding:14px 16px;background:linear-gradient(120deg,#9b5de5,#f15bb5 65%,#fee440);color:#fff}
+header b{display:block;font-size:17px}
+header small{opacity:.95}
+.logo{font-size:26px;background:rgba(255,255,255,.25);width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.big{display:block;width:calc(100% - 28px);margin:14px;font:inherit;font-weight:900;font-size:14px;border:0;border-radius:14px;padding:12px;background:#9b5de5;color:#fff;cursor:pointer;box-shadow:0 4px 0 #7a3fc4}
+.big:active{transform:translateY(2px);box-shadow:0 2px 0 #7a3fc4}
+section{background:#fff;margin:0 14px 10px;border-radius:16px;padding:12px 14px}
+h4{margin:0 0 8px;font-size:13px;color:#5a4a9e}
+.sw{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px;padding:4px 0;cursor:pointer}
+.sw input{display:none}
+.sw span{width:38px;height:22px;border-radius:999px;background:#e2dcf5;position:relative;transition:background .2s;flex:none}
+.sw span::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.sw input:checked+span{background:#9b5de5}
+.sw input:checked+span::after{transform:translateX(16px)}
+textarea{width:100%;height:110px;font:inherit;font-size:13px;border:2px solid #e7e1fb;border-radius:12px;padding:8px;resize:vertical}
+textarea:focus{outline:none;border-color:#9b5de5}
+.note{display:block;color:#7a70a8;font-size:11px;margin-top:4px}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:12px}
+kbd{display:inline-block;min-width:22px;text-align:center;background:#f4f1ff;border-radius:6px;padding:1px 5px;font-weight:800;margin-right:4px;font-family:inherit}
+.link{margin-top:8px;border:0;background:none;color:#9b5de5;font:inherit;font-size:12px;font-weight:800;cursor:pointer;padding:0}
+.saved{text-align:center;font-size:12px;font-weight:800;color:#06a77d;min-height:1em;margin:0}

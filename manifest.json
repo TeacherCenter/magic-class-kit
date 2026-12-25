@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "Magic Class Kit",
+  "short_name": "Magic Class Kit",
+  "version": "1.0.0",
+  "description": "Adds animations, sounds, timers, spinners, drawing and stickers to Google Slides and Google Sites, plus a builder for interactive Sites widgets.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Magic Class Kit",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://docs.google.com/presentation/*",
+        "https://sites.google.com/*"
+      ],
+      "js": ["content/toolkit.js"],
+      "all_frames": true,
+      "match_about_blank": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "sandbox": {
+    "pages": ["builder/preview.html"]
+  }
+}

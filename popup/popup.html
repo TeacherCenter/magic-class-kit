@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header><span class="logo">✨</span><div><b>Magic Class Kit</b><small>Slides &amp; Sites superpowers</small></div></header>
+
+  <button id="builder" class="big">🧩 Build a widget for Google Sites</button>
+
+  <section>
+    <h4>Show the ✨ toolbar on</h4>
+    <label class="sw"><input type="checkbox" id="slidesOn"><span></span>Google Slides</label>
+    <label class="sw"><input type="checkbox" id="sitesOn"><span></span>Google Sites</label>
+    <label class="sw"><input type="checkbox" id="sound"><span></span>Play sounds</label>
+  </section>
+
+  <section>
+    <h4>Class list (for the name spinner)</h4>
+    <textarea id="roster" placeholder="One first name per line"></textarea>
+    <small class="note">Saved in your Chrome profile only. Nothing is sent anywhere.</small>
+  </section>
+
+  <section>
+    <h4>Shortcuts (Alt + Shift + …)</h4>
+    <div class="keys">
+      <span><kbd>C</kbd> Confetti</span><span><kbd>T</kbd> Timer</span>
+      <span><kbd>W</kbd> Spinner</span><span><kbd>D</kbd> Draw</span>
+      <span><kbd>B</kbd> Breathe</span><span><kbd>Esc</kbd> Exit tool</span>
+    </div>
+    <button id="resetPos" class="link">Move the toolbar back to the corner</button>
+  </section>
+
+  <p id="saved" class="saved"></p>
+  <script src="popup.js"></script>
+</body>
+</html>

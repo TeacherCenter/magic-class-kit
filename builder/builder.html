@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Magic Class Kit — Widget Builder</title>
+  <link rel="stylesheet" href="builder.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="logo">✨</span><div><h1>Magic Class Kit</h1><p>Build an interactive widget, then paste it into Google Sites.</p></div></div>
+  </header>
+
+  <section id="welcome" class="welcome" hidden>
+    <h2>Welcome! 🎉 Here's how it works</h2>
+    <ol>
+      <li><b>Google Slides:</b> open any presentation. Click the ✨ wand in the bottom-left corner for confetti, timers, the name spinner, sounds, drawing, stickers, a spotlight, a curtain reveal and calm-down breathing. It works while you present, too.</li>
+      <li><b>Google Sites:</b> pick a widget below, make it yours, then click <b>Copy embed code</b>. In your site, choose <b>Insert → Embed → Embed code</b>, paste, and click <b>Next → Insert</b>.</li>
+    </ol>
+  </section>
+
+  <main>
+    <aside>
+      <h3>1. Pick a widget</h3>
+      <div id="list" class="list"></div>
+    </aside>
+
+    <section class="edit">
+      <h3>2. Make it yours</h3>
+      <form id="form" autocomplete="off"></form>
+      <div class="actions">
+        <button id="copy" class="primary">📋 Copy embed code</button>
+        <button id="download">⬇️ Download .html</button>
+        <button id="reset" class="ghost">↺ Reset</button>
+      </div>
+      <p id="status" class="status" role="status"></p>
+      <details class="how">
+        <summary>How to add it to Google Sites</summary>
+        <ol>
+          <li>Open your site in Google Sites and go to the page you want.</li>
+          <li>In the right panel, click <b>Insert → Embed</b>.</li>
+          <li>Choose the <b>Embed code</b> tab, paste (Ctrl+V / ⌘V), then click <b>Next</b> and <b>Insert</b>.</li>
+          <li>Drag the box's corner to make it bigger. A good height for this widget is <b id="hint-h">500</b> px.</li>
+          <li>Click <b>Publish</b>. Kids can tap it on any device.</li>
+        </ol>
+        <p class="small">Tip: the 🧩 button on the ✨ toolbar inside the Sites editor opens this builder.</p>
+      </details>
+    </section>
+
+    <section class="preview">
+      <h3>3. Try it here <span class="small">(it's live, so tap away)</span></h3>
+      <div class="frame-wrap"><iframe id="preview" src="preview.html" title="Widget preview"></iframe></div>
+    </section>
+  </main>
+
+  <script src="widgets.js"></script>
+  <script src="builder.js"></script>
+</body>
+</html>
