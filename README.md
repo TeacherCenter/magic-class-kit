@@ -10,6 +10,12 @@ To check a copy without touching the installed app, open its standalone HTML in 
 
 To rebuild from the repository root with Node.js, run `(cd studio && node build.cjs)`. Run `git diff --exit-code -- "Magic Class Kit.html"` to check that the result matches the committed copy. The Mac launcher expects Chrome and Node at `/usr/local/bin/node`. The packaging command in the studio guide replaces the installed app, so keep a separate backup of your work before installing.
 
+## Automatic checks
+
+GitHub runs [these checks](.github/workflows/checks.yml) on every push except the Mac's automatic `mac-backups` checkpoints. They confirm that the committed HTML matches the source, that every committed file is one the Mac backup accepts, and that the editor works in Chrome. Look for a green check beside the commit on GitHub.
+
+To run them yourself with Node.js 22 or later and Google Chrome installed, run `npm ci` once, then `npm run check:build` and `npm test`. Two editor suites, `lettering-tests` and `library-tests`, need a Mac and are skipped elsewhere. `library-tests` also needs internet access to Wikimedia. Run `npm run test:editor` on the Mac before a release to include them.
+
 ## What a GitHub backup covers
 
 This repository holds the application code, built-in art, tests and documentation. Projects, user uploads, local recovery folders, credentials and pre-update app bundles stay out of Git. The desktop app stores projects under `~/Magic Class Kit/`. Keep a separate copy of that folder or use **Back up everything** in the app.
@@ -29,7 +35,7 @@ The project job checks the school folder's identity, validates the library and v
 
 To recover work, quit the editor and keep a copy of the entire current `~/Magic Class Kit` folder first. Download the chosen file, then copy it to `~/Magic Class Kit/Saved work.json` and reopen the app. If restoring a daily copy, use the same destination name. The editor can merge changes with existing browser data. Check the projects and version history before discarding anything.
 
-The code job reads the working versions of approved application paths already committed on `main`. It leaves staging, local edits and `main` intact. New files are never added automatically. Until they are committed, `Code status.txt` lists them as not backed up. Checkpoints can contain work in progress. Rebuild from source if the generated HTML is older. Each changed tree is saved locally before upload. If the push fails, later runs retry without force-pushing. The private key, machine configuration and classroom saves stay out of the repository.
+The code job reads the working versions of approved application paths already committed on `main`. It leaves staging, local edits and `main` intact. New files are never added automatically. Until they are committed, `Code status.txt` lists them as not backed up. The job only accepts the file types and folders listed in `allowed()` in the script. One unrecognized file on `main` stops every code backup, so update the script and install it on the Mac before merging a new kind of file. Checkpoints can contain work in progress. Rebuild from source if the generated HTML is older. Each changed tree is saved locally before upload. If the push fails, later runs retry without force-pushing. The private key, machine configuration and classroom saves stay out of the repository.
 
 A Mac notification appears when a backup has been failing, or new files have been left out, for 30 minutes. It repeats once a day until fixed. Allow notifications for Script Editor in System Settings if none appear.
 

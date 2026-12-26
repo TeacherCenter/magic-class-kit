@@ -1,0 +1,18 @@
+{
+  "name": "magic-class-kit",
+  "private": true,
+  "description": "Interactive classroom activity editor",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "cd studio && node build.cjs",
+    "check:build": "npm run build && git diff --exit-code --stat -- \"Magic Class Kit.html\"",
+    "test": "npm run test:backup && npm run test:editor",
+    "test:backup": "node --test tools/backup.test.cjs",
+    "test:editor": "node tools/editor-tests.cjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

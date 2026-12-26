@@ -141,3 +141,47 @@ test('Mac alerts wait out brief problems, then repeat at most daily',()=>{
   s=at(s,'skipped',1503); assert.equal(sent.length,3);
   at(s,'skipped',1533); assert.equal(sent.length,4);
 });
+const root = join(__dirname,'..');
+const isCheckout = fs.existsSync(join(root,'.git'));
+test('Project setup and GitHub checks are allowed without opening up similar paths',()=>{
+  for (const f of ['package.json','package-lock.json','.github/workflows/checks.yml']) assert(allowed(f),f);
+  for (const f of ['studio/package.json','settings.json','data.json','node_modules/a/package.json','.github/secrets.yml',
+    '.github/workflows/.env','.github/workflows/key.pem','.github/workflows/x/y.yml','.npmrc']) assert(!allowed(f),f);
+});
+test('Setup files are visible to Git while saved work stays ignored',{skip:!isCheckout},()=>{
+  const ignored=f=>{
+    try { execFileSync('git',['check-ignore','-q','--no-index',f],{cwd:root}); return true; }
+    catch (e) { if (e.status === 1) return false; throw e; }
+  };
+  for (const f of ['package.json','package-lock.json','.github/workflows/checks.yml']) assert(!ignored(f),f);
+  for (const f of ['Saved work.json','demo.magic.json','studio/package.json','node_modules/a.js']) assert(ignored(f),f);
+});
+test('Every committed file is one the Mac backup accepts',{skip:!isCheckout},()=>{
+  // One unrecognized path on main stops all code backups. Teach allowed() about
+  // it and install the updated script on the Mac before merging the new file.
+  const files=execFileSync('git',['ls-files','-z'],{cwd:root,encoding:'utf8'}).split('\0').filter(Boolean);
+  assert(files.length > 50);
+  assert.deepEqual(files.filter(f=>!allowed(f)),[]);
+});
+test('A backup includes the setup files once they are committed',t=>{
+  const cfg=fixture(t);
+  const git=(...args)=>execFileSync('git',args,{cwd:cfg.repo,encoding:'utf8'}).trim();
+  git('init','-q','-b','main');
+  git('config','user.name','Local test');
+  git('config','user.email','test@example.invalid');
+  git('init','-q','--bare',cfg.origin);
+  git('remote','add','origin',cfg.origin);
+  const setup=['.github/workflows/checks.yml','package-lock.json','package.json'];
+  for (const f of ['studio/studio.js','studio/desktop.cjs','Magic Class Kit.html',...setup]) {
+    fs.mkdirSync(join(cfg.repo,f,'..'),{recursive:true});
+    fs.writeFileSync(join(cfg.repo,f),'first');
+  }
+  git('add','.'); git('commit','-qm','first');
+  cfg.base=git('rev-parse','HEAD');
+  fs.writeFileSync(join(cfg.repo,'package.json'),'edited');
+  const result=code(cfg);
+  assert.deepEqual(result.skipped,[]);
+  assert.equal(git('show','mac-backups:package.json'),'edited');
+  const saved=git('ls-tree','-r','--name-only','mac-backups').split('\n');
+  for (const f of setup) assert(saved.includes(f),f);
+});
