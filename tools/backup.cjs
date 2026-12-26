@@ -6,6 +6,7 @@ const os = require('node:os');
 const { randomUUID, createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { join } = path;
+const MAX_BACKUP_BLOB_BYTES = 50 * 1024 * 1024;
 const hash = b => createHash('sha256').update(b).digest('hex');
 const now = () => new Date().toISOString();
 function check(condition, message) {
@@ -117,7 +118,9 @@ function code(cfg, previous = {}) {
   directory(join(cfg.repo,'.git'));
   const tmp = fs.mkdtempSync(join(os.tmpdir(),'mck-index-'));
   const git = (...args) => execFileSync('/usr/bin/git',['-c','core.hooksPath=/dev/null',...args], {
-    cwd:cfg.repo,encoding:'utf8',timeout:90000,maxBuffer:8*1024*1024,
+    cwd:cfg.repo,encoding:'utf8',timeout:90000,
+    // Blob sizes are checked below; scan each accepted file in full.
+    maxBuffer:args[0] === 'cat-file' ? MAX_BACKUP_BLOB_BYTES : 8 * 1024 * 1024,
     env:{...process.env,GIT_INDEX_FILE:join(tmp,'index'),GIT_TERMINAL_PROMPT:'0'},
     stdio:['ignore','pipe','pipe']
   }).trimEnd();
@@ -153,7 +156,7 @@ function code(cfg, previous = {}) {
     if (!old || git('rev-parse',old+'^{tree}') !== tree) {
       for (const record of git('ls-tree','-r','-l',tree).split('\n')) {
         const [info,name] = record.split('\t');
-        check(allowed(name) && Number(info.trim().split(/\s+/).pop()) < 50*1024*1024, 'Review file type or size: '+name);
+        check(allowed(name) && Number(info.trim().split(/\s+/).pop()) < MAX_BACKUP_BLOB_BYTES, 'Review file type or size: '+name);
         if (name.endsWith('.png')) continue;
         const content = git('cat-file','blob',info.split(' ')[2]);
         check(!/(?:-----BEGIN (?:OPENSSH |RSA |EC )?PRIVATE KEY-----|\bgh[pousr]_[a-zA-Z0-9]{30,}|\bgithub_pat_[\w]{40,}|\bAIza[A-Za-z0-9_-]{35}\b|\bsk-(?:proj-)?[\w-]{36,}\b)/.test(content),
