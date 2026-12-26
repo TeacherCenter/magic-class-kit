@@ -73,11 +73,13 @@ const presets = [
   ["wheel", "Spinner", ""],
   ["kit", "Count to five", "Basket"],
 ];
+const playbackActions = ["Pause animation", "Resume animation", "Restart animation"];
 const actionTypes = [
   "Reveal",
   "Hide",
   "Toggle",
   "Animate",
+  ...playbackActions,
   "Flip",
   "Add one",
   "Subtract one",
@@ -607,17 +609,12 @@ function duplicateLive() {
   return clone;
 }
 function finishDrop(o, orig, e) {
-  let [x, y] = point(e),
-    targets = eligible(o);
-  let contains = (t, x, y) =>
-    !t.hidden && x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h;
-  let t =
-    targets.find((t) => contains(t, x, y)) ||
-    targets.find((t) => contains(t, o.x + o.w / 2, o.y + o.h / 2));
+  const targets = eligible(o), t = landing(o,e);
   if (t) {
     if (o.snap) {
-      o.x = clamp(t.x + (t.w - o.w) / 2, 0, W() - o.w);
-      o.y = clamp(t.y + (t.h - o.h) / 2, 0, H() - o.h);
+      const box = liveBox(t);
+      o.x = clamp(box.x + (box.w - o.w) / 2, 0, W() - o.w);
+      o.y = clamp(box.y + (box.h - o.h) / 2, 0, H() - o.h);
     }
     fireRules(o, "Correct drop");
     if (o.dropSound) playSound(o.dropSound);
@@ -631,7 +628,7 @@ function finishDrop(o, orig, e) {
     if (o.consume) {
       show(o, true);
       if (o.spawn) return discardClone(o);
-    } else animate(o);
+    } else if (!o.path?.length) animate(o);
   } else if (targets.length) {
     fireRules(o, "Missed drop");
     if (o.missChime) ding();
@@ -690,4 +687,59 @@ async function saveThroughFinder() {
       toast("Downloaded a backup instead. Move it to Drive in Finder.");
     }
   }
+}
+
+// The outer object stays at its authoring position during a motion path.
+// Use the visible center both for landing and for taking over a moving piece.
+function liveBox(o) {
+  const el = node(o);
+  if (!el?.classList.contains("playingFx")) return o;
+  const art = el.querySelector(".art").getBoundingClientRect();
+  const [cx, cy] = point({clientX: art.x + art.width/2, clientY: art.y + art.height/2});
+  return {x:cx-o.w/2,y:cy-o.h/2,w:o.w,h:o.h};
+}
+function takeMotion(o, orig) {
+  if (!node(o)?.classList.contains("playingFx")) return;
+  const {x,y}=liveBox(o);
+  stopMotion(o);
+  o.x=orig.x=x;
+  o.y=orig.y=y;
+}
+function gapToBox(b,x,y){
+  return Math.hypot(Math.max(0,b.x-x,x-b.x-b.w),Math.max(0,b.y-y,y-b.y-b.h));
+}
+function nearbyButton(e) {
+  const [x,y]=point(e);
+  let best, distance=13;
+  for (const t of page().items) {
+    if(t.hidden||t.scratch||t.site||!usable(t)||node(t)?.inert)continue;
+    const d=gapToBox(liveBox(t),x,y)*scale;
+    if(d<distance){best=t; distance=d}
+  }
+  return best;
+}
+function landing(o,e) {
+  const [x,y]=point(e), cx=o.x+o.w/2, cy=o.y+o.h/2;
+  let closest, gap=15, centered;
+  for(const t of eligible(o)){
+    if(t.hidden||node(t)?.inert||lookOf(t)==="Disabled")continue;
+    const box=liveBox(t);
+    const d=gapToBox(box,x,y), center=gapToBox(box,cx,cy);
+    if(d===0)return t;
+    if(center===0)centered??=t;
+    if(e.pointerType!=="touch")continue;
+    const dist=Math.min(d,center)*scale;
+    if(dist<gap){closest=t;gap=dist;}
+  }
+  if(centered||!closest)return centered;
+  // Never pull a near miss across the edge of a different drop zone.
+  if(page().items.some(t=>t!==closest&&!t.hidden&&(t.zone==="drop"||page().items.some(p=>p.drag&&eligible(p).includes(t)))&&gapToBox(liveBox(t),x,y)===0))return;
+  return closest;
+}
+function markLanding(h,t){
+  if(h.landing===t)return;
+  const old=h.landing;
+  h.landing=t;
+  if(old&&![...holds.values()].some(other=>other.landing===old))node(old)?.classList.remove("dropReady");
+  if(t)node(t)?.classList.add("dropReady");
 }

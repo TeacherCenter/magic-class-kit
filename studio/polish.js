@@ -155,6 +155,7 @@ function toolFinder() {
     [focusCanvas ? "Show panels" : "Focus on canvas", "focusCanvas", "distraction free hide workspace"],
     ["Pages", "pageOverview", "organize reorder rename duplicate slides"],
     ["Rulers & guides", "guideOptions", "snap grid align"],
+    ["Page connections", "linkMap", "interactions links arrows overview triggers actions"],
     ["Page timeline", "timeline", "motion timing animations"],
     ["Choose a background", "scenes", "scenery classroom ocean space picture"],
     ["Page settings", "settings", "background size transition resize"],

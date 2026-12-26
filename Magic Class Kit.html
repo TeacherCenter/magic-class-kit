@@ -2996,6 +2996,50 @@ dialog:has(#scenePicker) { width: min(760px, 94vw); }
 .motionPreview .fxLinked { color: #05696c; }
 .motionPreview .fxEnd svg, .motionPreview .fxLinked svg { width: 16px; height: 16px; }
 .motionPreview :is(.fxEnd,.fxLinked):hover { box-shadow: inset 0 0 0 1px currentColor; }
+
+.routeTools { display: grid; gap: 10px; }
+.routeTools p, .routeTools small { margin: 0; color: #535772; line-height: 1.4; }
+.routePair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.routePair button { font-size: 12px; padding: 9px 3px; }
+.routeOverlay circle { vector-effect: non-scaling-stroke; }
+.routeOverlay .routeStart { stroke: white; fill: #078274; pointer-events: none; }
+.routeOverlay .hitRing { fill: transparent; stroke: none; }
+.routeOverlay [aria-pressed=true] .knot { fill: #7434de; stroke: white; filter: drop-shadow(0 1px 3px #331681); }
+.routeOverlay g:focus-visible .hitRing { stroke: #20243e; stroke-dasharray: 3 3; }
+.area .obj.dropReady .baseMotion {
+  outline: 4px solid #087b83;
+  outline-offset: 3px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 8px #fffd;
+}
+
+dialog:has(#linkMap) { width: min(1060px,95vw); }
+#linkMap { display: grid; gap: 18px; }
+.mapLayout { display: grid; gap: 18px; grid-template-columns: minmax(0, 2fr) minmax(255px, 1fr); }
+.mapCanvas { position: relative; height: min(49vh,385px); overflow:hidden; border-radius: 12px; background: #f1f2f9; }
+.mapCanvas .obj { opacity: .55 !important; }
+.mapCanvas .mapSource, .mapCanvas .mapTarget {
+  outline: var(--ring) solid #7434de; outline-offset: var(--ring); opacity: 1 !important;
+  box-shadow: 0 0 0 calc(3 * var(--ring)) #fffd; border-radius: 8px;
+}
+.mapCanvas .mapTarget { outline-color: #087b83; }
+.mapArrow { filter: drop-shadow(0 2px 3px #20114050); }
+.mapKey { display:flex; gap:18px; margin-top:12px; font-weight:600; font-size:13px; }
+.mapKey span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:3px; background:#7434de; margin-right:6px; }
+.mapKey span+span::before { background:#087b83; }
+.linkList { display:flex; flex-direction:column; gap:6px; max-height: min(54vh,420px); overflow:auto; }
+.linkList button { display:flex; flex:none; justify-content:flex-start; gap:10px; padding:12px; text-align:left; font-weight:500; white-space:normal; border:1px solid #e0e1f1; }
+.linkList button[aria-pressed=true] { color:#5925b6; background:#f3efff; border-color:#7538e4; }
+.linkList b { flex:none; border-radius:50%; width:24px; height:24px; background:#eff0f8; display:grid; place-items:center; }
+.linkList [aria-pressed=true] b { background:#7434de; color:white; }
+.linkList small { display:block; margin-top:5px; color:#05696c; font-weight:600; }
+.linkList span, #linkSummary { overflow-wrap:anywhere; }
+#linkSummary { font-weight:600; }
+@media(max-width:740px){
+ .mapLayout { grid-template-columns:minmax(0,1fr); }
+ .mapCanvas { height:29vh; }
+ .linkList { max-height:25vh; }
+}
 </style>
 <body><header></header><main></main><dialog></dialog><div id="toast" role="status"></div>
 <input hidden type=file id="upload" accept="image/*" multiple><input hidden type=file id="importer" accept=".json">
@@ -5049,11 +5093,13 @@ const presets = [
   ["wheel", "Spinner", ""],
   ["kit", "Count to five", "Basket"],
 ];
+const playbackActions = ["Pause animation", "Resume animation", "Restart animation"];
 const actionTypes = [
   "Reveal",
   "Hide",
   "Toggle",
   "Animate",
+  ...playbackActions,
   "Flip",
   "Add one",
   "Subtract one",
@@ -5583,17 +5629,12 @@ function duplicateLive() {
   return clone;
 }
 function finishDrop(o, orig, e) {
-  let [x, y] = point(e),
-    targets = eligible(o);
-  let contains = (t, x, y) =>
-    !t.hidden && x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h;
-  let t =
-    targets.find((t) => contains(t, x, y)) ||
-    targets.find((t) => contains(t, o.x + o.w / 2, o.y + o.h / 2));
+  const targets = eligible(o), t = landing(o,e);
   if (t) {
     if (o.snap) {
-      o.x = clamp(t.x + (t.w - o.w) / 2, 0, W() - o.w);
-      o.y = clamp(t.y + (t.h - o.h) / 2, 0, H() - o.h);
+      const box = liveBox(t);
+      o.x = clamp(box.x + (box.w - o.w) / 2, 0, W() - o.w);
+      o.y = clamp(box.y + (box.h - o.h) / 2, 0, H() - o.h);
     }
     fireRules(o, "Correct drop");
     if (o.dropSound) playSound(o.dropSound);
@@ -5607,7 +5648,7 @@ function finishDrop(o, orig, e) {
     if (o.consume) {
       show(o, true);
       if (o.spawn) return discardClone(o);
-    } else animate(o);
+    } else if (!o.path?.length) animate(o);
   } else if (targets.length) {
     fireRules(o, "Missed drop");
     if (o.missChime) ding();
@@ -5666,6 +5707,61 @@ async function saveThroughFinder() {
       toast("Downloaded a backup instead. Move it to Drive in Finder.");
     }
   }
+}
+
+// The outer object stays at its authoring position during a motion path.
+// Use the visible center both for landing and for taking over a moving piece.
+function liveBox(o) {
+  const el = node(o);
+  if (!el?.classList.contains("playingFx")) return o;
+  const art = el.querySelector(".art").getBoundingClientRect();
+  const [cx, cy] = point({clientX: art.x + art.width/2, clientY: art.y + art.height/2});
+  return {x:cx-o.w/2,y:cy-o.h/2,w:o.w,h:o.h};
+}
+function takeMotion(o, orig) {
+  if (!node(o)?.classList.contains("playingFx")) return;
+  const {x,y}=liveBox(o);
+  stopMotion(o);
+  o.x=orig.x=x;
+  o.y=orig.y=y;
+}
+function gapToBox(b,x,y){
+  return Math.hypot(Math.max(0,b.x-x,x-b.x-b.w),Math.max(0,b.y-y,y-b.y-b.h));
+}
+function nearbyButton(e) {
+  const [x,y]=point(e);
+  let best, distance=13;
+  for (const t of page().items) {
+    if(t.hidden||t.scratch||t.site||!usable(t)||node(t)?.inert)continue;
+    const d=gapToBox(liveBox(t),x,y)*scale;
+    if(d<distance){best=t; distance=d}
+  }
+  return best;
+}
+function landing(o,e) {
+  const [x,y]=point(e), cx=o.x+o.w/2, cy=o.y+o.h/2;
+  let closest, gap=15, centered;
+  for(const t of eligible(o)){
+    if(t.hidden||node(t)?.inert||lookOf(t)==="Disabled")continue;
+    const box=liveBox(t);
+    const d=gapToBox(box,x,y), center=gapToBox(box,cx,cy);
+    if(d===0)return t;
+    if(center===0)centered??=t;
+    if(e.pointerType!=="touch")continue;
+    const dist=Math.min(d,center)*scale;
+    if(dist<gap){closest=t;gap=dist;}
+  }
+  if(centered||!closest)return centered;
+  // Never pull a near miss across the edge of a different drop zone.
+  if(page().items.some(t=>t!==closest&&!t.hidden&&(t.zone==="drop"||page().items.some(p=>p.drag&&eligible(p).includes(t)))&&gapToBox(liveBox(t),x,y)===0))return;
+  return closest;
+}
+function markLanding(h,t){
+  if(h.landing===t)return;
+  const old=h.landing;
+  h.landing=t;
+  if(old&&![...holds.values()].some(other=>other.landing===old))node(old)?.classList.remove("dropReady");
+  if(t)node(t)?.classList.add("dropReady");
 }
 ;
 // Effects use independent layers but one clock. Each track gets the full
@@ -6138,7 +6234,7 @@ function controls(t, i, count) {
       ],
       String(t.amount || 100),
     );
-  if (t.name === "Path")
+  if (t.name === "Path" && !editingPath)
     html += btn(
       "editRoute",
       "Pencil",
@@ -6188,7 +6284,8 @@ function motionPanel(o) {
     drawing ? "Cancel drawing" : o.path ? "Redraw path" : "Draw motion path",
     drawing ? "active" : "outline",
   );
-  if (fxTab === "Loop")
+  if (editingPath && o.path?.length > 1) s = sequenceTransport(o, total) + routePanel(o);
+  if (!editingPath && fxTab === "Loop")
     s +=
       "<small>Loop effects repeat when added first. Use Loop continuously to repeat a full sequence.</small>";
   if (!rows.length)
@@ -6308,9 +6405,14 @@ function motionAction(key, v, o) {
       editingPath = false;
       render();
       return true;
+    case "route":
+      editRoute(o, v);
+      return true;
     case "editRoute":
       editingPath = !editingPath;
+      routeIndex = 1;
       render();
+      if (editingPath && $(".right")) $(".right").scrollTop = 0;
       return true;
     case "fxSave":
       dialog.innerHTML =
@@ -6475,55 +6577,6 @@ function pageTransition(prior) {
     opts,
   );
 }
-function drawRouteOverlay() {
-  let o = selected(),
-    a = $(".area article");
-  if (!a || playing || !editingPath || right !== "Animate" || !o?.path?.length)
-    return;
-  let steps = Math.min(6, o.path.length - 1);
-  let points = o.path.map(([x, y]) => [x + o.x + o.w / 2, y + o.y + o.h / 2]);
-  let handles = Array.from({ length: steps }, (_, j) =>
-    Math.round(((j + 1) * (points.length - 1)) / steps),
-  );
-  a.querySelector(".routeOverlay")?.remove();
-  a.insertAdjacentHTML(
-    "beforeend",
-    '<svg class="routeOverlay"><polyline fill="none" stroke="#7730e7" stroke-dasharray="8 5" stroke-width="3" points="' +
-      points.map((p) => p.join(",")).join(" ") +
-      '"/>' +
-      handles
-        .map(
-          (i) =>
-            '<circle data-point="' +
-            i +
-            '" data-gap="' +
-            Math.ceil((points.length - 1) / steps) +
-            '" cx="' +
-            points[i][0] +
-            '" cy="' +
-            points[i][1] +
-            '" r="' +
-            7 / scale +
-            '"/>',
-        )
-        .join("") +
-      "</svg>",
-  );
-}
-function shiftRoute(e) {
-  let [x, y] = point(e),
-    h = hold;
-  if (!h.moved) {
-    remember();
-    h.moved = true;
-  }
-  h.o.path = h.before.map(([a, b], i) => {
-    let w = i === 0 ? 0 : Math.max(0, 1 - Math.abs(i - h.anchor) / h.gap);
-    return [a + w * (x - h.x), b + w * (y - h.y)];
-  });
-  drawRouteOverlay();
-}
-
 // A page delay applies once before the first cycle, unlike a track delay.
 function pageTimeline() {
   let items = page().items.filter((o) => tracks(o).length);
@@ -6749,6 +6802,312 @@ function seekSequence(o, ms) {
     m.currentTime = clamp(ms, 0, state.total);
   }
   paintSequence();
+}
+;
+// A path remains a list of samples, so old projects and the player use the
+// same coordinates. Editing handles refer to samples, never to screen pixels.
+let routeIndex = 1;
+function pathTrack(o) {
+  return tracks(o).find((t) => t.name === "Path");
+}
+function routeStops(o) {
+  const last = o.path.length - 1,
+    saved = pathTrack(o)?.stops;
+  if (
+    Array.isArray(saved) &&
+    saved.length >= 2 &&
+    saved.length <= 33 &&
+    saved[0] === 0 &&
+    saved.at(-1) === last &&
+    saved.every((n, i) => Number.isInteger(n) && (!i || n > saved[i - 1]))
+  )
+    return saved.slice();
+  const count = Math.min(6, last);
+  return Array.from({ length: count + 1 }, (_, i) =>
+    Math.round((i * last) / count),
+  );
+}
+function routePanel(o) {
+  const stops = routeStops(o),
+    end = stops.length - 1;
+  routeIndex = clamp(routeIndex, 1, end);
+  return (
+    '<div class="routeTools"><div class="spread"><h3>Edit path</h3>' +
+    btn("editRoute", "Check", "Done", "primary") +
+    '</div><p>Drag a point or nudge it with the arrow keys. The green ring marks the start.</p><div class="spread">' +
+    btn(
+      "route:prev",
+      "ChevronLeft",
+      "",
+      "outline",
+      "Previous point",
+      routeIndex === 1,
+    ) +
+    "<strong>Point " +
+    routeIndex +
+    " of " +
+    end +
+    (routeIndex === end ? " · End" : "") +
+    "</strong>" +
+    btn(
+      "route:next",
+      "ChevronRight",
+      "",
+      "outline",
+      "Next point",
+      routeIndex === end,
+    ) +
+    '</div><div class="routePair">' +
+    btn(
+      "route:add",
+      "Plus",
+      "Add point",
+      "outline",
+      "Insert before this point",
+      end >= 32,
+    ) +
+    btn(
+      "route:remove",
+      "Trash2",
+      "Remove",
+      "outline",
+      "Remove this point",
+      end === 1,
+    ) +
+    '</div><div class="routePair">' +
+    btn("route:smooth", null, "Smooth curve", "outline") +
+    btn("route:straight", null, "Straight lines", "outline") +
+    "</div><small>Curve and line tools reshape the path through all the points.</small></div>"
+  );
+}
+// Rebuild only on explicit reshape. Catmull–Rom passes through each handle.
+// Sample curved segments at equal distance for steady playback.
+function shapeRoute(o, stops, style) {
+  const nodes = stops.map((i) => o.path[i]),
+    samples = [nodes[0]],
+    indices = [0];
+  for (let i = 1; i < nodes.length; i++) {
+    const a = nodes[i - 2] || nodes[0],
+      b = nodes[i - 1],
+      c = nodes[i],
+      d = nodes[i + 1] || c;
+    const steps = style === "smooth" ? 40 : 1,
+      curve = [b],
+      dist = [0];
+    for (let j = 1; j <= steps; j++) {
+      const t = j / steps;
+      const p =
+        j === steps
+          ? c
+          : b.map(
+              (v, k) =>
+                v +
+                0.5 *
+                  t *
+                  (c[k] -
+                    a[k] +
+                    t *
+                      (2 * a[k] -
+                        5 * v +
+                        4 * c[k] -
+                        d[k] +
+                        t * (3 * (v - c[k]) + d[k] - a[k]))),
+            );
+      curve.push(p);
+      dist.push(
+        dist.at(-1) +
+          Math.hypot(p[0] - curve[j - 1][0], p[1] - curve[j - 1][1]),
+      );
+    }
+    const n = clamp(Math.ceil(dist.at(-1) / 4), 1, 160);
+    for (let j = 1, k = 1; j < n; j++) {
+      const u = (dist.at(-1) * j) / n;
+      while (k < steps && dist[k] < u) k++;
+      const ratio = (u - dist[k - 1]) / (dist[k] - dist[k - 1] || 1);
+      samples.push(curve[k - 1].map((v, m) => v + ratio * (curve[k][m] - v)));
+    }
+    samples.push(c);
+    indices.push(samples.length - 1);
+  }
+  o.path = samples;
+  Object.assign(pathTrack(o), { stops: indices, style });
+}
+function editRoute(o, action) {
+  if (!editingPath || !o?.path?.length) return;
+  const stops = routeStops(o),
+    at = routeIndex;
+  if (action === "prev" || action === "next") {
+    routeIndex += action === "prev" ? -1 : 1;
+    render();
+    return;
+  }
+  if (
+    (action === "add" && stops.length >= 33) ||
+    (action === "remove" && stops.length <= 2)
+  )
+    return;
+  commit(() => {
+    writeTracks(o, tracks(o));
+    const track = pathTrack(o);
+    if (action === "add") {
+      const start = stops[at - 1],
+        end = stops[at];
+      if (end === start + 1) {
+        o.path.splice(
+          end,
+          0,
+          o.path[start].map((v, j) => (v + o.path[end][j]) / 2),
+        );
+        for (let i = at; i < stops.length; i++) stops[i]++;
+      }
+      stops.splice(at, 0, Math.floor((start + stops[at]) / 2));
+      track.stops = stops;
+    } else if (action === "remove") {
+      const prev = stops[at - 1],
+        next = stops[at + 1];
+      if (next === undefined) {
+        o.path.length = prev + 1;
+        stops.pop();
+        routeIndex--;
+      } else {
+        for (let i = prev + 1; i < next; i++)
+          o.path[i] = o.path[prev].map(
+            (v, k) => v + ((o.path[next][k] - v) * (i - prev)) / (next - prev),
+          );
+        stops.splice(at, 1);
+      }
+      track.stops = stops;
+      if (track.style === "smooth") shapeRoute(o, stops, "smooth");
+    } else shapeRoute(o, stops, action);
+  });
+}
+function routeCoordinates(o, dx, dy) {
+  // Motion is nested inside the picture's rotation and reflection.
+  const r = ((o.angle || 0) * Math.PI) / 180,
+    co = Math.cos(r),
+    si = Math.sin(r);
+  return [
+    o.x + o.w / 2 + (o.flip ? -dx : dx) * co - dy * si,
+    o.y + o.h / 2 + (o.flip ? -dx : dx) * si + dy * co,
+  ];
+}
+function drawRouteOverlay() {
+  const o = selected(),
+    a = $(".area article");
+  if (
+    !a ||
+    playing ||
+    !editingPath ||
+    right !== "Animate" ||
+    !(o?.path?.length > 1) ||
+    picking
+  )
+    return;
+  const points = o.path.map((p) => routeCoordinates(o, ...p)),
+    stops = routeStops(o);
+  const line = points.map((p) => p.join(",")).join(" ");
+  a.querySelector(".routeOverlay")?.remove();
+  const handles = stops.map((n, i) => {
+    const [x, y] = points[n];
+    return i === 0
+      ? '<circle class="routeStart" cx="' +
+          x +
+          '" cy="' +
+          y +
+          '" r="' +
+          8 / scale +
+          '"/>'
+      : '<g data-point="' +
+          i +
+          '" role="button" aria-label="Path point ' +
+          i +
+          '" aria-pressed="' +
+          (i === routeIndex) +
+          '" tabindex="0" transform="translate(' +
+          x +
+          " " +
+          y +
+          ')"><circle class="hitRing" r="' +
+          17 / scale +
+          '"/><circle class="knot" r="' +
+          (i === routeIndex ? 8 : 6) / scale +
+          '"/></g>';
+  });
+  // Keep the selected handle reachable on overlapping or returning paths.
+  handles.push(...handles.splice(routeIndex, 1));
+  a.insertAdjacentHTML(
+    "beforeend",
+    '<svg class="routeOverlay"><polyline fill="none" stroke="white" stroke-width="5" vector-effect="non-scaling-stroke" points="' +
+      line +
+      '"/><polyline fill="none" stroke="#7034da" stroke-dasharray="7 5" stroke-width="2.5" vector-effect="non-scaling-stroke" points="' +
+      line +
+      '"/>' +
+      handles.join("") +
+      "</svg>",
+  );
+}
+function moveRoutePoint(o, before, stops, at, dx, dy) {
+  const r = ((o.angle || 0) * Math.PI) / 180,
+    x = (o.flip ? -1 : 1) * (Math.cos(r) * dx + Math.sin(r) * dy),
+    y = Math.cos(r) * dy - Math.sin(r) * dx;
+  const left = stops[at - 1],
+    center = stops[at],
+    right = stops[at + 1] ?? center;
+  o.path = before.map(([a, b], i) => {
+    const weight =
+      i <= left || i > right
+        ? 0
+        : i <= center
+          ? (i - left) / (center - left)
+          : (right - i) / (right - center);
+    return [a + x * weight, b + y * weight];
+  });
+  if (pathTrack(o)?.style === "smooth") shapeRoute(o, stops, "smooth");
+}
+function shiftRoute(e) {
+  const [x, y] = point(e),
+    h = hold;
+  if (!h.moved) {
+    if (Math.hypot(x - h.x, y - h.y) * scale < 2) return;
+    remember();
+    h.moved = true;
+  }
+  moveRoutePoint(h.o, h.before, h.stops, h.anchor, x - h.x, y - h.y);
+  drawRouteOverlay();
+}
+function routeKeys(e) {
+  if (
+    !editingPath ||
+    right !== "Animate" ||
+    !selected()?.path?.length ||
+    editing(e)
+  )
+    return false;
+  const el = e.target.closest("[data-point]");
+  if (el) routeIndex = +el.dataset.point;
+  const step = e.shiftKey ? 10 : 1;
+  const delta = {
+    ArrowLeft: [-step, 0],
+    ArrowRight: [step, 0],
+    ArrowUp: [0, -step],
+    ArrowDown: [0, step],
+  }[e.key];
+  const o = selected();
+  if (e.key === "Escape") act("editRoute");
+  else if (el && ["Enter", " "].includes(e.key)) render();
+  else if (delta && !e.metaKey && !e.ctrlKey)
+    commit(() =>
+      moveRoutePoint(o, o.path, routeStops(o), routeIndex, ...delta),
+    );
+  else if (el && ["Backspace", "Delete"].includes(e.key))
+    editRoute(o, "remove");
+  else return false;
+  e.preventDefault();
+  if (editingPath && el)
+    document
+      .querySelector('[data-point="' + routeIndex + '"]')
+      ?.focus({ preventScroll: true });
+  return true;
 }
 ;
 // Library deletion is separate from page editing. Keep references intact in
@@ -10933,6 +11292,7 @@ const reactions = [
   "Hide",
   "Toggle",
   "Animate",
+  ...playbackActions,
   "Flip",
   "Add one",
   "Subtract one",
@@ -11013,11 +11373,13 @@ function ruleDialog(o) {
     t = find(r.to) || o,
     drop = r.event.endsWith("drop");
   const issue =
-    r.event === "Animation ends" && !tracks(o).length
+    playbackActions.includes(r.action) && !tracks(t).length
+      ? "Choose an object that has an animation."
+      : r.event === "Animation ends" && !tracks(o).length
       ? "Add an effect to this object in Animate first."
       : r.event === "Animation ends" && o.loop
       ? "Turn off Loop continuously so the animation can finish."
-      : r.event === "Animation ends" && t === o && ["Animate", "Reveal"].includes(r.action)
+      : r.event === "Animation ends" && t === o && ["Animate", "Reveal", ...playbackActions].includes(r.action)
       ? "Choose a different object for this action."
       : drop && (!o.drag || !eligible(o).length)
       ? "Turn on Draggable and choose a drop target in Interact first."
@@ -11108,6 +11470,12 @@ function ruleDialog(o) {
 }
 function ruleCommand(k, v, o) {
   switch (k) {
+    case "linkMap":
+      linkMap();
+      break;
+    case "editConnection":
+      editConnection();
+      break;
     case "pickRuleTarget":
       startConnection("rule");
       break;
@@ -11247,6 +11615,91 @@ function connectionLines(o) {
       const arc = clamp(Math.min(y, v) - 90, 10, H() - 10);
       return `<defs><marker id="arrow${i}" markerWidth="5" markerHeight="5" refX="5" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="${color}"/></marker></defs><path d="M${x} ${y} Q${(x+u)/2} ${arc} ${u} ${v}" stroke="${color}" stroke-width="4" stroke-dasharray="10 8" fill="none" marker-end="url(#arrow${i})"/> `;
     }).join("") + "</svg>";
+}
+
+// Read the page as authored, without starting timers, sound or live actions.
+function pageLinks(){
+ const links=[];
+ for(const o of page().items){
+  function add(event,action,id,index,tab="Interact"){
+    if(!action)return;
+    const target=id?find(id):o;
+    links.push({o,event,action,target,index,tab});
+  }
+  for(const [i,r] of rulesOf(o).entries())
+   add(r.event+(r.when?" · "+r.when:""),r.action==="Change state"?"Set "+r.state:r.action,r.to,i);
+  if(o.tapPlay)add("Tap","Play animation",null,null,"Animate");
+  if(o.tapEffect)add("Tap",o.tapEffect);
+  for(const a of [{type:o.click,to:o.to},...(o.actions||[])]) add("Click",a.type,["Chime","Celebrate","Next page"].includes(a.type)?null:a.to);
+  if(o.drag){
+   for(const t of eligible(o))add("Drag",o.snap?"Snap to":"Drop on",t.id);
+   if(o.reveal)add("Correct drop","Reveal",o.reveal);
+   if(o.counter)add("Correct drop","Add one",o.counter);
+   if(o.missReveal)add("Missed drop","Reveal",o.missReveal);
+  }
+  if(o.widget==="counter"&&o.reward)add("Goal reached","Reveal",o.reward);
+  if(o.hover){
+   add("Hover in",o.overEffect,o.overTarget);
+   if(o.overReveal)add("Hover in","Reveal",o.overReveal);
+   if(o.overHide)add("Hover in","Hide",o.overHide);
+   add("Hover out",o.leaveAction,o.leaveTarget);
+  }
+ }
+ return links;
+}
+function linkMap(){
+ const links=pageLinks();
+ const name=t=>t?readable(t):"Missing target";
+ const list=links.map(({o,target,event,action},i)=>
+   '<button data-link="'+i+'"><b>'+(i+1)+'</b><span><strong>'+esc(name(o))+'</strong> · '+esc(event)+
+   '<small>'+esc(action)+(target===o?"":" → "+esc(name(target)))+'</small></span></button>').join("");
+ dialog.innerHTML='<div id="linkMap"><div class="spread"><h2>Page connections</h2>'+btn("dismiss","X","","","Close")+'</div>'+
+  (links.length?'<div class="mapLayout"><div><div class="mapCanvas" inert>'+scene(page(),1,true)+'</div><div class="mapKey"><span>Starts here</span><span>Target</span></div></div><div class="linkList">'+list+'</div></div><div class="spread"><span id="linkSummary" role="status"></span>'+btn("editConnection","Pencil","Edit","primary")+'</div>':
+   '<p>No connections yet. Select a picture and use Interact to make it reveal, move or change something.</p>')+'</div>';
+ if(!dialog.open)dialog.showModal();
+ if(!links.length)return;
+ const frame=$("#linkMap .mapCanvas"), stage=frame.firstChild;
+ function fitMap(){
+   const z=Math.min(frame.clientWidth/W(),frame.clientHeight/H());
+   stage.style.transform="scale("+z+")";
+   stage.style.left=(frame.clientWidth-W()*z)/2+"px";
+   stage.style.top=(frame.clientHeight-H()*z)/2+"px";
+   stage.style.setProperty("--ring",3/z+"px");
+ }
+ const observer=new ResizeObserver(fitMap);
+ observer.observe(frame);
+ dialog.addEventListener("close",()=>observer.disconnect(),{once:true});
+ const buttons=Array.from(dialog.querySelectorAll("[data-link]")), objects=Array.from(stage.children);
+ function highlight(i){
+   const {o,target,event,action,index}=links[i];
+   buttons.forEach((b,k)=>b.setAttribute("aria-pressed",String(i===k)));
+   objects.forEach((el,j)=>{
+    const obj=page().items[j];
+    el.classList.toggle("mapSource",obj===o);
+    el.classList.toggle("mapTarget",obj===target&&o!==obj);
+   });
+   stage.querySelector(".mapArrow")?.remove();
+   if(target&&target!==o){
+    const x=o.x+o.w/2,y=o.y+o.h/2,u=target.x+target.w/2,v=target.y+target.h/2;
+    const arc=clamp(Math.min(y,v)-80,18,H()-18);
+    const d='M'+x+' '+y+' Q'+(x+u)/2+' '+arc+' '+u+' '+v;
+    stage.insertAdjacentHTML("beforeend",'<svg class="guide mapArrow"><defs><marker id="mapHead" markerWidth="5" markerHeight="5" refX="5" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#6630cd"/></marker></defs><path d="'+d+'" stroke="white" stroke-width="8" fill="none"/><path d="'+d+'" stroke="#6630cd" stroke-width="4" marker-end="url(#mapHead)" fill="none"/></svg>');
+   }
+   $("#linkSummary").textContent=name(o)+" · "+event+" → "+action+(target===o?"":" · "+name(target))+(target?.hidden?" (hidden at start)":"");
+   $('#linkMap [data-act="editConnection"]').dataset.index=i;
+ }
+ buttons.forEach((btn,i)=>{btn.onclick=()=>highlight(i);});
+ const i=Math.max(0,links.findIndex(l=>l.o===selected()));
+ highlight(i);
+ fitMap();
+ buttons[i].scrollIntoView({block:"nearest"});
+}
+function editConnection(){
+ const i=Number($('#linkMap [data-act="editConnection"]').dataset.index),link=pageLinks()[i];
+ dialog.close();
+ if(!link)return;
+ sel=link.o.id;extra=[];right=link.tab;showSide("right");render();
+ if(Number.isInteger(link.index))ruleCommand("ruleEdit",link.index,link.o);
 }
 ;
 // Keep navigation state separate from saved projects.
@@ -11406,6 +11859,7 @@ function toolFinder() {
     [focusCanvas ? "Show panels" : "Focus on canvas", "focusCanvas", "distraction free hide workspace"],
     ["Pages", "pageOverview", "organize reorder rename duplicate slides"],
     ["Rulers & guides", "guideOptions", "snap grid align"],
+    ["Page connections", "linkMap", "interactions links arrows overview triggers actions"],
     ["Page timeline", "timeline", "motion timing animations"],
     ["Choose a background", "scenes", "scenery classroom ocean space picture"],
     ["Page settings", "settings", "background size transition resize"],
@@ -12190,6 +12644,7 @@ function inspector(o) {
   if (!o)
     return panel(
       "Page",
+      btn("linkMap", "MousePointerClick", "Page connections", "outline") +
       btn("scenes", "Images", "Choose background", "outline") +
       (page().bg
         ? btn("bgEdit", "Images", "Adjust background", "primary")
@@ -12212,6 +12667,7 @@ function inspector(o) {
     );
   let body = `<div class="row">${src(o.asset) ? img(src(o.asset)) : icon(o.mask ? "Scaling" : shapes[o.shape] || "Type")}<strong>${esc(o.layerName || o.name)}</strong></div><hr>`;
   if (right === "Interact") {
+    body += btn("linkMap", "MousePointerClick", "Page connections", "outline");
     if (o.zone !== "drop" && !o.scratch && !o.site) body += rulePanel(o);
     if (o.widget || o.zone || o.scratch) body += widgetControls(o);
     if (!o.zone && !o.scratch) body += check("drag", "Draggable", o);
@@ -12250,7 +12706,7 @@ function inspector(o) {
           ["", ...actionTypes].map((x) => [x, x || "Choose an action…"]),
           o.click,
         );
-      if (actionTypes.slice(0, 8).includes(o.click))
+      if (o.click && !["Celebrate", "Chime", "Next page"].includes(o.click))
         body += targets("to", o, "This object");
       body += clickControls(o);
       if (mediaOf("audio").length) body += sounds("clickSound", o.clickSound);
@@ -12549,7 +13005,6 @@ function draw() {
   fit();
   initTiles();
   initHoverTiles();
-  drawRouteOverlay();
 }
 // Page pictures that did not change are moved over instead of drawn again.
 const drawnAs = new WeakMap();
@@ -12592,6 +13047,7 @@ function fit() {
   f.style.height = H() * scale + "px";
   f.firstChild.style.transform = "scale(" + scale + ")";
   drawEditorTools();
+  drawRouteOverlay();
 }
 window.onresize = fit;
 function add(o) {
@@ -13194,6 +13650,18 @@ function runAction(o, chain = []) {
     case "Toggle":
       show(t, !t.hidden, chain);
       break;
+    case "Pause animation":
+    case "Resume animation": {
+      const pause = o.click === "Pause animation";
+      const root = node(t)?.querySelector(".baseMotion");
+      for (const motion of root?.getAnimations({ subtree: true }) || []) {
+        if (motion.id !== "kit") continue;
+        if (pause && motion.playState === "running") motion.pause();
+        if (!pause && motion.playState === "paused") motion.play();
+      }
+      break;
+    }
+    case "Restart animation":
     case "Animate":
       animate(t, false, false, chain);
       break;
@@ -13227,12 +13695,17 @@ function press(e) {
   }
   if (document.activeElement?.matches("input,textarea,select"))
     document.activeElement.blur();
-  if (e.target.dataset.point && !playing && selected()) {
+  const handle = e.target.closest(".routeOverlay [data-point]");
+  if (handle && !playing && selected()) {
+    e.preventDefault();
+    stopMotion(selected());
+    clearSequencePreview();
+    routeIndex = +handle.dataset.point;
     let [x, y] = point(e);
     hold = {
       adjust: true,
-      anchor: +e.target.dataset.point,
-      gap: +e.target.dataset.gap,
+      anchor: routeIndex,
+      stops: routeStops(selected()),
       x,
       y,
       o: selected(),
@@ -13241,6 +13714,7 @@ function press(e) {
     return;
   }
   let o = find(e.target.closest(".obj")?.dataset.id);
+  if (!o && playing && e.pointerType === "touch") o = nearbyButton(e);
   if (drawing && selected() && !playing) {
     stopMotion(selected());
     path = [[0, 0]];
@@ -13348,10 +13822,16 @@ function dragMove(e) {
   }
   if (playing && !o.drag) return;
   if (!hold.moved) {
-    if (Math.hypot(dx, dy) < 4) return;
+    if (playing && hold.touch ? Math.hypot(dx, dy) * scale < 9 : Math.hypot(dx, dy) < 4) return;
     if (playing) hoverEnd(false);
     if (!playing) remember();
-    if (playing && o.infinite) o = duplicateLive();
+    if (playing && o.infinite) {
+      const {x,y}=liveBox(o);
+      o = duplicateLive();
+      stopMotion(o);
+      orig.x=x;
+      orig.y=y;
+    } else if (playing) takeMotion(o,orig);
     hold.moved = true;
     $(".quickTools")?.remove();
     node(o).style.zIndex = 50;
@@ -13402,6 +13882,7 @@ function dragMove(e) {
   }
   let n = node(o);
   n.style.cssText = pos(o) + ";z-index:50";
+  if (playing && hold.touch && o.target) markLanding(hold, landing(o,e));
   if (o.mask && resize) n.querySelector(".baseMotion").innerHTML = photoArt(o);
   if (o.text != null && resize)
     n.querySelector(".baseMotion").innerHTML = textArt(o);
@@ -13424,13 +13905,13 @@ function release(e) {
     return;
   }
   if (hold.adjust) {
+    if (hold.moved) persist();
     hold = null;
-    persist();
     render();
-    animate(selected(), true);
     return;
   }
   let { o, moved, orig, route } = hold;
+  markLanding(hold, null);
   hold = null;
   if (route) {
     drawing = false;
@@ -13438,6 +13919,8 @@ function release(e) {
       commit(() => {
         addTrack(o, "Path");
         o.path = path;
+        delete pathTrack(o).stops;
+        delete pathTrack(o).style;
         editingPath = false;
       });
       animate(o, true);
@@ -13487,7 +13970,9 @@ function withHold(e, run) {
     hold = [...holds.values()].at(-1) || null;
   }
 }
-function putBack({ o, orig, moved, scratch }) {
+function putBack(h) {
+  markLanding(h, null);
+  const {o,orig,moved,scratch} = h;
   if (!moved || scratch) return;
   if (o.spawn && !orig.spawn) return discardClone(o);
   o.x = orig.x;
@@ -13535,6 +14020,16 @@ document.onpointercancel = (e) => {
     holds.delete(e.pointerId);
     hold = [...holds.values()].at(-1) || null;
     putBack(h);
+  } else if (h?.adjust || h?.route) {
+    holds.delete(e.pointerId);
+    hold = null;
+    if (h.adjust && h.moved) {
+      h.o.path = h.before;
+      if (pathTrack(h.o)?.style === "smooth") pathTrack(h.o).stops = h.stops;
+      historyStack.pop();
+    }
+    drawing = false;
+    render();
   } else document.onpointerup(e);
 };
 // Camera photos are far larger than any page. Keep up to 2560 pixels a side.
@@ -13713,6 +14208,7 @@ function pieceKeys(e) {
     }[e.key];
     if (step) {
       e.preventDefault();
+      takeMotion(piece, orig);
       const by = e.shiftKey ? 5 : 25;
       piece.x = clamp(piece.x + step[0] * by, 0, W() - piece.w);
       piece.y = clamp(piece.y + step[1] * by, 0, H() - piece.h);
@@ -13734,23 +14230,16 @@ function pieceKeys(e) {
         return true;
       }
       if (!self) {
-        piece.x = clamp(o.x + (o.w - piece.w) / 2, 0, W() - piece.w);
-        piece.y = clamp(o.y + (o.h - piece.h) / 2, 0, H() - piece.h);
+        const box = liveBox(o);
+        takeMotion(piece, orig);
+        piece.x = clamp(box.x + (box.w - piece.w) / 2, 0, W() - piece.w);
+        piece.y = clamp(box.y + (box.h - piece.h) / 2, 0, H() - piece.h);
         n.style.cssText = pos(piece);
       }
-      const goals = eligible(piece),
-        r = n.getBoundingClientRect(),
-        inside = (t) =>
-          !t.hidden &&
-          piece.x + piece.w / 2 >= t.x &&
-          piece.x + piece.w / 2 <= t.x + t.w &&
-          piece.y + piece.h / 2 >= t.y &&
-          piece.y + piece.h / 2 <= t.y + t.h,
-        right = goals.some(inside);
-      finishDrop(piece, orig, {
-        clientX: r.left + r.width / 2,
-        clientY: r.top + r.height / 2,
-      });
+      const goals = eligible(piece), r = n.getBoundingClientRect();
+      const center = {clientX: r.left + r.width / 2, clientY: r.top + r.height / 2};
+      const right = landing(piece, center);
+      finishDrop(piece, orig, center);
       say(
         right
           ? describe(piece) + ": correct"
@@ -13848,7 +14337,7 @@ document.onkeydown = (e) => {
     }
     return;
   }
-  if (editing(e)) return;
+  if (editing(e) || routeKeys(e)) return;
   if (cropping) {
     if (e.key === "Escape") act("cancelCrop");
     return;
