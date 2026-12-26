@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { join } = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { projects, code, allowed } = require('./backup.cjs');
+const { projects, code, allowed, validate, alertUser } = require('./backup.cjs');
 
 function fixture(t) {
   const base = fs.realpathSync(fs.mkdtempSync(join(require('node:os').tmpdir(),'kit-test-')));
@@ -75,8 +75,69 @@ test('Git checkpoints survive offline runs, keep the index intact and exclude pr
   assert.equal(git('rev-parse','HEAD'),cfg.base);
   assert.equal(git('ls-tree','--name-only','-r','mac-backups'),git('ls-tree','--name-only','-r','HEAD'));
   assert.equal(code(cfg,next).pushed,next.pushed);
+  // New source files are reported, even when nothing else changed since the last run.
+  assert.deepEqual(next.skipped,['Saved work.json','studio/private.js']);
+  assert.equal(code(cfg,next),next);
+  edit('studio/another file.js','new-file');
+  git('add','studio/another file.js');
+  const warned=code(cfg,next);
+  assert.equal(warned.pushed,next.pushed);
+  assert.deepEqual(warned.skipped,['Saved work.json','studio/another file.js','studio/private.js']);
+  edit('.gitignore','*.json\n');
+  assert(!code(cfg,warned).skipped.includes('Saved work.json'));
+  fs.rmSync(join(cfg.repo,'.gitignore'));
   edit(html,large+' gh'+'p_'+'a'.repeat(37));
   assert.throws(()=>code(cfg,next),/credential/);
   assert.equal(git('rev-parse','mac-backups'),next.pushed);
   for(const f of ['backups/one.js','.env','Saved work.json','studio/.env.js','studio/node_modules/tool.js']) assert(!allowed(f));
+});
+test('A damaged original kept beside a usable project does not stop Drive backups',t=>{
+  const cfg=fixture(t), good=JSON.parse(save('x')).library.projects[0];
+  const file=join(cfg.library,'Saved work.json'), dest=join(cfg.drive,'Automatic','Saved work.json');
+  const put=(rev,list)=>fs.writeFileSync(file,JSON.stringify({rev,library:{projects:list}}));
+  const sync=last=>projects(cfg,last,()=>'school');
+  put('mixed',[good,{id:'b',name:'Damaged original',pages:[]},{id:'c',name:'No pages'},{id:'d',name:'Bad item',pages:[{items:[null]}]}]);
+  const first=sync();
+  assert.deepEqual(fs.readFileSync(dest),fs.readFileSync(file));
+  assert.match(first.summary,/3 damaged/);
+  assert.match(sync(first).summary,/3 damaged/);
+  const kept=fs.readFileSync(dest,'utf8');
+  for (const list of [[],[{id:'b',name:'Damaged',pages:[]}],[null]]) {
+    put('unusable',list);
+    assert.throws(()=>sync(first),/Incomplete saved library/);
+    assert.equal(fs.readFileSync(dest,'utf8'),kept);
+  }
+  put('clean',[good]);
+  assert.doesNotMatch(sync(first).summary,/damaged/);
+});
+test('The Drive check accepts the same libraries as the desktop app',()=>{
+  const source=fs.readFileSync(join(__dirname,'../studio/desktop.cjs'),'utf8');
+  const start=source.indexOf('class InvalidLibrary'), end=source.indexOf('function dailyCopies');
+  assert(start>0&&end>start);
+  const read=Function('fs',source.slice(start,end)+';return read')({readFileSync:x=>x});
+  const good=JSON.parse(save('x')).library.projects[0];
+  const lib=(projects,extra)=>({rev:'r',library:{projects,...extra}});
+  const cases=[lib([good]),lib([good,null]),lib([good,{id:'b',name:'b'}]),lib([{pages:[{items:[]}]}]),
+    lib([]),lib([null]),lib([{...good,pages:[]}]),lib([{...good,pages:[{items:[{}]}]}]),
+    lib([good],{assets:[]}),lib([good],{folders:{}}),lib([good],{assets:{},folders:[]}),{...lib([good]),rev:''},{},null,[]];
+  const ok=f=>{try{f();return true}catch{return false}};
+  const results=cases.map(c=>{
+    const text=JSON.stringify(c), app=ok(()=>read(text));
+    assert.equal(ok(()=>validate(text)),app,text);
+    return app;
+  });
+  assert(results.includes(true)&&results.includes(false));
+});
+test('Mac alerts wait out brief problems, then repeat at most daily',()=>{
+  const minute=60000, sent=[];
+  const at=(state,kind,min,works=true)=>alertUser(state,kind,'message',min*minute,m=>{sent.push(m);if(!works)throw Error('no desktop')});
+  let s=at({}, 'failed',0);
+  s=at(s,'failed',29); assert.equal(sent.length,0);
+  s=at(s,'',29.5); s=at(s,'failed',30); s=at(s,'failed',59); assert.equal(sent.length,0);
+  s=at(s,'failed',60,false); assert.equal(sent.length,1);
+  s=at(s,'failed',62); assert.equal(sent.length,2);
+  s=at(s,'failed',64); s=at(s,'failed',1501); assert.equal(sent.length,2);
+  s=at(s,'failed',1502); assert.equal(sent.length,3);
+  s=at(s,'skipped',1503); assert.equal(sent.length,3);
+  at(s,'skipped',1533); assert.equal(sent.length,4);
 });
