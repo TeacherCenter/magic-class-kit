@@ -2960,3 +2960,38 @@ dialog:has(#scenePicker) { width: min(760px, 94vw); }
   .player footer { gap: 4px; font-size: 12px; flex-wrap: wrap; }
   .player footer button { padding: 6px; gap: 4px; }
 }
+
+/* Preview a sequence without leaving the edited page. */
+.motionPreview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  border-radius: 12px;
+  padding: 10px;
+  background: #f3efff;
+}
+.motionPreview label, .seekRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+}
+#fxStart { padding: 7px 4px; flex: 1; font-weight: 500; color: #442293; }
+.motionPreview .seekRow button { padding: 6px; flex: none; }
+.seekRow svg { width: 16px; height: 16px; }
+#fxSeek { flex: 1; width: 0; min-width: 38px; padding: 0; margin: 0; cursor: pointer; accent-color: #6e38d3; }
+#fxElapsed { font-size: 11px; font-variant-numeric: tabular-nums; color: #41415f; white-space: nowrap; }
+.motionPreview .fxEnd, .motionPreview .fxLinked {
+  justify-content: flex-start;
+  padding: 6px 7px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  text-align: left;
+  color: #582ba8;
+  background: white;
+}
+.motionPreview .fxLinked { color: #05696c; }
+.motionPreview .fxEnd svg, .motionPreview .fxLinked svg { width: 16px; height: 16px; }
+.motionPreview :is(.fxEnd,.fxLinked):hover { box-shadow: inset 0 0 0 1px currentColor; }

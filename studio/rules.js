@@ -13,6 +13,7 @@ const eventsForRule = [
   "Hover out",
   "Correct drop",
   "Missed drop",
+  "Animation ends",
 ];
 const reactions = [
   "Change state",
@@ -101,7 +102,13 @@ function ruleDialog(o) {
     t = find(r.to) || o,
     drop = r.event.endsWith("drop");
   const issue =
-    drop && (!o.drag || !eligible(o).length)
+    r.event === "Animation ends" && !tracks(o).length
+      ? "Add an effect to this object in Animate first."
+      : r.event === "Animation ends" && o.loop
+      ? "Turn off Loop continuously so the animation can finish."
+      : r.event === "Animation ends" && t === o && ["Animate", "Reveal"].includes(r.action)
+      ? "Choose a different object for this action."
+      : drop && (!o.drag || !eligible(o).length)
       ? "Turn on Draggable and choose a drop target in Interact first."
       : r.action === "Flip" && !t.reverse
         ? "Choose an object with a back picture."
@@ -197,6 +204,10 @@ function ruleCommand(k, v, o) {
       ruleDraft = { event: "Click", action: "Reveal", to: "", state: "Selected", when: "", index: -1, hide: true };
       startConnection("rule");
       break;
+    case "afterMotion":
+      ruleDraft = { event: "Animation ends", action: "Reveal", to: "", state: "Selected", when: "", index: -1, hide: true };
+      ruleDialog(o);
+      break;
     case "ruleEdit": {
       let index = v === "new" ? -1 : Number(v),
         saved = rulesOf(o)[index];
@@ -241,7 +252,7 @@ function ruleCommand(k, v, o) {
   }
   return true;
 }
-function fireRules(o, event) {
+function fireRules(o, event, chain = []) {
   // Evaluate every condition against the state before this event.
   const before = lookOf(o);
   for (let r of rulesOf(o)) {
@@ -258,7 +269,7 @@ function fireRules(o, event) {
       const el = node(t);
       if (el) el.dataset.look = lookOf(t);
     } else if (reactions.includes(r.action))
-      runAction({ id: o.id, click: r.action, to: t.id });
+      runAction({ id: o.id, click: r.action, to: t.id }, chain);
   }
 }
 
