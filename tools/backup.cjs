@@ -37,18 +37,22 @@ function atomic(p, data) {
     fs.rmSync(part, {force:true});
   }
 }
+// Keep these rules in step with read() in studio/desktop.cjs. The editor keeps a
+// damaged original beside its repaired copy, so one bad project is still a valid
+// library as long as another can be opened. Returns the number of damaged ones.
 function validate(bytes) {
   const data = JSON.parse(bytes);
   const lib = data?.library;
   const id = s => typeof s === 'string' && s.length > 0;
   const record = o => o && typeof o === 'object' && !Array.isArray(o);
-  check(id(data?.rev) && record(lib) && Array.isArray(lib.projects) && lib.projects.length &&
-    lib.projects.every(p => id(p?.id) && typeof p.name === 'string' &&
-      Array.isArray(p.pages) && p.pages.length &&
-      p.pages.every(page => Array.isArray(page?.items) && page.items.every(item => id(item?.id)))) &&
+  const usable = p => record(p) && Array.isArray(p.pages) && p.pages.length &&
+    p.pages.every(page => record(page) && Array.isArray(page.items) &&
+      page.items.every(item => record(item) && id(item.id)));
+  check(id(data?.rev) && record(lib) && Array.isArray(lib.projects) && lib.projects.some(usable) &&
     ['assets','media','names','filing','trash','desks','purgedProjects'].every(k => lib[k] == null || record(lib[k])) &&
     ['folders','kits','motionPresets','projectFolders','favorites','recent','favoriteFaces'].every(k => lib[k] == null || Array.isArray(lib[k])),
     'Incomplete saved library. The last backup was preserved.');
+  return lib.projects.filter(p => !usable(p)).length;
 }
 function driveID(p) {
   return execFileSync('/usr/bin/xattr',['-p','com.google.drivefs.item-id#S',p],
@@ -83,7 +87,7 @@ function projects(cfg, previous = {}, getID = driveID) {
         continue;
       }
       const data = fs.readFileSync(src);
-      validate(data);
+      const damaged = validate(data);
       check(stamp(src) === before, 'Save in progress');
       const digest = hash(data);
       if (!existing || hash(fs.readFileSync(dst)) !== digest) {
@@ -96,12 +100,14 @@ function projects(cfg, previous = {}, getID = driveID) {
       let synced = false;
       try { synced = !!getID(dst); } catch { /* Drive may still be uploading */ }
       if (!synced) pending.push(name);
-      cache[name] = {source:before,target:stamp(dst),synced,digest};
+      cache[name] = {source:before,target:stamp(dst),synced,digest,damaged};
     } catch (e) { errors.push(name + ': ' + e.message.slice(0,170)); }
   }
   check(!errors.length, errors.join('\n'));
+  const damaged = cache['Saved work.json'].damaged;
   return {cache, pending, changed, lastCopy:changed ? now() : previous.lastCopy,
-    summary:files.length + ' files checked. ' + (pending.length ? 'Awaiting Drive IDs for ' + pending.join(', ') : 'Drive copies verified locally.')};
+    summary:files.length + ' files checked. ' + (pending.length ? 'Awaiting Drive IDs for ' + pending.join(', ') : 'Drive copies verified locally.') +
+      (damaged ? ' Includes ' + damaged + ' damaged project' + (damaged === 1 ? '' : 's') + ', kept as saved.' : '')};
 }
 
 // Only include tracked application paths. Never pass the user's index or local
@@ -144,10 +150,16 @@ function code(cfg, previous = {}) {
       return stamp(p);
     })]));
     const input = signature();
+    // The temporary index holds only committed paths, so a new file is listed
+    // here until it is committed, even if it is already staged. Never add these
+    // automatically: they could be private.
+    git('read-tree',head);
+    const skipped = git('ls-files','-z','--others','--exclude-standard').split('\0').filter(Boolean).sort();
     const old = git('for-each-ref','--format=%(objectname)',ref);
     if (old && previous.input === input && previous.pushed === old &&
-        Date.now()-Date.parse(previous.checked) < 86400000) return previous;
-    git('read-tree',head);
+        Date.now()-Date.parse(previous.checked) < 86400000) {
+      return JSON.stringify(previous.skipped) === JSON.stringify(skipped) ? previous : {...previous,skipped};
+    }
     git('add','-u','--','.');
     const tree = git('write-tree');
     check(input === signature() && git('rev-parse','HEAD') === head, 'Files changing during backup');
@@ -168,28 +180,58 @@ function code(cfg, previous = {}) {
     const remote = () => git('ls-remote','--refs','origin',ref).split(/\s/)[0];
     if (remote() !== tip) git('push','origin',tip+':'+ref);
     check(remote() === tip, 'Remote checkpoint has not been confirmed');
-    return {input,pushed:tip,checked:now(),summary:'Verified GitHub mac-backups at '+tip.slice(0,10)};
+    return {input,skipped,pushed:tip,checked:now(),summary:'Verified GitHub mac-backups at '+tip.slice(0,10)};
   } finally { fs.rmSync(tmp,{recursive:true,force:true}); }
+}
+// Problems often clear by themselves (offline, mid-save, a file not committed
+// yet), so wait before interrupting. Then remind once a day until it is fixed.
+function alertUser(last, problem, message, time, send) {
+  if (!problem) return {};
+  const state = last.problem === problem ? {...last} : {problem,since:time};
+  if (time - state.since < 30*60000 || time - (state.told ?? -Infinity) < 86400000) return state;
+  try { send(message); state.told = time; } catch { /* Try again on the next run. */ }
+  return state;
+}
+function notify(message) {
+  // Pass text as an argument so file names can never run as AppleScript.
+  execFileSync('/usr/bin/osascript',['-e','on run argv','-e',
+    'display notification (item 1 of argv) with title "Magic Class Kit backup"','-e','end run',message],
+    {timeout:10000,stdio:'ignore'});
 }
 function run(kind) {
   process.umask(0o077);
   const state = join(__dirname,kind+'.state.json');
   const report = join(__dirname,kind+' status.txt');
-  let status;
+  const notice = join(__dirname,kind+'.notice.json');
+  let status, problem = '', message = '';
   try {
     const cfg = JSON.parse(fs.readFileSync(join(__dirname,'settings.json')));
     const prev = stat(state) ? JSON.parse(fs.readFileSync(state)) : {};
     const next = (kind === 'Projects' ? projects : code)(cfg,prev);
     if (next !== prev) atomic(state,JSON.stringify(next));
     status = next.summary + (next.lastCopy ? '\nLast changed copy: '+new Date(next.lastCopy).toLocaleString() : '');
+    if (next.skipped?.length) {
+      problem = 'skipped';
+      status += '\nNOT backed up. Commit these new files to include them:\n' +
+        next.skipped.slice(0,30).map(f => '  ' + f).join('\n') +
+        (next.skipped.length > 30 ? '\n  and ' + (next.skipped.length-30) + ' more' : '');
+      message = next.skipped.length + ' new file(s) not in the GitHub backup: ' +
+        next.skipped.slice(0,3).join(', ') + '. Commit them to include them.';
+    }
   } catch (e) {
     status = 'Backup needs attention. Will retry automatically.\n'+e.message.slice(0,350);
+    problem = 'failed';
+    message = kind + ' backup is not working. See "' + kind + ' status.txt" in the Backups folder.';
     process.exitCode = 1;
   }
   atomic(report,kind+' checked '+new Date().toLocaleString()+'\n'+status+'\n');
+  let last = {};
+  try { last = JSON.parse(fs.readFileSync(notice)) || {}; } catch { /* No earlier alert. */ }
+  const alerted = alertUser(last,problem,message,Date.now(),notify);
+  if (JSON.stringify(alerted) !== JSON.stringify(last)) atomic(notice,JSON.stringify(alerted));
 }
 if (require.main === module) {
   check(['Projects','Code'].includes(process.argv[2]), 'Choose Projects or Code');
   run(process.argv[2]);
 }
-module.exports = {projects,code,validate,allowed};
+module.exports = {projects,code,validate,allowed,alertUser};
