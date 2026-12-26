@@ -19,6 +19,7 @@
 - [x] Project quick starts and direct classroom launch
 - [x] Illustrated scene picker with existing uploads and framing
 - [x] Local playable HTML, editable project, PNG, PDF and embed code for hosted files
+- [x] Tap-to-play animations, pause and seek in the editor, and actions after a sequence finishes
 - [ ] Expand the Paper cut, Stickers and Coloring collections
 - [ ] Hosted sharing links with access controls
 - [ ] Physical classroom display and touch testing

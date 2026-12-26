@@ -45,6 +45,7 @@ const settings = [
   "otherTargets",
   "hidden",
   "auto",
+  "tapPlay",
   "anim",
   "tracks",
   "cycles",
@@ -501,7 +502,7 @@ function celebrate() {
       .finished.then(() => dot.remove());
   }
 }
-function adjust(t, action) {
+function adjust(t, action, chain = []) {
   if (!t || t.widget !== "counter") return;
   let before = t.count || 0;
   t.count =
@@ -512,7 +513,7 @@ function adjust(t, action) {
   let goal = goalNumber(t);
   if (goal && before < goal && t.count >= goal) {
     if (t.celebrate) celebrate();
-    show(find(t.reward));
+    show(find(t.reward), false, chain);
   }
   if (goal && t.count < goal && before >= goal) show(find(t.reward), true);
 }

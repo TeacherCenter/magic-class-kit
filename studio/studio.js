@@ -253,6 +253,7 @@ const usable = (o) =>
     o.drag ||
     hasEvent(o, "Click") ||
     o.click ||
+    o.tapPlay ||
     o.tapEffect ||
     o.clickSound ||
     o.widget ||
@@ -271,7 +272,7 @@ function scene(p, zoom = 1, mini = false) {
   return `<article ${mini ? 'aria-hidden="true"' : 'role="group" aria-label="' + esc(p.pageName || "Page") + '"'} style="width:${W(p)}px;height:${H(p)}px;transform:scale(${zoom});background-color:${p.color || "white"};${bgCSS(p)}">${p.items
     .map((o) => {
       let chosen = !mini && !playing && (o === s || extra.includes(o.id));
-      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${hasEvent(o, "Click") || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
+      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${hasEvent(o, "Click") || o.tapPlay || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
     })
     .join(
       "",
@@ -555,6 +556,7 @@ function render() {
   el?.focus({ preventScroll: true });
 }
 function draw() {
+  clearSequencePreview();
   if (writing) finishWriting();
   if (!playing && !selected()) extra = [];
   const preview = Boolean(previewOrigin);
@@ -1307,13 +1309,15 @@ function ding() {
     a.stop(t + 0.5);
   }
 }
-function show(o, hide = false) {
+function show(o, hide = false, chain = []) {
   if (!o) return;
   o.hidden = hide;
+  if (hide) stopMotion(o);
   node(o).style.display = hide ? "none" : "";
-  if (!hide && o.anim) animate(o);
+  if (!hide && o.anim && (!o.tapPlay || o.auto)) animate(o, false, false, chain);
 }
 function interact(o) {
+  if (o.tapPlay && tracks(o).length) animate(o);
   fireRules(o, "Click");
   if (o.tapEffect) feedback(o, "tap", o.tapEffect, o.tapPreset);
   chooseRandom(o);
@@ -1326,7 +1330,7 @@ function interact(o) {
     runAction({ ...o, click: action.type, to: action.to });
   }
 }
-function runAction(o) {
+function runAction(o, chain = []) {
   let t = find(o.to) || find(o.id);
   if (!t) return;
   switch (o.click) {
@@ -1336,22 +1340,22 @@ function runAction(o) {
     case "Add one":
     case "Subtract one":
     case "Reset count":
-      adjust(t, o.click);
+      adjust(t, o.click, chain);
       break;
     case "Celebrate":
       celebrate();
       break;
     case "Reveal":
-      show(t);
+      show(t, false, chain);
       break;
     case "Hide":
       show(t, true);
       break;
     case "Toggle":
-      show(t, !t.hidden);
+      show(t, !t.hidden, chain);
       break;
     case "Animate":
-      animate(t);
+      animate(t, false, false, chain);
       break;
     case "Chime":
       ding();
@@ -1434,6 +1438,7 @@ function press(e) {
     !o.drag &&
     !hasEvent(o, "Click") &&
     !o.click &&
+    !o.tapPlay &&
     !o.tapEffect &&
     !o.clickSound &&
     !o.widget
@@ -1593,7 +1598,6 @@ function release(e) {
       commit(() => {
         addTrack(o, "Path");
         o.path = path;
-        o.auto = true;
         editingPath = false;
       });
       animate(o, true);
@@ -1921,7 +1925,7 @@ function pieceKeys(e) {
   }
   if (!o || !["Enter", " "].includes(e.key)) return false;
   e.preventDefault();
-  if (!usable(o) || o.hidden) return true;
+  if (!usable(o) || o.hidden || node(o)?.classList.contains("fxExited")) return true;
   if (o.scratch) {
     const canvas = node(o).querySelector("canvas");
     if (canvas) {

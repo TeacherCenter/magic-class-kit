@@ -2961,6 +2961,41 @@ dialog:has(#scenePicker) { width: min(760px, 94vw); }
   .player footer { gap: 4px; font-size: 12px; flex-wrap: wrap; }
   .player footer button { padding: 6px; gap: 4px; }
 }
+
+/* Preview a sequence without leaving the edited page. */
+.motionPreview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  border-radius: 12px;
+  padding: 10px;
+  background: #f3efff;
+}
+.motionPreview label, .seekRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+}
+#fxStart { padding: 7px 4px; flex: 1; font-weight: 500; color: #442293; }
+.motionPreview .seekRow button { padding: 6px; flex: none; }
+.seekRow svg { width: 16px; height: 16px; }
+#fxSeek { flex: 1; width: 0; min-width: 38px; padding: 0; margin: 0; cursor: pointer; accent-color: #6e38d3; }
+#fxElapsed { font-size: 11px; font-variant-numeric: tabular-nums; color: #41415f; white-space: nowrap; }
+.motionPreview .fxEnd, .motionPreview .fxLinked {
+  justify-content: flex-start;
+  padding: 6px 7px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  text-align: left;
+  color: #582ba8;
+  background: white;
+}
+.motionPreview .fxLinked { color: #05696c; }
+.motionPreview .fxEnd svg, .motionPreview .fxLinked svg { width: 16px; height: 16px; }
+.motionPreview :is(.fxEnd,.fxLinked):hover { box-shadow: inset 0 0 0 1px currentColor; }
 </style>
 <body><header></header><main></main><dialog></dialog><div id="toast" role="status"></div>
 <input hidden type=file id="upload" accept="image/*" multiple><input hidden type=file id="importer" accept=".json">
@@ -4986,6 +5021,7 @@ const settings = [
   "otherTargets",
   "hidden",
   "auto",
+  "tapPlay",
   "anim",
   "tracks",
   "cycles",
@@ -5442,7 +5478,7 @@ function celebrate() {
       .finished.then(() => dot.remove());
   }
 }
-function adjust(t, action) {
+function adjust(t, action, chain = []) {
   if (!t || t.widget !== "counter") return;
   let before = t.count || 0;
   t.count =
@@ -5453,7 +5489,7 @@ function adjust(t, action) {
   let goal = goalNumber(t);
   if (goal && before < goal && t.count >= goal) {
     if (t.celebrate) celebrate();
-    show(find(t.reward));
+    show(find(t.reward), false, chain);
   }
   if (goal && t.count < goal && before >= goal) show(find(t.reward), true);
 }
@@ -5712,6 +5748,7 @@ function writeTracks(o, items) {
   if (!items.length) {
     o.loop = false;
     o.auto = false;
+    delete o.tapPlay;
     o.cycles = 1;
     o.startDelay = 0;
   }
@@ -5911,9 +5948,13 @@ function stopMotion(o) {
     if (m.id === "kit") m.cancel();
   if (root.querySelector(".motionLayer")) root.replaceChildren(a);
   n.style.pointerEvents = "";
+  if (n.classList.contains("fxExited")) n.inert = false;
   n.classList.remove("playingFx", "fxExited");
 }
-function animate(o, preview = false, pageStart = false) {
+function animate(o, preview = false, pageStart = false, chain = []) {
+  // A → B → A must not create an endless chain of completion events.
+  // Returning here still lets a later tap or replay start a new chain.
+  if (chain.includes(o.id)) return;
   let n = node(o);
   if (!n) return;
   stopMotion(o);
@@ -5951,10 +5992,19 @@ function animate(o, preview = false, pageStart = false) {
       fill: preview ? "none" : "both",
     }),
   );
-  if (!preview && rows.some((t) => isExit(t.name)) && iterations !== Infinity)
+  if (preview) monitorSequence(o, motions, total);
+  else if (iterations !== Infinity) {
     motions[0].onfinish = () => {
-      if (motions[0].playState === "finished") n.classList.add("fxExited");
+      if (!playing || o.hidden || motions[0].playState !== "finished" ||
+          find(o.id) !== o || node(o) !== n || !n.isConnected) return;
+      if (rows.some(t => isExit(t.name))) {
+        n.classList.add("fxExited");
+        n.inert = true;
+      }
+      if (!o.loop && tracks(o).length && hasEvent(o, "Animation ends"))
+        fireRules(o, "Animation ends", [...chain, o.id]);
     };
+  }
   return motions;
 }
 function fxThumbnail(o) {
@@ -5981,6 +6031,8 @@ function tileMotion(el, repeat) {
 }
 function initTiles() {
   if (playing || right !== "Animate") return;
+  const seek = $("#fxSeek");
+  if (seek) seek.oninput = () => seekSequence(selected(), Number(seek.value));
   for (let el of document.querySelectorAll("[data-effect]")) {
     if (playTiles) tileMotion(el, true);
     el.onmouseenter = () => tileMotion(el, playTiles);
@@ -6120,6 +6172,7 @@ function motionPanel(o) {
       .join("") +
     "</div>";
   let preview = fxThumbnail(o);
+  if (rows.length) s = sequenceTransport(o, total) + s;
   s +=
     '<div class="fxGrid">' +
     catalogs[fxTab]
@@ -6145,7 +6198,7 @@ function motionPanel(o) {
       '<div class="spread fxHeader"><h3>Sequence · ' +
       seconds(total) +
       "s</h3>" +
-      btn("test", "Play", "Play all", "primary") +
+      btn("test", "RotateCcw", "Replay", "outline", "Replay this sequence") +
       "</div>";
     s +=
       '<div class="tracks">' +
@@ -6159,7 +6212,6 @@ function motionPanel(o) {
     s += controls(rows[trackIndex], trackIndex, rows.length);
     s +=
       '<div class="stack fxPlayback"><h3>Whole sequence</h3>' +
-      check("auto", "Play when shown", o) +
       check("loop", "Loop continuously", o);
     if (!o.loop)
       s +=
@@ -6217,6 +6269,7 @@ function fxBundle(o) {
   return copy({
     tracks: tracks(o),
     auto: o.auto,
+    tapPlay: !!o.tapPlay,
     loop: o.loop,
     cycles: o.cycles,
     path: o.path,
@@ -6235,6 +6288,13 @@ function motionAction(key, v, o) {
   let items = tracks(o),
     i = trackIndex;
   switch (key) {
+    case "fxTransport":
+      toggleSequence(o);
+      return true;
+    case "fxReset":
+      stopMotion(o);
+      clearSequencePreview();
+      return true;
     case "tileToggle":
       playTiles = !playTiles;
       render();
@@ -6323,6 +6383,13 @@ function motionAction(key, v, o) {
 function motionChange(el) {
   let k = el.dataset.timing,
     o = selected();
+  if (el.id === "fxStart" && o) {
+    commit(() => {
+      o.tapPlay = ["tap", "both"].includes(el.value);
+      o.auto = ["auto", "both"].includes(el.value);
+    });
+    return true;
+  }
   if (el.id === "transition") {
     commit(() => (page().transition = el.value));
     if (el.value !== "Match") pageTransition(null);
@@ -6463,7 +6530,7 @@ function pageTimeline() {
   dialog.innerHTML =
     '<div class="stack"><div class="spread"><h2>Page timeline</h2>' +
     btn("dismiss", "X", "", "", "Close") +
-    "</div><p>Start times are in seconds from when the page opens. Turn off automatic playback for click-only effects.</p>" +
+    "</div><p>Start times are in seconds from when the page opens. Auto controls playback on page open. Tap and interaction triggers are set separately.</p>" +
     (items.length
       ? '<div class="timeObject timeHeading"><span>Object</span><span>First cycle</span><span>Start (s)</span><span>Auto</span></div>' +
         items
@@ -6535,8 +6602,153 @@ function applyTimes(k, id) {
     extra = [];
     sel = id;
     right = "Animate";
+    showSide("right");
     render();
   }
+}
+
+// Only the editor's one-cycle preview is seekable. The live page and its
+// rules keep their own clocks, without any preview state in the project.
+let sequencePreview = null;
+function sequenceTransport(o, total) {
+  const start = o.tapPlay
+    ? o.auto
+      ? "both"
+      : "tap"
+    : o.auto
+      ? "auto"
+      : "manual";
+  const linked = rulesOf(o).flatMap((r, i) =>
+    r.event === "Animation ends"
+      ? [
+          btn(
+            "ruleEdit:" + i,
+            "ArrowRight",
+            ruleText(r, o).replace("Animation ends → ", ""),
+            "fxLinked",
+          ),
+        ]
+      : [],
+  );
+  const canLink = !o.site && !o.scratch && o.zone !== "drop";
+  const mode = [
+    ["auto", "When shown"],
+    ["tap", "On tap or click"],
+    ["both", "When shown and on tap"],
+    ["manual", "From another action"],
+  ];
+  return (
+    '<div class="motionPreview"><label>Start<select id="fxStart" aria-label="Start animation">' +
+    mode
+      .filter(
+        ([k]) =>
+          (!o.scratch && !o.site && o.zone !== "drop") ||
+          k === "auto" ||
+          k === "manual",
+      )
+      .map(
+        ([k, label]) =>
+          '<option value="' +
+          k +
+          '" ' +
+          (k === start ? "selected" : "") +
+          ">" +
+          label +
+          "</option>",
+      )
+      .join("") +
+    '</select></label><div class="seekRow">' +
+    btn("fxTransport", "Play", "", "primary", "Play sequence") +
+    '<input type="range" id="fxSeek" aria-label="Sequence position" min="0" max="' +
+    total +
+    '" step="1" value="0">' +
+    '<span id="fxElapsed">0.00 / ' +
+    (total / 1000).toFixed(2) +
+    "s</span>" +
+    btn("fxReset", "RotateCcw", "", "", "Return to starting position") +
+    "</div>" +
+    (canLink
+      ? (o.loop
+          ? "<small>Turn off looping to use an end action.</small>"
+          : btn("afterMotion", "Plus", "When animation ends…", "fxEnd")) +
+        linked.join("")
+      : "") +
+    "</div>"
+  );
+}
+function clearSequencePreview() {
+  if (!sequencePreview) return;
+  cancelAnimationFrame(sequencePreview.frame);
+  sequencePreview = null;
+  paintSequence();
+}
+function paintSequence() {
+  const seek = $("#fxSeek");
+  if (!seek) return;
+  const state = sequencePreview;
+  const current = state?.motions[0];
+  const running = current?.playState === "running";
+  const at = Math.round(current?.currentTime || 0);
+  const length = Number(seek.max);
+  seek.value = at;
+  const label =
+    (Math.min(at, length) / 1000).toFixed(2) +
+    " / " +
+    (length / 1000).toFixed(2) +
+    "s";
+  $("#fxElapsed").textContent = label;
+  seek.setAttribute("aria-valuetext", label);
+  const button = $('[data-act="fxTransport"]');
+  const title = running
+    ? "Pause sequence"
+    : current?.playState === "paused"
+      ? "Resume sequence"
+      : "Play sequence";
+  if (button.title !== title) {
+    button.title = title;
+    button.setAttribute("aria-label", title);
+    button.innerHTML = icon(running ? "Pause" : "Play");
+  }
+  if (state) {
+    cancelAnimationFrame(state.frame);
+    if (running) state.frame = requestAnimationFrame(paintSequence);
+  }
+}
+function monitorSequence(o, motions, total) {
+  if (!$("#fxSeek") || o !== selected() || playing) return;
+  clearSequencePreview();
+  sequencePreview = { o, motions, total };
+  paintSequence();
+}
+function toggleSequence(o) {
+  const state = sequencePreview;
+  if (
+    !state ||
+    state.o !== o ||
+    ["finished", "idle"].includes(state.motions[0].playState)
+  )
+    return animate(o, true);
+  const pause = state.motions[0].playState === "running";
+  for (const m of state.motions) {
+    if (pause) m.pause();
+    else {
+      // Seeking holds the pose at either endpoint only while paused.
+      m.effect.updateTiming({ fill: "none" });
+      m.play();
+    }
+  }
+  paintSequence();
+}
+function seekSequence(o, ms) {
+  if (!sequencePreview || sequencePreview.o !== o) animate(o, true);
+  const state = sequencePreview;
+  if (!state) return;
+  for (const m of state.motions) {
+    m.pause();
+    m.effect.updateTiming({ fill: "both" });
+    m.currentTime = clamp(ms, 0, state.total);
+  }
+  paintSequence();
 }
 ;
 // Library deletion is separate from page editing. Keep references intact in
@@ -10712,6 +10924,7 @@ const eventsForRule = [
   "Hover out",
   "Correct drop",
   "Missed drop",
+  "Animation ends",
 ];
 const reactions = [
   "Change state",
@@ -10800,7 +11013,13 @@ function ruleDialog(o) {
     t = find(r.to) || o,
     drop = r.event.endsWith("drop");
   const issue =
-    drop && (!o.drag || !eligible(o).length)
+    r.event === "Animation ends" && !tracks(o).length
+      ? "Add an effect to this object in Animate first."
+      : r.event === "Animation ends" && o.loop
+      ? "Turn off Loop continuously so the animation can finish."
+      : r.event === "Animation ends" && t === o && ["Animate", "Reveal"].includes(r.action)
+      ? "Choose a different object for this action."
+      : drop && (!o.drag || !eligible(o).length)
       ? "Turn on Draggable and choose a drop target in Interact first."
       : r.action === "Flip" && !t.reverse
         ? "Choose an object with a back picture."
@@ -10896,6 +11115,10 @@ function ruleCommand(k, v, o) {
       ruleDraft = { event: "Click", action: "Reveal", to: "", state: "Selected", when: "", index: -1, hide: true };
       startConnection("rule");
       break;
+    case "afterMotion":
+      ruleDraft = { event: "Animation ends", action: "Reveal", to: "", state: "Selected", when: "", index: -1, hide: true };
+      ruleDialog(o);
+      break;
     case "ruleEdit": {
       let index = v === "new" ? -1 : Number(v),
         saved = rulesOf(o)[index];
@@ -10940,7 +11163,7 @@ function ruleCommand(k, v, o) {
   }
   return true;
 }
-function fireRules(o, event) {
+function fireRules(o, event, chain = []) {
   // Evaluate every condition against the state before this event.
   const before = lookOf(o);
   for (let r of rulesOf(o)) {
@@ -10957,7 +11180,7 @@ function fireRules(o, event) {
       const el = node(t);
       if (el) el.dataset.look = lookOf(t);
     } else if (reactions.includes(r.action))
-      runAction({ id: o.id, click: r.action, to: t.id });
+      runAction({ id: o.id, click: r.action, to: t.id }, chain);
   }
 }
 
@@ -11870,6 +12093,7 @@ const usable = (o) =>
     o.drag ||
     hasEvent(o, "Click") ||
     o.click ||
+    o.tapPlay ||
     o.tapEffect ||
     o.clickSound ||
     o.widget ||
@@ -11888,7 +12112,7 @@ function scene(p, zoom = 1, mini = false) {
   return `<article ${mini ? 'aria-hidden="true"' : 'role="group" aria-label="' + esc(p.pageName || "Page") + '"'} style="width:${W(p)}px;height:${H(p)}px;transform:scale(${zoom});background-color:${p.color || "white"};${bgCSS(p)}">${p.items
     .map((o) => {
       let chosen = !mini && !playing && (o === s || extra.includes(o.id));
-      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${hasEvent(o, "Click") || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
+      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${hasEvent(o, "Click") || o.tapPlay || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
     })
     .join(
       "",
@@ -12172,6 +12396,7 @@ function render() {
   el?.focus({ preventScroll: true });
 }
 function draw() {
+  clearSequencePreview();
   if (writing) finishWriting();
   if (!playing && !selected()) extra = [];
   const preview = Boolean(previewOrigin);
@@ -12924,13 +13149,15 @@ function ding() {
     a.stop(t + 0.5);
   }
 }
-function show(o, hide = false) {
+function show(o, hide = false, chain = []) {
   if (!o) return;
   o.hidden = hide;
+  if (hide) stopMotion(o);
   node(o).style.display = hide ? "none" : "";
-  if (!hide && o.anim) animate(o);
+  if (!hide && o.anim && (!o.tapPlay || o.auto)) animate(o, false, false, chain);
 }
 function interact(o) {
+  if (o.tapPlay && tracks(o).length) animate(o);
   fireRules(o, "Click");
   if (o.tapEffect) feedback(o, "tap", o.tapEffect, o.tapPreset);
   chooseRandom(o);
@@ -12943,7 +13170,7 @@ function interact(o) {
     runAction({ ...o, click: action.type, to: action.to });
   }
 }
-function runAction(o) {
+function runAction(o, chain = []) {
   let t = find(o.to) || find(o.id);
   if (!t) return;
   switch (o.click) {
@@ -12953,22 +13180,22 @@ function runAction(o) {
     case "Add one":
     case "Subtract one":
     case "Reset count":
-      adjust(t, o.click);
+      adjust(t, o.click, chain);
       break;
     case "Celebrate":
       celebrate();
       break;
     case "Reveal":
-      show(t);
+      show(t, false, chain);
       break;
     case "Hide":
       show(t, true);
       break;
     case "Toggle":
-      show(t, !t.hidden);
+      show(t, !t.hidden, chain);
       break;
     case "Animate":
-      animate(t);
+      animate(t, false, false, chain);
       break;
     case "Chime":
       ding();
@@ -13051,6 +13278,7 @@ function press(e) {
     !o.drag &&
     !hasEvent(o, "Click") &&
     !o.click &&
+    !o.tapPlay &&
     !o.tapEffect &&
     !o.clickSound &&
     !o.widget
@@ -13210,7 +13438,6 @@ function release(e) {
       commit(() => {
         addTrack(o, "Path");
         o.path = path;
-        o.auto = true;
         editingPath = false;
       });
       animate(o, true);
@@ -13538,7 +13765,7 @@ function pieceKeys(e) {
   }
   if (!o || !["Enter", " "].includes(e.key)) return false;
   e.preventDefault();
-  if (!usable(o) || o.hidden) return true;
+  if (!usable(o) || o.hidden || node(o)?.classList.contains("fxExited")) return true;
   if (o.scratch) {
     const canvas = node(o).querySelector("canvas");
     if (canvas) {

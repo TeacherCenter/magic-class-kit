@@ -116,7 +116,7 @@ const { chromium } = require("playwright-core"),
     await c("tab:Interact");
     await q("[data-field=click]").selectOption("Animate");
     await c("tab:Animate");
-    await q("[data-field=auto]").uncheck();
+    await q("#fxStart").selectOption("manual");
     await c("previewMode");
     await ok(fx + ".length===0");
     await q(".area .obj").click();
