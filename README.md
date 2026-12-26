@@ -10,6 +10,12 @@ To check a copy without touching the installed app, open its standalone HTML in 
 
 To rebuild from the repository root with Node.js, run `(cd studio && node build.cjs)`. Run `git diff --exit-code -- "Magic Class Kit.html"` to check that the result matches the committed copy. The Mac launcher expects Chrome and Node at `/usr/local/bin/node`. The packaging command in the studio guide replaces the installed app, so keep a separate backup of your work before installing.
 
+## Automatic checks
+
+GitHub runs [these checks](.github/workflows/checks.yml) on every push except the Mac's automatic `mac-backups` checkpoints. They confirm that the committed HTML matches the source, that every committed file is one the Mac backup accepts, and that the editor works in Chrome. Look for a green check beside the commit on GitHub.
+
+To run them yourself with Node.js 22 or later and Google Chrome installed, run `npm ci` once, then `npm run check:build` and `npm test`. Two editor suites, `lettering-tests` and `library-tests`, need a Mac and are skipped elsewhere. `library-tests` also needs internet access to Wikimedia. Run `npm run test:editor` on the Mac before a release to include them.
+
 ## What a GitHub backup covers
 
 This repository holds the application code, built-in art, tests and documentation. Projects, user uploads, local recovery folders, credentials and pre-update app bundles stay out of Git. The desktop app stores projects under `~/Magic Class Kit/`. Keep a separate copy of that folder or use **Back up everything** in the app.

@@ -1,0 +1,35 @@
+name: Checks
+
+# Runs for every branch, including those with pull requests. The Mac pushes
+# automatic checkpoints to mac-backups, which may hold unfinished work.
+on:
+  push:
+    branches-ignore: [mac-backups]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Built HTML matches the source
+        run: npm run check:build
+      - name: Backup script
+        run: npm run test:backup
+      # Uses the Google Chrome that is already on GitHub's Linux machines.
+      - name: Editor in Chrome
+        if: ${{ !cancelled() }}
+        run: npm run test:editor
