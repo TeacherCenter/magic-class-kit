@@ -941,9 +941,25 @@ function applyTimes(k, id) {
 // rules keep their own clocks, without any preview state in the project.
 let sequencePreview = null;
 function sequenceTransport(o, total) {
-  const start = o.tapPlay ? o.auto ? "both" : "tap" : o.auto ? "auto" : "manual";
-  const linked = rulesOf(o).flatMap((r, i) => r.event === "Animation ends"
-    ? [btn("ruleEdit:" + i, "ArrowRight", ruleText(r,o).replace("Animation ends → ", ""), "fxLinked")] : []);
+  const start = o.tapPlay
+    ? o.auto
+      ? "both"
+      : "tap"
+    : o.auto
+      ? "auto"
+      : "manual";
+  const linked = rulesOf(o).flatMap((r, i) =>
+    r.event === "Animation ends"
+      ? [
+          btn(
+            "ruleEdit:" + i,
+            "ArrowRight",
+            ruleText(r, o).replace("Animation ends → ", ""),
+            "fxLinked",
+          ),
+        ]
+      : [],
+  );
   const canLink = !o.site && !o.scratch && o.zone !== "drop";
   const mode = [
     ["auto", "When shown"],
@@ -951,18 +967,44 @@ function sequenceTransport(o, total) {
     ["both", "When shown and on tap"],
     ["manual", "From another action"],
   ];
-  return '<div class="motionPreview"><label>Start<select id="fxStart" aria-label="Start animation">' +
-    mode.filter(([k]) => (!o.scratch && !o.site && o.zone !== "drop") || k === "auto" || k === "manual")
-      .map(([k,label]) => '<option value="'+k+'" '+(k===start ? "selected" : "")+'>'+label+'</option>').join("") +
+  return (
+    '<div class="motionPreview"><label>Start<select id="fxStart" aria-label="Start animation">' +
+    mode
+      .filter(
+        ([k]) =>
+          (!o.scratch && !o.site && o.zone !== "drop") ||
+          k === "auto" ||
+          k === "manual",
+      )
+      .map(
+        ([k, label]) =>
+          '<option value="' +
+          k +
+          '" ' +
+          (k === start ? "selected" : "") +
+          ">" +
+          label +
+          "</option>",
+      )
+      .join("") +
     '</select></label><div class="seekRow">' +
-    btn("fxTransport","Play","","primary","Play sequence") +
-    '<input type="range" id="fxSeek" aria-label="Sequence position" min="0" max="'+total+'" step="1" value="0">' +
-    '<span id="fxElapsed">0.00 / '+(total/1000).toFixed(2)+'s</span>' +
-    btn("fxReset","RotateCcw","","","Return to starting position") +
-    '</div>' +
-    (canLink ? (o.loop ? '<small>Turn off looping to use an end action.</small>' :
-      btn("afterMotion", "Plus", "When animation ends…", "fxEnd")) +
-      linked.join("") : "") + '</div>';
+    btn("fxTransport", "Play", "", "primary", "Play sequence") +
+    '<input type="range" id="fxSeek" aria-label="Sequence position" min="0" max="' +
+    total +
+    '" step="1" value="0">' +
+    '<span id="fxElapsed">0.00 / ' +
+    (total / 1000).toFixed(2) +
+    "s</span>" +
+    btn("fxReset", "RotateCcw", "", "", "Return to starting position") +
+    "</div>" +
+    (canLink
+      ? (o.loop
+          ? "<small>Turn off looping to use an end action.</small>"
+          : btn("afterMotion", "Plus", "When animation ends…", "fxEnd")) +
+        linked.join("")
+      : "") +
+    "</div>"
+  );
 }
 function clearSequencePreview() {
   if (!sequencePreview) return;
@@ -979,11 +1021,19 @@ function paintSequence() {
   const at = Math.round(current?.currentTime || 0);
   const length = Number(seek.max);
   seek.value = at;
-  const label = (Math.min(at, length) / 1000).toFixed(2) + " / " + (length / 1000).toFixed(2) + "s";
+  const label =
+    (Math.min(at, length) / 1000).toFixed(2) +
+    " / " +
+    (length / 1000).toFixed(2) +
+    "s";
   $("#fxElapsed").textContent = label;
   seek.setAttribute("aria-valuetext", label);
   const button = $('[data-act="fxTransport"]');
-  const title = running ? "Pause sequence" : current?.playState === "paused" ? "Resume sequence" : "Play sequence";
+  const title = running
+    ? "Pause sequence"
+    : current?.playState === "paused"
+      ? "Resume sequence"
+      : "Play sequence";
   if (button.title !== title) {
     button.title = title;
     button.setAttribute("aria-label", title);
@@ -1002,10 +1052,21 @@ function monitorSequence(o, motions, total) {
 }
 function toggleSequence(o) {
   const state = sequencePreview;
-  if (!state || state.o !== o || ["finished","idle"].includes(state.motions[0].playState))
+  if (
+    !state ||
+    state.o !== o ||
+    ["finished", "idle"].includes(state.motions[0].playState)
+  )
     return animate(o, true);
   const pause = state.motions[0].playState === "running";
-  for (const m of state.motions) pause ? m.pause() : m.play();
+  for (const m of state.motions) {
+    if (pause) m.pause();
+    else {
+      // Seeking holds the pose at either endpoint only while paused.
+      m.effect.updateTiming({ fill: "none" });
+      m.play();
+    }
+  }
   paintSequence();
 }
 function seekSequence(o, ms) {
