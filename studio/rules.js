@@ -348,86 +348,164 @@ function connectionLines(o) {
 }
 
 // Read the page as authored, without starting timers, sound or live actions.
-function pageLinks(){
- const links=[];
- for(const o of page().items){
-  function add(event,action,id,index,tab="Interact"){
-    if(!action)return;
-    const target=id?find(id):o;
-    links.push({o,event,action,target,index,tab});
+function pageLinks() {
+  const links = [];
+  for (const o of page().items) {
+    function add(event, action, id, index, tab = "Interact") {
+      if (!action) return;
+      const target = id ? find(id) : o;
+      links.push({ o, event, action, target, index, tab });
+    }
+    for (const [i, r] of rulesOf(o).entries())
+      add(
+        r.event + (r.when ? " · " + r.when : ""),
+        r.action === "Change state" ? "Set " + r.state : r.action,
+        r.to,
+        i,
+      );
+    if (o.tapPlay) add("Tap", "Play animation", null, null, "Animate");
+    if (o.tapEffect) add("Tap", o.tapEffect);
+    for (const a of [{ type: o.click, to: o.to }, ...(o.actions || [])])
+      add(
+        "Click",
+        a.type,
+        ["Chime", "Celebrate", "Next page"].includes(a.type) ? null : a.to,
+      );
+    if (o.drag) {
+      for (const t of eligible(o))
+        add("Drag", o.snap ? "Snap to" : "Drop on", t.id);
+      if (o.reveal) add("Correct drop", "Reveal", o.reveal);
+      if (o.counter) add("Correct drop", "Add one", o.counter);
+      if (o.missReveal) add("Missed drop", "Reveal", o.missReveal);
+    }
+    if (o.widget === "counter" && o.reward)
+      add("Goal reached", "Reveal", o.reward);
+    if (o.hover) {
+      add("Hover in", o.overEffect, o.overTarget);
+      if (o.overReveal) add("Hover in", "Reveal", o.overReveal);
+      if (o.overHide) add("Hover in", "Hide", o.overHide);
+      add("Hover out", o.leaveAction, o.leaveTarget);
+    }
   }
-  for(const [i,r] of rulesOf(o).entries())
-   add(r.event+(r.when?" · "+r.when:""),r.action==="Change state"?"Set "+r.state:r.action,r.to,i);
-  if(o.tapPlay)add("Tap","Play animation",null,null,"Animate");
-  if(o.tapEffect)add("Tap",o.tapEffect);
-  for(const a of [{type:o.click,to:o.to},...(o.actions||[])]) add("Click",a.type,["Chime","Celebrate","Next page"].includes(a.type)?null:a.to);
-  if(o.drag){
-   for(const t of eligible(o))add("Drag",o.snap?"Snap to":"Drop on",t.id);
-   if(o.reveal)add("Correct drop","Reveal",o.reveal);
-   if(o.counter)add("Correct drop","Add one",o.counter);
-   if(o.missReveal)add("Missed drop","Reveal",o.missReveal);
-  }
-  if(o.widget==="counter"&&o.reward)add("Goal reached","Reveal",o.reward);
-  if(o.hover){
-   add("Hover in",o.overEffect,o.overTarget);
-   if(o.overReveal)add("Hover in","Reveal",o.overReveal);
-   if(o.overHide)add("Hover in","Hide",o.overHide);
-   add("Hover out",o.leaveAction,o.leaveTarget);
-  }
- }
- return links;
+  return links;
 }
-function linkMap(){
- const links=pageLinks();
- const name=t=>t?readable(t):"Missing target";
- const list=links.map(({o,target,event,action},i)=>
-   '<button data-link="'+i+'"><b>'+(i+1)+'</b><span><strong>'+esc(name(o))+'</strong> · '+esc(event)+
-   '<small>'+esc(action)+(target===o?"":" → "+esc(name(target)))+'</small></span></button>').join("");
- dialog.innerHTML='<div id="linkMap"><div class="spread"><h2>Page connections</h2>'+btn("dismiss","X","","","Close")+'</div>'+
-  (links.length?'<div class="mapLayout"><div><div class="mapCanvas" inert>'+scene(page(),1,true)+'</div><div class="mapKey"><span>Starts here</span><span>Target</span></div></div><div class="linkList">'+list+'</div></div><div class="spread"><span id="linkSummary" role="status"></span>'+btn("editConnection","Pencil","Edit","primary")+'</div>':
-   '<p>No connections yet. Select a picture and use Interact to make it reveal, move or change something.</p>')+'</div>';
- if(!dialog.open)dialog.showModal();
- if(!links.length)return;
- const frame=$("#linkMap .mapCanvas"), stage=frame.firstChild;
- function fitMap(){
-   const z=Math.min(frame.clientWidth/W(),frame.clientHeight/H());
-   stage.style.transform="scale("+z+")";
-   stage.style.left=(frame.clientWidth-W()*z)/2+"px";
-   stage.style.top=(frame.clientHeight-H()*z)/2+"px";
-   stage.style.setProperty("--ring",3/z+"px");
- }
- const observer=new ResizeObserver(fitMap);
- observer.observe(frame);
- dialog.addEventListener("close",()=>observer.disconnect(),{once:true});
- const buttons=Array.from(dialog.querySelectorAll("[data-link]")), objects=Array.from(stage.children);
- function highlight(i){
-   const {o,target,event,action,index}=links[i];
-   buttons.forEach((b,k)=>b.setAttribute("aria-pressed",String(i===k)));
-   objects.forEach((el,j)=>{
-    const obj=page().items[j];
-    el.classList.toggle("mapSource",obj===o);
-    el.classList.toggle("mapTarget",obj===target&&o!==obj);
-   });
-   stage.querySelector(".mapArrow")?.remove();
-   if(target&&target!==o){
-    const x=o.x+o.w/2,y=o.y+o.h/2,u=target.x+target.w/2,v=target.y+target.h/2;
-    const arc=clamp(Math.min(y,v)-80,18,H()-18);
-    const d='M'+x+' '+y+' Q'+(x+u)/2+' '+arc+' '+u+' '+v;
-    stage.insertAdjacentHTML("beforeend",'<svg class="guide mapArrow"><defs><marker id="mapHead" markerWidth="5" markerHeight="5" refX="5" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#6630cd"/></marker></defs><path d="'+d+'" stroke="white" stroke-width="8" fill="none"/><path d="'+d+'" stroke="#6630cd" stroke-width="4" marker-end="url(#mapHead)" fill="none"/></svg>');
-   }
-   $("#linkSummary").textContent=name(o)+" · "+event+" → "+action+(target===o?"":" · "+name(target))+(target?.hidden?" (hidden at start)":"");
-   $('#linkMap [data-act="editConnection"]').dataset.index=i;
- }
- buttons.forEach((btn,i)=>{btn.onclick=()=>highlight(i);});
- const i=Math.max(0,links.findIndex(l=>l.o===selected()));
- highlight(i);
- fitMap();
- buttons[i].scrollIntoView({block:"nearest"});
+function linkMap() {
+  const links = pageLinks();
+  const name = (t) => (t ? readable(t) : "Missing target");
+  const list = links
+    .map(
+      ({ o, target, event, action }, i) =>
+        '<button data-link="' +
+        i +
+        '"><b>' +
+        (i + 1) +
+        "</b><span><strong>" +
+        esc(name(o)) +
+        "</strong> · " +
+        esc(event) +
+        "<small>" +
+        esc(action) +
+        (target === o ? "" : " → " + esc(name(target))) +
+        "</small></span></button>",
+    )
+    .join("");
+  dialog.innerHTML =
+    '<div id="linkMap"><div class="spread"><h2>Page connections</h2>' +
+    btn("dismiss", "X", "", "", "Close") +
+    "</div>" +
+    (links.length
+      ? '<div class="mapLayout"><div><div class="mapCanvas" inert>' +
+        scene(page(), 1, true) +
+        '</div><div class="mapKey"><span>Starts here</span><span>Target</span></div></div><div class="linkList">' +
+        list +
+        '</div></div><div class="spread"><span id="linkSummary" role="status"></span>' +
+        btn("editConnection", "Pencil", "Edit", "primary") +
+        "</div>"
+      : "<p>No connections yet. Select a picture and use Interact to make it reveal, move or change something.</p>") +
+    "</div>";
+  if (!dialog.open) dialog.showModal();
+  if (!links.length) return;
+  const frame = $("#linkMap .mapCanvas"),
+    stage = frame.firstChild;
+  function fitMap() {
+    const z = Math.min(frame.clientWidth / W(), frame.clientHeight / H());
+    stage.style.transform = "scale(" + z + ")";
+    stage.style.left = (frame.clientWidth - W() * z) / 2 + "px";
+    stage.style.top = (frame.clientHeight - H() * z) / 2 + "px";
+    stage.style.setProperty("--ring", 3 / z + "px");
+  }
+  const observer = new ResizeObserver(fitMap);
+  observer.observe(frame);
+  dialog.addEventListener("close", () => observer.disconnect(), { once: true });
+  const buttons = Array.from(dialog.querySelectorAll("[data-link]")),
+    objects = Array.from(stage.children);
+  function highlight(i) {
+    const { o, target, event, action } = links[i];
+    buttons.forEach((b, k) => b.setAttribute("aria-pressed", String(i === k)));
+    objects.forEach((el, j) => {
+      const obj = page().items[j];
+      el.classList.toggle("mapSource", obj === o);
+      el.classList.toggle("mapTarget", obj === target && o !== obj);
+    });
+    stage.querySelector(".mapArrow")?.remove();
+    if (target && target !== o) {
+      // Attach the arrow just outside the picture so it doesn't cover the artwork.
+      const edge = (a, b) => {
+        const x = a.x + a.w / 2,
+          y = a.y + a.h / 2,
+          dx = b.x + b.w / 2 - x,
+          dy = b.y + b.h / 2 - y;
+        const f = Math.min(
+          0.42,
+          (a.w / 2 + 13) / Math.abs(dx),
+          (a.h / 2 + 13) / Math.abs(dy),
+        );
+        return [x + dx * f, y + dy * f];
+      };
+      const [x, y] = edge(o, target),
+        [u, v] = edge(target, o);
+      const arc = clamp(Math.min(y, v) - 80, 18, H() - 18);
+      const d =
+        "M" + x + " " + y + " Q" + (x + u) / 2 + " " + arc + " " + u + " " + v;
+      stage.insertAdjacentHTML(
+        "beforeend",
+        '<svg class="guide mapArrow"><defs><marker id="mapHead" markerWidth="5" markerHeight="5" refX="5" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#6630cd"/></marker></defs><path d="' +
+          d +
+          '" stroke="white" stroke-width="8" fill="none"/><path d="' +
+          d +
+          '" stroke="#6630cd" stroke-width="4" marker-end="url(#mapHead)" fill="none"/></svg>',
+      );
+    }
+    $("#linkSummary").textContent =
+      name(o) +
+      " · " +
+      event +
+      " → " +
+      action +
+      (target === o ? "" : " · " + name(target)) +
+      (target?.hidden ? " (hidden at start)" : "");
+    $('#linkMap [data-act="editConnection"]').dataset.index = i;
+  }
+  buttons.forEach((btn, i) => {
+    btn.onclick = () => highlight(i);
+  });
+  const i = Math.max(
+    0,
+    links.findIndex((l) => l.o === selected()),
+  );
+  highlight(i);
+  fitMap();
+  buttons[i].scrollIntoView({ block: "nearest" });
 }
-function editConnection(){
- const i=Number($('#linkMap [data-act="editConnection"]').dataset.index),link=pageLinks()[i];
- dialog.close();
- if(!link)return;
- sel=link.o.id;extra=[];right=link.tab;showSide("right");render();
- if(Number.isInteger(link.index))ruleCommand("ruleEdit",link.index,link.o);
+function editConnection() {
+  const i = Number($('#linkMap [data-act="editConnection"]').dataset.index),
+    link = pageLinks()[i];
+  dialog.close();
+  if (!link) return;
+  sel = link.o.id;
+  extra = [];
+  right = link.tab;
+  showSide("right");
+  render();
+  if (Number.isInteger(link.index)) ruleCommand("ruleEdit", link.index, link.o);
 }

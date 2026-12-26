@@ -3005,7 +3005,7 @@ dialog:has(#scenePicker) { width: min(760px, 94vw); }
 .routeOverlay .hitRing { fill: transparent; stroke: none; }
 .routeOverlay [aria-pressed=true] .knot { fill: #7434de; stroke: white; filter: drop-shadow(0 1px 3px #331681); }
 .routeOverlay g:focus-visible .hitRing { stroke: #20243e; stroke-dasharray: 3 3; }
-.area .obj.dropReady .baseMotion {
+.area .obj.touchLanding .baseMotion {
   outline: 4px solid #087b83;
   outline-offset: 3px;
   border-radius: 12px;
@@ -3039,3 +3039,14 @@ dialog:has(#linkMap) { width: min(1060px,95vw); }
  .mapCanvas { height:29vh; }
  .linkList { max-height:25vh; }
 }
+
+#accessKit input, #unlockKit input { margin-top: 8px; width: 100%; padding: 12px; font: 14px ui-monospace, monospace; }
+#accessKit p, #accessKit small, #unlockKit p { line-height: 1.5; margin: 0; }
+#accessKit label, #unlockKit label { font-weight: 600; }
+#unlockKit {
+  position: fixed; inset: 0; z-index: 9999; display: grid; place-items: safe center;
+  overflow: auto; padding: 16px; background: linear-gradient(138deg,#cdf3f0,#f3f2ff 55%,#e4dbff);
+}
+#unlockKit .stack { width: min(420px,100%); padding: 30px; border-radius: 20px; background: white; box-shadow: 0 12px 48px #38227118; }
+#unlockKit h1 { margin: 0 0 12px; font-size: 26px; color: #5925b6; }
+#unlockKit button { padding: 13px; font-size: 16px; }

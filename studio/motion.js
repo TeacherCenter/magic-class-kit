@@ -468,13 +468,6 @@ function controls(t, i, count) {
       ],
       String(t.amount || 100),
     );
-  if (t.name === "Path" && !editingPath)
-    html += btn(
-      "editRoute",
-      "Pencil",
-      editingPath ? "Done editing" : "Adjust path",
-      "outline",
-    );
   return html + "</div>";
 }
 function motionPanel(o) {
@@ -644,6 +637,7 @@ function motionAction(key, v, o) {
       return true;
     case "editRoute":
       editingPath = !editingPath;
+      if (editingPath) trackIndex = items.findIndex(t => t.name === "Path");
       routeIndex = 1;
       render();
       if (editingPath && $(".right")) $(".right").scrollTop = 0;
@@ -954,6 +948,9 @@ function sequenceTransport(o, total) {
     "s</span>" +
     btn("fxReset", "RotateCcw", "", "", "Return to starting position") +
     "</div>" +
+    (o.path?.length > 1 && !editingPath && pathTrack(o)
+      ? btn("editRoute", "Pencil", "Adjust path", "fxEnd")
+      : "") +
     (canLink
       ? (o.loop
           ? "<small>Turn off looping to use an end action.</small>"

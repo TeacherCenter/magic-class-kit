@@ -609,7 +609,7 @@ function duplicateLive() {
   return clone;
 }
 function finishDrop(o, orig, e) {
-  const targets = eligible(o), t = landing(o,e);
+  const targets = eligible(o), t = landing(o, e);
   if (t) {
     if (o.snap) {
       const box = liveBox(t);
@@ -695,51 +695,80 @@ function liveBox(o) {
   const el = node(o);
   if (!el?.classList.contains("playingFx")) return o;
   const art = el.querySelector(".art").getBoundingClientRect();
-  const [cx, cy] = point({clientX: art.x + art.width/2, clientY: art.y + art.height/2});
-  return {x:cx-o.w/2,y:cy-o.h/2,w:o.w,h:o.h};
+  const [cx, cy] = point({
+    clientX: art.x + art.width / 2,
+    clientY: art.y + art.height / 2,
+  });
+  return { x: cx - o.w / 2, y: cy - o.h / 2, w: o.w, h: o.h };
 }
 function takeMotion(o, orig) {
   if (!node(o)?.classList.contains("playingFx")) return;
-  const {x,y}=liveBox(o);
+  const { x, y } = liveBox(o);
   stopMotion(o);
-  o.x=orig.x=x;
-  o.y=orig.y=y;
+  o.x = orig.x = x;
+  o.y = orig.y = y;
 }
-function gapToBox(b,x,y){
-  return Math.hypot(Math.max(0,b.x-x,x-b.x-b.w),Math.max(0,b.y-y,y-b.y-b.h));
+function gapToBox(b, x, y) {
+  return Math.hypot(
+    Math.max(0, b.x - x, x - b.x - b.w),
+    Math.max(0, b.y - y, y - b.y - b.h),
+  );
 }
 function nearbyButton(e) {
-  const [x,y]=point(e);
-  let best, distance=13;
+  const [x, y] = point(e);
+  let best,
+    distance = 13;
   for (const t of page().items) {
-    if(t.hidden||t.scratch||t.site||!usable(t)||node(t)?.inert)continue;
-    const d=gapToBox(liveBox(t),x,y)*scale;
-    if(d<distance){best=t; distance=d}
+    if (t.hidden || t.scratch || t.site || !usable(t) || node(t)?.inert)
+      continue;
+    const d = gapToBox(liveBox(t), x, y) * scale;
+    if (d < distance) {
+      best = t;
+      distance = d;
+    }
   }
   return best;
 }
-function landing(o,e) {
-  const [x,y]=point(e), cx=o.x+o.w/2, cy=o.y+o.h/2;
-  let closest, gap=15, centered;
-  for(const t of eligible(o)){
-    if(t.hidden||node(t)?.inert||lookOf(t)==="Disabled")continue;
-    const box=liveBox(t);
-    const d=gapToBox(box,x,y), center=gapToBox(box,cx,cy);
-    if(d===0)return t;
-    if(center===0)centered??=t;
-    if(e.pointerType!=="touch")continue;
-    const dist=Math.min(d,center)*scale;
-    if(dist<gap){closest=t;gap=dist;}
+function landing(o, e) {
+  const [x, y] = point(e),
+    cx = o.x + o.w / 2,
+    cy = o.y + o.h / 2;
+  let closest,
+    gap = 15,
+    centered;
+  for (const t of eligible(o)) {
+    if (t.hidden || node(t)?.inert || lookOf(t) === "Disabled") continue;
+    const box = liveBox(t);
+    const d = gapToBox(box, x, y),
+      center = gapToBox(box, cx, cy);
+    if (d === 0) return t;
+    if (center === 0) centered ??= t;
+    if (e.pointerType !== "touch") continue;
+    const dist = Math.min(d, center) * scale;
+    if (dist < gap) {
+      closest = t;
+      gap = dist;
+    }
   }
-  if(centered||!closest)return centered;
+  if (centered || !closest) return centered;
   // Never pull a near miss across the edge of a different drop zone.
-  if(page().items.some(t=>t!==closest&&!t.hidden&&(t.zone==="drop"||page().items.some(p=>p.drag&&eligible(p).includes(t)))&&gapToBox(liveBox(t),x,y)===0))return;
+  const zones = new Set();
+  for (const item of page().items) {
+    if (item.zone === "drop") zones.add(item.id);
+    if (item.drag) {
+      zones.add(item.target);
+      for (const id of item.otherTargets || []) zones.add(id);
+    }
+  }
+  if (page().items.some(t => t !== closest && !t.hidden && zones.has(t.id) &&
+      gapToBox(liveBox(t), x, y) === 0)) return;
   return closest;
 }
-function markLanding(h,t){
-  if(h.landing===t)return;
-  const old=h.landing;
-  h.landing=t;
-  if(old&&![...holds.values()].some(other=>other.landing===old))node(old)?.classList.remove("dropReady");
-  if(t)node(t)?.classList.add("dropReady");
+function markLanding(h, t) {
+  if (h.landing === t) return;
+  const old = h.landing;
+  h.landing = t;
+  if (old && ![...holds.values()].some((other) => other.landing === old))
+    node(old)?.classList.remove("touchLanding");
+  if (t) node(t)?.classList.add("touchLanding");
 }

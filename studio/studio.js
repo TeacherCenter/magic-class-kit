@@ -920,6 +920,9 @@ function act(key) {
     case "copyEmbed":
       copyEmbed();
       break;
+    case "protectedPlayer":
+      protectedPlayer();
+      break;
     case "playFile":
       savePlayer();
       break;
@@ -1406,6 +1409,7 @@ function press(e) {
     e.preventDefault();
     stopMotion(selected());
     clearSequencePreview();
+    a.setPointerCapture(e.pointerId);
     routeIndex = +handle.dataset.point;
     let [x, y] = point(e);
     hold = {
@@ -1521,6 +1525,7 @@ function dragMove(e) {
     return;
   }
   if (hold.route) {
+    [dx, dy] = routeDelta(o, dx, dy);
     path.push([Math.round(dx), Math.round(dy)]);
     node(o).querySelector(".art").style.transform =
       "translate(" + dx + "px," + dy + "px)";
@@ -1528,16 +1533,17 @@ function dragMove(e) {
   }
   if (playing && !o.drag) return;
   if (!hold.moved) {
-    if (playing && hold.touch ? Math.hypot(dx, dy) * scale < 9 : Math.hypot(dx, dy) < 4) return;
+    const threshold = playing && hold.touch ? 9 / scale : 4;
+    if (Math.hypot(dx, dy) < threshold) return;
     if (playing) hoverEnd(false);
     if (!playing) remember();
     if (playing && o.infinite) {
-      const {x,y}=liveBox(o);
+      const { x, y } = liveBox(o);
       o = duplicateLive();
       stopMotion(o);
-      orig.x=x;
-      orig.y=y;
-    } else if (playing) takeMotion(o,orig);
+      orig.x = x;
+      orig.y = y;
+    } else if (playing) takeMotion(o, orig);
     hold.moved = true;
     $(".quickTools")?.remove();
     node(o).style.zIndex = 50;
@@ -1588,7 +1594,7 @@ function dragMove(e) {
   }
   let n = node(o);
   n.style.cssText = pos(o) + ";z-index:50";
-  if (playing && hold.touch && o.target) markLanding(hold, landing(o,e));
+  if (playing && hold.touch && o.target) markLanding(hold, landing(o, e));
   if (o.mask && resize) n.querySelector(".baseMotion").innerHTML = photoArt(o);
   if (o.text != null && resize)
     n.querySelector(".baseMotion").innerHTML = textArt(o);
@@ -1611,7 +1617,7 @@ function release(e) {
     return;
   }
   if (hold.adjust) {
-    if (hold.moved) persist();
+    finishRouteDrag(hold, true);
     hold = null;
     render();
     return;
@@ -1678,7 +1684,7 @@ function withHold(e, run) {
 }
 function putBack(h) {
   markLanding(h, null);
-  const {o,orig,moved,scratch} = h;
+  const { o, orig, moved, scratch } = h;
   if (!moved || scratch) return;
   if (o.spawn && !orig.spawn) return discardClone(o);
   o.x = orig.x;
@@ -1729,11 +1735,7 @@ document.onpointercancel = (e) => {
   } else if (h?.adjust || h?.route) {
     holds.delete(e.pointerId);
     hold = null;
-    if (h.adjust && h.moved) {
-      h.o.path = h.before;
-      if (pathTrack(h.o)?.style === "smooth") pathTrack(h.o).stops = h.stops;
-      historyStack.pop();
-    }
+    if (h.adjust) finishRouteDrag(h, false);
     drawing = false;
     render();
   } else document.onpointerup(e);
@@ -2980,7 +2982,8 @@ function draws(p) {
       for (let o of page().items) {
         if (typeof o.id !== "string") return false;
         sel = o.id;
-        tracks(o).map((t) => timeFrames(t, o, 1000));
+        const { rows, total } = arrange(tracks(o));
+        for (const t of rows) timeFrames(t, o, total);
         for (right of ["Design", "Animate", "Interact"]) inspector(o);
       }
       scene(page());

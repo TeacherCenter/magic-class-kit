@@ -13,6 +13,7 @@ Projects includes quick starts and a Present button for each project. Use Projec
 ## Export and share
 
 - **Playable activity · HTML** opens directly in a browser. Send the downloaded file only to people allowed to view all the activity’s content, including hidden objects. The file includes the player, assets and media used in this project. It omits unrelated projects, versions and library uploads. Playback changes reset on reload. No installation or account is needed. Videos and linked sites still require internet access and some sites block embedded playback.
+- **Playable HTML with access code** makes a separate file. Copy the code before closing the export window. Send it separately to viewers. Each export uses a new random key with [Web Crypto AES-GCM](https://www.w3.org/TR/webcrypto/#aes-gcm) to encrypt the portable activity, including its media. You can open the file in Chrome offline or serve it as HTML on a trusted HTTPS site. Anyone with the code and file can read and copy all its content. Only use a trusted host because it serves the page that receives the code. Codes do not expire and downloaded copies cannot be revoked. The app cannot recover the code. Keep the editable project so you can make another export.
 - **Editable project** or Command-S downloads a .magic.json file for importing into the editor.
 - **Current page · PNG** saves a picture at the canvas dimensions in Chrome. **Print or save as PDF** uses the browser print dialog for the whole project. These static formats show the initial page without hidden objects, interactive zones or animation.
 - **Embed a hosted activity** builds iframe code from an existing HTTPS player address. It does not upload anything or create a public link. Use only a host that serves the player as HTML and allows embedding.
@@ -43,7 +44,7 @@ Select an object → Animate. Tiles use that object's artwork. Click to add, inc
 
 In Animate → Start, choose When shown, On tap or click, When shown and on tap, or From another action. Tap also works with Enter or Space on a focused object. Existing click rules still run independently. Choose When animation ends… to reveal a picture, play another object's animation or run another action after the final repeat. Choose a target on the canvas or from the picture list. Test the chain in Preview or Present. A sequence cannot retrigger itself in the same chain, but a later tap can play it again. Continuous loops have no end action. Reset returns the page to its original state.
 
-Draw one motion route per object and use Adjust path to drag its control points. Copy/paste transfers a sequence. Applying a preset replaces the destination's sequence, and Undo restores it. Saved preset names live in this browser. Applied effects travel with exported project files.
+Draw one motion route per object. In Animate → Adjust path, drag a point or use arrow keys to nudge it. Hold Shift to move ten pixels at a time. Add point inserts a handle before the current one. Select the endpoint to extend or shorten the route. Smooth curve and Straight lines reshape the whole route through its handles. Press Done or Escape to leave path editing. Undo restores the previous edit. Copy/paste transfers a sequence. Applying a preset replaces the destination's sequence, and Undo restores it. Saved preset names live in this browser. Applied effects travel with exported project files.
 
 Timeline below the canvas shows the first cycle for each animated object, with a separate initial delay for automatic playback. The size control opens Page settings. Select a transition on the incoming page. Match movement uses shared object IDs on duplicated pages of equal size, interpolating position and scale. Change pages in Preview to test. Run node motion-tests.cjs with playwright-core available.
 
@@ -102,17 +103,23 @@ The implementation lives in lettering.js. Run node lettering-tests.cjs for canva
 
 ## Phase 9 • Pictures and frames
 
-Open Graphics to choose Paper cut, Stickers or Coloring. Select one of the 12 subjects and use Design → Picture style to switch to a matching illustration. Coloring provides black-and-white line art.
+Open Graphics to choose Paper cut, Stickers or Coloring. Select one of the 17 subjects and use Design → Picture style to switch to a matching illustration. Coloring provides black-and-white line art. Ladybug, snail, goldfish, duckling and turtle are available in all three styles.
 
 Use Frames → Add new and drag a picture onto the frame, or select a picture and use Frames → Apply. Choose Reposition picture to pan, zoom or fit the entire picture. Frame background adds color behind transparent areas. Empty frame keeps the frame and Unframe keeps the picture.
 
 Edit image saves a separate PNG in Uploads, up to 2048 pixels on the longest side. Background removal works best with a plain, contrasting backdrop. Use the erase and restore brushes to refine edges. Use Organize uploads to move or categorize several pictures together.
 
-The standard build uses collections.js directly. Only run node pack-graphics.cjs with sharp available when rebuilding graphics from the three source sheets in graphics/. Run node build.cjs afterward.
+The standard build uses collections.js directly. Only run node pack-graphics.cjs with sharp available when rebuilding graphics from the four source sheets in graphics/. Run node build.cjs afterward.
 
 ## Phase 10 • Visual interaction builder
 
 Select a picture, shape, text box or hotspot. Open Interact → Add interaction. Choose Click, Hover in, Hover out, Correct drop, Missed drop or Animation ends. For drop events, first enable Draggable and choose a drop target. Select an action, choose its target by picture and save. Click a saved interaction to edit it. The X removes the rule. Starting visibility belongs to the target, so you can still change Hidden at start after removing a reveal rule.
+
+Use Interact → Page connections or search for Page connections with / to inspect the whole page. Select a row to see where the action starts and which object it affects. Edit opens the rule or the source settings. A hidden picture can still be inspected here.
+
+For playback controls, add a picture or text button and use Interact → Add interaction → Click. Choose Pause animation, Resume animation or Restart animation. Pick the animated object as the target. Pause and resume apply to its whole current sequence. Restart begins at the first effect. Small finger movements count as taps and touch drags highlight valid nearby targets. A moving target accepts a drop at its visible location.
+
+Run `node routes-tests.cjs` and `node protected-tests.cjs` to test path edits, playback controls, simulated touch, the connections map, the new artwork and protected playback in Chrome.
 
 Leave Source state on Any state for a simple action. To make a two-click reveal, add Click → Toggle selection to the first picture. Add a second Click → Reveal rule for the answer picture with Source state set to Selected. The first click selects the picture and the next click reveals the answer. Conditions use the source's state at the beginning of the event. Rules run in list order before the original click and drop actions.
 
