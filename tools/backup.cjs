@@ -97,8 +97,11 @@ function projects(cfg, previous = {}, getID = driveID) {
         check(hash(fs.readFileSync(dst)) === digest, 'Drive copy did not verify');
         changed++;
       }
-      let synced = false;
-      try { synced = !!getID(dst); } catch { /* Drive may still be uploading */ }
+      // Drive tags each new file with an ID once it knows about it. It uploads a
+      // replaced file without tagging it again, so a missing ID on Saved work.json
+      // says nothing. Dated copies are never replaced, so theirs should appear.
+      let synced = name === 'Saved work.json';
+      if (!synced) try { synced = !!getID(dst); } catch { /* Drive may still be uploading */ }
       if (!synced) pending.push(name);
       cache[name] = {source:before,target:stamp(dst),synced,digest,damaged};
     } catch (e) { errors.push(name + ': ' + e.message.slice(0,170)); }
@@ -106,7 +109,9 @@ function projects(cfg, previous = {}, getID = driveID) {
   check(!errors.length, errors.join('\n'));
   const damaged = cache['Saved work.json'].damaged;
   return {cache, pending, changed, lastCopy:changed ? now() : previous.lastCopy,
-    summary:files.length + ' files checked. ' + (pending.length ? 'Awaiting Drive IDs for ' + pending.join(', ') : 'Drive copies verified locally.') +
+    summary:files.length + ' files checked. The copies in the Drive folder match this Mac.' +
+      (pending.length ? ' Waiting for Google Drive to upload ' + pending.join(', ') + '.' : '') +
+      ' This Mac cannot confirm the upload of Saved work.json. To check, see its modified time on drive.google.com.' +
       (damaged ? ' Includes ' + damaged + ' damaged project' + (damaged === 1 ? '' : 's') + ', kept as saved.' : '')};
 }
 
@@ -193,6 +198,16 @@ function alertUser(last, problem, message, time, send) {
   try { send(message); state.told = time; } catch { /* Try again on the next run. */ }
   return state;
 }
+// Things that did not fail but still need the user.
+function attention(next) {
+  if (next.skipped?.length) return {problem:'skipped',
+    message:next.skipped.length + ' new file(s) not in the GitHub backup: ' +
+      next.skipped.slice(0,3).join(', ') + '. Commit them to include them.'};
+  if (next.pending?.length) return {problem:'pending',
+    message:'Google Drive has not uploaded ' + next.pending.slice(0,3).join(', ') +
+      '. Check that Google Drive is open and signed in to the school account.'};
+  return {problem:'',message:''};
+}
 function notify(message) {
   // Pass text as an argument so file names can never run as AppleScript.
   execFileSync('/usr/bin/osascript',['-e','on run argv','-e',
@@ -211,13 +226,11 @@ function run(kind) {
     const next = (kind === 'Projects' ? projects : code)(cfg,prev);
     if (next !== prev) atomic(state,JSON.stringify(next));
     status = next.summary + (next.lastCopy ? '\nLast changed copy: '+new Date(next.lastCopy).toLocaleString() : '');
+    ({problem,message} = attention(next));
     if (next.skipped?.length) {
-      problem = 'skipped';
       status += '\nNOT backed up. Commit these new files to include them:\n' +
         next.skipped.slice(0,30).map(f => '  ' + f).join('\n') +
         (next.skipped.length > 30 ? '\n  and ' + (next.skipped.length-30) + ' more' : '');
-      message = next.skipped.length + ' new file(s) not in the GitHub backup: ' +
-        next.skipped.slice(0,3).join(', ') + '. Commit them to include them.';
     }
   } catch (e) {
     status = 'Backup needs attention. Will retry automatically.\n'+e.message.slice(0,350);
@@ -235,4 +248,4 @@ if (require.main === module) {
   check(['Projects','Code'].includes(process.argv[2]), 'Choose Projects or Code');
   run(process.argv[2]);
 }
-module.exports = {projects,code,validate,allowed,alertUser};
+module.exports = {projects,code,validate,allowed,alertUser,attention};
