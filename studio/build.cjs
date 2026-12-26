@@ -5,7 +5,7 @@ fs.writeFileSync(
   read("index.html")
     .replace(
       '<link rel="stylesheet" href="studio.css">',
-      () => '<style id="kitStyles">'  + read("studio.css") + "</style>",
+      () => '<style id="kitStyles">' + read("studio.css") + "</style>",
     )
     .replace(
       /<script src="assets.js".*<\/script>/,

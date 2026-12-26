@@ -2950,3 +2950,13 @@ dialog:has(#scenePicker) { width: min(760px, 94vw); }
   #printKit > div:last-child { break-after: auto; }
   #printKit article { box-shadow: none; }
 }
+#exports summary { color: #5721a4; cursor: pointer; font-weight: 600; }
+#exports details .stack { padding-top: 18px; }
+#exports details label { display: grid; gap: 6px; }
+#exports textarea { resize: vertical; font: 12px monospace; }
+#homeSearch { flex: 1; }
+#desk .deskBody > .spread button { flex: none; }
+@media (max-width: 600px) {
+  .player footer { gap: 4px; font-size: 12px; flex-wrap: wrap; }
+  .player footer button { padding: 6px; gap: 4px; }
+}

@@ -736,7 +736,7 @@ function designAction(k, v, o) {
   return true;
 }
 document.addEventListener("contextmenu", (e) => {
-  if (playing || bgDraft || cropping || !e.target.closest(".area article"))
+  if (playing || bgDraft || cropping || picking || !e.target.closest(".area article"))
     return;
   e.preventDefault();
   $(".popMenu")?.remove();

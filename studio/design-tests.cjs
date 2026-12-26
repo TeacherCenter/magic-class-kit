@@ -80,7 +80,7 @@ const { chromium } = require("playwright-core"),
     await q("textarea").blur();
     await q("[data-field=font]").selectOption("Georgia");
     await c("format:italic");
-    await q("summary").click();
+    await q("aside.right summary").click();
     await q("[data-field=shadow]").check();
     await ok(
       'selected().italic&&selected().font==="Georgia"&&selected().shadow',

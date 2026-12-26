@@ -123,6 +123,9 @@ function demo() {
   };
 }
 window.addEventListener("beforeunload", (e) => {
+  // Begin the outstanding transaction before pagehide, while the revision
+  // check can still run. Never bypass another window's changes on close.
+  finishSaving();
   if (saveLabel === "Saving…" || saveLabel.startsWith("Save failed")) {
     e.preventDefault();
     e.returnValue = true;
@@ -378,7 +381,7 @@ function inspector(o) {
         btn(
           "choose",
           "MousePointerClick",
-          picking ? "Click a target on canvas" : "Choose on canvas",
+          picking === "drop" ? "Click a target on canvas" : "Choose on canvas",
           "outline",
         );
       body += check("infinite", "Drag unlimited copies", o);
@@ -910,8 +913,14 @@ function act(key) {
     case "exportOptions":
       exportOptions();
       break;
+    case "copyEmbed":
+      copyEmbed();
+      break;
     case "playFile":
       savePlayer();
+      break;
+    case "savePicture":
+      savePicture();
       break;
     case "printKit":
       printKit();
@@ -1720,6 +1729,7 @@ async function upload(files, x, y, replace) {
       };
       if (replace?.mask && find(replace.id) === replace) {
         fillFrame(replace, k);
+        finishSaving();
         return;
       }
       if (replace && find(replace.id) === replace) {
@@ -1727,6 +1737,7 @@ async function upload(files, x, y, replace) {
           replace.asset = k;
           replace.name = library.assets[k].name;
         });
+        finishSaving();
         return;
       }
       fileIn(k);
@@ -1737,6 +1748,8 @@ async function upload(files, x, y, replace) {
       }
       search = "";
       asset(k, x, y);
+      // The quick recovery note contains placement only, never image data.
+      if (f === files.at(-1)) finishSaving();
     } catch {
       toast("Could not read this image. Try a PNG or JPEG.");
     }
@@ -1768,7 +1781,7 @@ document.ondragover = (e) => {
 };
 document.ondrop = (e) => {
   e.preventDefault();
-  if (playing || bgDraft || cropping || dialog.open) return;
+  if (playing || bgDraft || cropping || picking || dialog.open) return;
   highlightDrop(e);
   if (layerDrop(e)) return;
   const target = dropFrame(e);
@@ -1787,7 +1800,7 @@ const editing = (e) =>
   e.target.matches("input,textarea,select") ||
   dialog.open;
 document.onpaste = (e) => {
-  if (playing || bgDraft || cropping || editing(e)) return;
+  if (playing || bgDraft || cropping || picking || editing(e)) return;
   let f = [...e.clipboardData.files];
   if (f.length)
     upload(
@@ -2671,6 +2684,7 @@ function readNote() {
     if (at < 0) library.projects.push(note.project);
     else library.projects[at] = note.project;
     library.desks[note.project.id] ??= { versions: [] };
+    if (!library.desks[note.project.id].trashed) library.current = note.project.id;
   } catch {}
 }
 window.addEventListener("pagehide", leaveNote);

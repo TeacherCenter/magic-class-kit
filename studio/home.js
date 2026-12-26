@@ -247,7 +247,10 @@ function deskAction(k, v) {
   }
   switch (k) {
     case "presentDesk":
-      if (!draws(p)) return toast("Open this project to repair it before presenting."), true;
+      if (!draws(p)) {
+        toast("Open this project to repair it before presenting.");
+        return true;
+      }
       if (p !== project) openProject(p);
       else dialog.close();
       fromProjects = { idx, sel, extra: [...extra] };
