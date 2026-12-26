@@ -113,11 +113,12 @@ function projects(cfg, previous = {}, getID = driveID) {
 // Only include tracked application paths. Never pass the user's index or local
 // project folders to git add, and never push the current branch automatically.
 function allowed(name) {
-  if (['.gitignore','README.md','Magic Class Kit.html','manifest.json','background.js'].includes(name)) return true;
+  if (['.gitignore','README.md','Magic Class Kit.html','manifest.json','background.js','package.json','package-lock.json'].includes(name)) return true;
   return /^(studio|icons|builder|popup|content|docs|tools)\/[\w .\/-]+\.(?:js|cjs|css|html|sh|md|applescript|txt)$/.test(name) &&
     !/(^|\/)(?:\.|backups\/|node_modules\/|Saved work|Daily copies)/i.test(name) ||
     /^studio\/(?:LICENSE|test-image\.png|(?:graphics|backgrounds)\/[\w-]+\.png)$/.test(name) ||
-    /^icons\/icon\d+\.png$/.test(name);
+    /^icons\/icon\d+\.png$/.test(name) ||
+    /^\.github\/workflows\/[\w-]+\.yml$/.test(name);
 }
 function code(cfg, previous = {}) {
   directory(cfg.repo);
