@@ -34,7 +34,8 @@ Object.assign(icons, {
   CodeXml:
     '<path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/>',
 });
-let homeView = "recent",
+let fromProjects = null,
+  homeView = "recent",
   homeQuery = "",
   homeItem,
   priorDraft;
@@ -84,9 +85,10 @@ function homeCard(p) {
   let m = library.desks[p.id],
     folder = library.projectFolders.find((f) => f.id === m.folder);
   return `<div class="deskCard">
- <button class="project" data-act="open:${p.id}">${safeThumb(p, 204)}</button>
+ <button class="project" aria-label="Open ${esc(p.name)}" data-act="open:${esc(p.id)}">${safeThumb(p, 204)}</button>
  <div class="spread"><strong>${esc(p.name)}</strong>${btn("starProject:" + p.id, "Star", "", m.star ? "starred" : "", m.star ? "Unfavorite" : "Favorite")}</div>
  <small>${esc(folder?.name || "My projects")} · ${p.pages?.length || 0} page${p.pages?.length === 1 ? "" : "s"}${m.template ? " · Template" : ""}</small>
+ <button class="presentCard" data-act="presentDesk:${esc(p.id)}" aria-label="Present ${esc(p.name)}">${icon("Play")}Present</button>
  <div class="row">${btn("copyDesk:" + p.id, "Copy", m.template ? "Use template" : "Duplicate")}${btn("manageDesk:" + p.id, "Pencil", "", "", "Rename, move or mark as template")}${btn("versions:" + p.id, "History", "", "", "Version history")}${btn("trashProject:" + p.id, "Trash2", "", "", "Delete project")}</div></div>`;
 }
 function trashCard(p) {
@@ -111,6 +113,10 @@ function homeResults() {
       (a, b) =>
         (library.desks[b.id].used || 0) - (library.desks[a.id].used || 0),
     );
+  $("#startShelf").hidden = !!homeQuery.trim() || homeView !== "recent";
+  $("#projectSection").textContent = homeQuery.trim() ? "Search results" :
+    ({ recent: "Recent projects", star: "Favorites", template: "Templates", trash: "Trash" })[homeView]
+    || library.projectFolders.find(f => f.id === homeView)?.name || "Projects";
   $("#homeGrid").innerHTML =
     items.map(inTrash ? trashCard : homeCard).join("") ||
     (inTrash
@@ -120,14 +126,21 @@ function homeResults() {
 function projects() {
   let navButton = (v, i, n) =>
     btn("deskView:" + v, i, n, homeView === v ? "active" : "");
-  const html = `<div id="desk"><div class="spread"><h2>My projects</h2>${btn("dismiss", "X", "", "", "Back to editor")}</div>
+  const html = `<div id="desk"><div class="spread"><h2 class="row">${icon("Sparkles")} Magic Class Kit</h2>${btn("dismiss", "X", "", "", "Back to editor")}</div>
  <div class="deskLayout"><div class="stack deskNav">
  ${btn("new", "Plus", "New project", "primary")}${navButton("recent", "Clock3", "Recent")}${navButton("star", "Star", "Favorites")}${navButton("template", "LayoutTemplate", "Templates")}${navButton("trash", "Trash2", "Trash")}
  <hr><h3>Folders</h3>${btn("deskFolder", "FolderPlus", "New folder", "outline")}${library.projectFolders.map((f) => navButton(f.id, "FolderOpen", f.name)).join("")}
  <hr>${btn("import", "Upload", "Import backup")}${btn("allBackup", "Download", "Back up everything")}${diskState ? btn("dailyCopies", "History", "Daily copies") : ""}${btn("clone", "Copy", "Copy current")}${btn("sample", "Sparkles", "Apple example")}
  <hr><h3>Drive via Finder</h3>${btn("driveSave", "Download", "Save a copy")}${btn("driveOpen", "FolderOpen", "Open project")}${btn("driveArt", "Images", "Add pictures")}
  </div><div class="deskBody"><div class="spread"><input id="homeSearch" placeholder="Search projects" aria-label="Search projects" value="${esc(homeQuery)}">${btn("versions:" + project.id, "History", "Version history", "outline")}</div>
- <p>${location.protocol === "file:" ? "Moving to the Mac app? Choose Back up everything here, then Import backup there." : "Use Import backup to bring in projects from the HTML editor."}</p><p id="storageNote">${esc(storageNote())}</p><div id="homeGrid"></div></div></div></div>`;
+ <div id="startShelf">
+   <button data-act="new">${icon("FilePlus2")}Blank page</button>
+   <button data-act="startDesk:kit">${img(src("Red apple"))}Drag &amp; count</button>
+   <button data-act="startDesk:flip">${img(src("clip-honeybee"))}Flip card</button>
+   <button data-act="startDesk:scene">${img(src("Meadow"))}Start with a scene</button>
+ </div>
+ <h3 id="projectSection"></h3><div id="homeGrid"></div>
+ <details class="deskStorage" ${diskState === "failed" || diskRecoveryNotice ? "open" : ""}><summary>Where your work is saved</summary><p id="storageNote">${esc(storageNote())}</p><p>Use Import backup to bring in a Magic Class Kit file.</p></details></div></div></div>`;
   const again = dialog.open && document.activeElement?.dataset.act;
   dialog.innerHTML = html;
   dialog.showModal();
@@ -227,12 +240,32 @@ function bringBack(id) {
 function deskAction(k, v) {
   let p = library.projects.find((a) => a.id === v);
   if (["starProject", "trashProject", "restoreProject", "purgeProject",
-       "copyDesk", "manageDesk", "saveDesk", "versions"].includes(k) && !p) {
+       "presentDesk", "copyDesk", "manageDesk", "saveDesk", "versions"].includes(k) && !p) {
     toast("That project no longer exists here.");
     if (dialog.open) projects();
     return true;
   }
   switch (k) {
+    case "presentDesk":
+      if (!draws(p)) {
+        toast("Open this project to repair it before presenting.");
+        return true;
+      }
+      if (p !== project) openProject(p);
+      else dialog.close();
+      fromProjects = { idx, sel, extra: [...extra] };
+      idx = 0;
+      act("play");
+      break;
+    case "startDesk":
+      if (v === "scene") {
+        chooseScene(true);
+        break;
+      }
+      openProject(fresh());
+      showSide("right");
+      addPreset(v);
+      break;
     case "allBackup":
       backup(true);
       break;

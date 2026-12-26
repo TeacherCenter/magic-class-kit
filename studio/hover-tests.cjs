@@ -96,6 +96,7 @@ const { chromium } = require("playwright-core"),
     await ok("page().items[1].hidden");
     await c("editMode");
     let dl = p.waitForEvent("download");
+    await c("exportOptions");
     await c("export");
     let f = await (await dl).path();
     await c("Projects");

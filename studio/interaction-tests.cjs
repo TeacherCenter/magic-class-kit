@@ -123,6 +123,7 @@ const { chromium } = require("playwright-core"),
       "JSON.parse(backupText).project.pages[0].items[2].otherTargets.length===1",
     );
     let dl = p.waitForEvent("download");
+    await c("exportOptions");
     await c("export");
     let file = await (await dl).path();
     await c("Projects");

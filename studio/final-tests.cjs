@@ -86,11 +86,16 @@ const { chromium } = require("playwright-core"),
     await ok('document.querySelectorAll(".deskCard").length===1');
     await c("dismiss");
     let backup = await v("projectFile().text()"),
-      bundle = await v("projectFile(true).text()");
+      bundle = await v("fullBackup().text()");
     await p.reload();
     await q(".area article").waitFor();
     await ok("library.projects.length===4&&page().items.length===2");
-    await p.goto("http://127.0.0.1:49371/");
+    // Use an independent browser profile for the restore test. Never write to the live desktop library.
+    const oldPage = p;
+    p = await b.newPage({ viewport: { width: 1360, height: 820 } });
+    p.on("pageerror", e => errors.push(e));
+    p.setDefaultTimeout(6500);
+    await p.goto(oldPage.url());
     await q(".area article").waitFor();
     if (!(await q("dialog").isVisible())) await c("Projects");
     await q("#importer").setInputFiles({

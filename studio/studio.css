@@ -2596,7 +2596,7 @@ header #title {
 }
 @media (max-width: 980px) {
   header strong,
-  header [data-act="export"] svg,
+  header [data-act="exportOptions"] svg,
   header [data-act="play"] svg {
     display: none;
   }
@@ -2847,4 +2847,116 @@ header :focus-visible,
 .deskCard div.project {
   display: grid;
   place-items: center;
+}
+
+/* Keep the stage central. Small windows show one inspector at a time. */
+main aside[hidden],
+main[data-layout=focus]:not(.player) > nav,
+main[data-layout=focus]:not(.previewing) section footer { display: none; }
+main:is([data-layout=right],[data-layout=focus]) nav .active,
+main:is([data-layout=left],[data-layout=focus]) .bar .active {
+  color: inherit;
+  background: transparent;
+}
+main:not(.player) nav { width: 68px; flex: none; }
+main:not(.player) aside.stack:not(:has(.fxGrid)) {
+  width: clamp(236px, 17.6vw, 284px);
+  padding-inline: 14px;
+  gap: 11px;
+}
+main:not(.player) aside.right:not(:has(.fxGrid)) { min-width: 250px; }
+section .bar { margin: 10px 0 0; padding: 4px; }
+section .bar:not(.letterBar) button { padding-block: 7px; }
+section .workspaceTools { padding: 0 12px; gap: 4px; flex: none; }
+.workspaceTools > button { padding-inline: 7px; gap: 6px; }
+.workspaceTools .focusSwitch { color: #5b28b7; background: #e9e3fa; }
+.workspaceTools .focusSwitch[aria-pressed=true] { background: #6023cd; color: white; }
+main[data-layout=focus] .workspaceTools { padding-bottom: 10px; }
+main[data-layout=focus] .workspaceTools > button:not(.focusSwitch) { display: none; }
+section footer { min-height: 76px; padding: 5px 8px; }
+@media (max-width: 1200px) {
+  main:not(.player) aside.stack:not(:has(.fxGrid)) { width: 250px; }
+  header #status { max-width: 15vw; white-space: normal; line-height: 1.15; }
+}
+@media (max-width: 900px) {
+  header #mode button { width: 68px; }
+  header #status { font-size: 11px; }
+  header > strong.center { display: none; }
+  section .workspaceTools { padding-inline: 3px; }
+}
+@container (max-width:580px) {
+  .workspaceTools > button:not([data-act=guideOptions]) svg { display: none; }
+  .workspaceTools > button, .workspaceTools .pair button { padding-inline: 4px; }
+}
+.right .builderPanel { padding: 10px; margin-bottom: 0; border-radius: 12px; }
+.right .builderPanel button { padding: 8px 6px; }
+.quickLinks, .targetResult { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.quickLinks button { flex: 1; font-size: 12px; gap: 4px; color: #51289a; background: white; }
+.quickLinks svg { width: 15px; }
+.targetResult { color: #6c34cb; background: #f7f6fd; border-radius: 10px; padding: 6px; }
+.dropChoices summary { color: #5423ad; padding: 10px; cursor: pointer; background: #f5f1ff; border-radius: 8px; font-weight: 600; }
+.dropChoices > div { padding: 14px 0; }
+.connecting .bar { padding-left: 14px; color: #51289a; gap: 14px; }
+.connecting .area .canConnect { cursor: pointer; outline: 3px dashed #007277; outline-offset: 3px; opacity: 1 !important; }
+.connecting .area .canConnect:is(:hover, :focus-visible) { outline: 6px solid #007277; }
+.connecting .chosen :is(.handle,.edgeGrip) { display: none; }
+
+/* Project launch pad */
+#desk .deskBody { background: white; }
+#desk > .spread { padding-block: 10px; }
+#desk > .spread button:hover { color: white; }
+#desk .deskLayout { height: min(80vh, 720px); }
+#startShelf:not([hidden]) { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin-top: 18px; }
+#startShelf button { border-radius: 12px; background: #f1ebff; color: #5425ac; min-height: 68px; font-size: 13px; gap: 9px; white-space: normal; }
+#startShelf button:nth-child(2) { color: #873323; background: #fff1e7; }
+#startShelf button:nth-child(3) { color: #654207; background: #fff6d6; }
+#startShelf button:nth-child(4) { color: #075851; background: #e0f5ef; }
+#startShelf :is(img,svg) { width: 38px; height: 38px; object-fit: contain; border-radius: 7px; }
+#startShelf button:last-child img { object-fit: cover; }
+#startShelf button:hover, .deskCard .project:hover { box-shadow: inset 0 0 0 2px #7950d5; }
+#projectSection { margin: 22px 0 4px; font-size: 17px; }
+.deskCard .presentCard { color: #5624b6; background: #f0eaff; margin-top: 12px; width: 100%; font-size: 13px; }
+.deskCard .presentCard svg { width: 16px; height: 16px; }
+.deskCard .presentCard:hover { background: #6429cd; color: white; }
+.deskCard > .row { margin-top: 5px; }
+.deskStorage { margin-top: 12px; color: #606680; font-size: 13px; overflow-wrap: anywhere; }
+.deskStorage summary { cursor: pointer; margin-bottom: 6px; }
+@media (max-width: 940px) {
+  #startShelf:not([hidden]) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #startShelf button { min-height: 44px; padding: 5px; }
+  #startShelf :is(img,svg) { width: 30px; height: 30px; }
+  #desk .deskLayout { grid-template-columns: 164px minmax(0,1fr); }
+  #desk :is(.deskBody, .deskNav) { padding: 12px; }
+}
+
+dialog:has(#scenePicker) { width: min(760px, 94vw); }
+.sceneTiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(148px,100%),1fr)); gap: 10px; }
+.sceneTiles button { flex-direction: column; padding: 5px 5px 9px; font-size: 13px; border: 2px solid #e9eaf2; }
+.sceneTiles button[aria-pressed=true], .sceneTiles button:hover { border-color: #7538dd; background: #f5f1ff; color: #5426a6; }
+.sceneTiles .mini { width: 100%; height: auto; aspect-ratio: 16/9; object-fit: cover; border-radius: 5px; }
+.sceneTiles span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#sceneUploads button { max-width: 220px; }
+#sceneUploads img { object-fit: contain; }
+
+#exports strong { overflow-wrap: anywhere; }
+#exports p { margin-top: -7px; }
+#printKit { display: none; }
+@media print {
+  @page { size: letter landscape; margin: 0.45in; }
+  body:has(#printKit) { overflow: visible; background: white; print-color-adjust: exact; }
+  body:has(#printKit) > :not(#printKit) { display: none !important; }
+  #printKit { display: block; }
+  #printKit > div { display: grid; place-items: center; height: 672px; break-after: page; }
+  #printKit > div:last-child { break-after: auto; }
+  #printKit article { box-shadow: none; }
+}
+#exports summary { color: #5721a4; cursor: pointer; font-weight: 600; }
+#exports details .stack { padding-top: 18px; }
+#exports details label { display: grid; gap: 6px; }
+#exports textarea { resize: vertical; font: 12px monospace; }
+#homeSearch { flex: 1; }
+#desk .deskBody > .spread button { flex: none; }
+@media (max-width: 600px) {
+  .player footer { gap: 4px; font-size: 12px; flex-wrap: wrap; }
+  .player footer button { padding: 6px; gap: 4px; }
 }

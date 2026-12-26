@@ -39,6 +39,7 @@ const { chromium } = require("playwright-core"),
     await q(".adjustments summary").click();
     await q("[data-field=verticalFlip]").check();
     await ok('$(".adjustments").open');
+    await c("Images");
     await q("#search").fill("apple");
     await c("Frames");
     await c("Images");

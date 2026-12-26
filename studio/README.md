@@ -1,6 +1,23 @@
-Open ../Magic Class Kit.html in Chrome. It is self-contained and works offline. Use File > New project to start fresh. Export downloads a portable JSON copy including all used images. File > Import backup opens a new copy. Use one editing tab at a time. Browser data clearing, changing profiles and private windows can cause loss of autosaves.
+Open ../Magic Class Kit.html in Chrome. It is self-contained and works offline. Use File > New project to start fresh. Export → Editable project downloads a portable JSON copy including the images used by this activity. File > Import backup opens a new copy. Use one editing tab at a time. Browser data clearing, changing profiles and private windows can cause loss of autosaves.
 
 The standalone file is generated. Edit studio.js, studio.css and index.html, then run node build.cjs here. For regression testing use node smoke.cjs with playwright-core on the Node module path and Google Chrome installed. Tests use a fresh temporary profile. The bundled Lucide icons are covered by LICENSE.
+
+## A roomier editor
+
+Use Focus under the page or press F to tuck the panels and thumbnails away while arranging pieces. Press Escape or Show panels to bring them back. In a window up to 1200 pixels wide, choose Images or another tool on the left to browse, then use Design, Animate or Interact above the page to switch to the selected object’s settings. The / shortcut finds tools.
+
+Use Interact → Drag to… and select a target, or choose Reveal…, click a piece and save the interaction. You can also use Tab and Enter to choose a highlighted target. Purple lines show drops and teal lines show rule targets. Drop feedback contains the correct and missed drop settings.
+
+Projects includes quick starts and a Present button for each project. Use Projects in the player to return. Choose Start with a scene for a new project or Background below the canvas to change only the current page. Choose an illustration or one of your uploaded pictures. Applying a new scene resets its placement. Undo restores the previous scene and framing.
+
+## Export and share
+
+- **Playable activity · HTML** opens directly in a browser. Send the downloaded file only to people allowed to view all the activity’s content, including hidden objects. The file includes the player, assets and media used in this project. It omits unrelated projects, versions and library uploads. Playback changes reset on reload. No installation or account is needed. Videos and linked sites still require internet access and some sites block embedded playback.
+- **Editable project** or Command-S downloads a .magic.json file for importing into the editor.
+- **Current page · PNG** saves a picture at the canvas dimensions in Chrome. **Print or save as PDF** uses the browser print dialog for the whole project. These static formats show the initial page without hidden objects, interactive zones or animation.
+- **Embed a hosted activity** builds iframe code from an existing HTTPS player address. It does not upload anything or create a public link. Use only a host that serves the player as HTML and allows embedding.
+
+Run `node refinement-tests.cjs` after rebuilding to test the narrow editor, target selection, launch controls, background placement, picture and PDF output, and playback in a clean offline browser profile.
 
 ## Design tools
 Shift-click or drag a selection rectangle to select several objects. Group with Command-G, ungroup with Shift-Command-G. Use Layers to select a single group member. Groups are for arranging objects in Edit. Preview uses each member's own behavior. Hold Option during a move to suppress snapping guides.
@@ -29,7 +46,7 @@ Draw one motion route per object and use Adjust path to drag its control points.
 Timeline below the canvas shows the first cycle for each animated object, with a separate initial delay for automatic playback. The size control opens Page settings. Select a transition on the incoming page. Match movement uses shared object IDs on duplicated pages of equal size, interpolating position and scale. Change pages in Preview to test. Run node motion-tests.cjs with playwright-core available.
 
 ## Workspace and hover
-Uploads → trash icon removes an image from library views. Restore in Uploads → Trash. Only unused assets can be deleted forever. Background below the canvas opens Fit/Fill, zoom and positioning. Drag the image, then Done to commit or Cancel to discard. New folder is available from image details and web result previews.
+Uploads → trash icon removes an image from library views. Restore in Uploads → Trash. Only unused assets can be deleted forever. Background below the canvas opens the scene picker. Use Adjust current for Fit/Fill, zoom and positioning. Drag the image, then Done to commit or Cancel to discard. New folder is available from image details and web result previews.
 
 Select a picture or hotspot → Interact → When hovered. Pick a tile or a saved animation preset. Use the optional click animation to layer a click over idle and hover motion. Preview or Present with a mouse or trackpad. Hover does not trigger on touch. The current files include workspace.js and hover.js. Browser tests: workspace-tests.cjs and hover-tests.cjs.
 
@@ -47,7 +64,7 @@ The classroom tools live in present.js. Run node presentation-tests.cjs for the 
 
 Open Magic Class Kit.app in your home Applications folder. The Mac launcher uses the installed Google Chrome and /usr/local/bin/node. It serves the bundled editor only on http://127.0.0.1:49371/ and starts at My projects. Keep the same Chrome profile. The launcher starts a local helper supervised by macOS for the current login session. It restarts if interrupted. After logging out or restarting your Mac, open Magic Class Kit.app before using restored Chrome tabs.
 
-Your original local file and the desktop app have separate browser storage. To move existing work, save and refresh the original file in its original browser, then choose Projects → Export all projects. In the app choose Import backup and select that JSON file once. It adds copies of your projects, used media, folders associated with those projects, favorites and template flags. This transfer excludes unused uploads, old versions and editor presets. The two libraries do not sync.
+Your original local file and the desktop app have separate browser storage. To move existing work, save and refresh the original file in its original browser, then choose Projects → Back up everything. In the app choose Import backup and select that JSON file once. It adds copies of your projects, used media, folders associated with those projects, favorites and template flags. A full backup includes unused uploads, saved versions and editor presets. The two libraries do not sync.
 
 Use the pencil on a project to rename, move or mark it as a template. In Templates, clicking a thumbnail creates a copy. Click the clock arrow for version history. Edits capture up to ten prior states per project, spaced at least two minutes apart. Save named versions before major edits. Restore copy keeps your current project. Autosave and versions use local browser data. Export a backup to protect against browser data loss.
 

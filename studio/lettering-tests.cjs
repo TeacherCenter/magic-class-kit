@@ -131,7 +131,9 @@ const { chromium } = require("playwright-core"),
     await ok(
       'selected().runs[0].to===1&&library.media[selected().runs[0].font].kind==="font"',
     );
-    assert.notEqual(await v("selected().runs[0].font"), fid);
+    // An exact match must reuse the imported font, including on a second import.
+    assert.equal(await v("selected().runs[0].font"), fid);
+    assert.equal(await v('mediaOf("font").length'), 1);
     await c("tab:Design");
     await c("typeHere");
     await p.keyboard.type("Today");

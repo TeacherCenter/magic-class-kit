@@ -901,6 +901,7 @@ function libraryAction(k, v) {
         library.filing[v] = parent;
       }
       persist();
+      finishSaving();
       dialog.close();
       render();
       break;
