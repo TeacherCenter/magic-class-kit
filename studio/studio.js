@@ -350,6 +350,7 @@ function inspector(o) {
   if (!o)
     return panel(
       "Page",
+      btn("linkMap", "MousePointerClick", "Page connections", "outline") +
       btn("scenes", "Images", "Choose background", "outline") +
       (page().bg
         ? btn("bgEdit", "Images", "Adjust background", "primary")
@@ -372,6 +373,7 @@ function inspector(o) {
     );
   let body = `<div class="row">${src(o.asset) ? img(src(o.asset)) : icon(o.mask ? "Scaling" : shapes[o.shape] || "Type")}<strong>${esc(o.layerName || o.name)}</strong></div><hr>`;
   if (right === "Interact") {
+    body += btn("linkMap", "MousePointerClick", "Page connections", "outline");
     if (o.zone !== "drop" && !o.scratch && !o.site) body += rulePanel(o);
     if (o.widget || o.zone || o.scratch) body += widgetControls(o);
     if (!o.zone && !o.scratch) body += check("drag", "Draggable", o);
@@ -410,7 +412,7 @@ function inspector(o) {
           ["", ...actionTypes].map((x) => [x, x || "Choose an action…"]),
           o.click,
         );
-      if (actionTypes.slice(0, 8).includes(o.click))
+      if (o.click && !["Celebrate", "Chime", "Next page"].includes(o.click))
         body += targets("to", o, "This object");
       body += clickControls(o);
       if (mediaOf("audio").length) body += sounds("clickSound", o.clickSound);
@@ -709,7 +711,6 @@ function draw() {
   fit();
   initTiles();
   initHoverTiles();
-  drawRouteOverlay();
 }
 // Page pictures that did not change are moved over instead of drawn again.
 const drawnAs = new WeakMap();
@@ -752,6 +753,7 @@ function fit() {
   f.style.height = H() * scale + "px";
   f.firstChild.style.transform = "scale(" + scale + ")";
   drawEditorTools();
+  drawRouteOverlay();
 }
 window.onresize = fit;
 function add(o) {
@@ -917,6 +919,9 @@ function act(key) {
       break;
     case "copyEmbed":
       copyEmbed();
+      break;
+    case "protectedPlayer":
+      protectedPlayer();
       break;
     case "playFile":
       savePlayer();
@@ -1354,6 +1359,18 @@ function runAction(o, chain = []) {
     case "Toggle":
       show(t, !t.hidden, chain);
       break;
+    case "Pause animation":
+    case "Resume animation": {
+      const pause = o.click === "Pause animation";
+      const root = node(t)?.querySelector(".baseMotion");
+      for (const motion of root?.getAnimations({ subtree: true }) || []) {
+        if (motion.id !== "kit") continue;
+        if (pause && motion.playState === "running") motion.pause();
+        if (!pause && motion.playState === "paused") motion.play();
+      }
+      break;
+    }
+    case "Restart animation":
     case "Animate":
       animate(t, false, false, chain);
       break;
@@ -1387,12 +1404,18 @@ function press(e) {
   }
   if (document.activeElement?.matches("input,textarea,select"))
     document.activeElement.blur();
-  if (e.target.dataset.point && !playing && selected()) {
+  const handle = e.target.closest(".routeOverlay [data-point]");
+  if (handle && !playing && selected()) {
+    e.preventDefault();
+    stopMotion(selected());
+    clearSequencePreview();
+    a.setPointerCapture(e.pointerId);
+    routeIndex = +handle.dataset.point;
     let [x, y] = point(e);
     hold = {
       adjust: true,
-      anchor: +e.target.dataset.point,
-      gap: +e.target.dataset.gap,
+      anchor: routeIndex,
+      stops: routeStops(selected()),
       x,
       y,
       o: selected(),
@@ -1401,6 +1424,7 @@ function press(e) {
     return;
   }
   let o = find(e.target.closest(".obj")?.dataset.id);
+  if (!o && playing && e.pointerType === "touch") o = nearbyButton(e);
   if (drawing && selected() && !playing) {
     stopMotion(selected());
     path = [[0, 0]];
@@ -1501,6 +1525,7 @@ function dragMove(e) {
     return;
   }
   if (hold.route) {
+    [dx, dy] = routeDelta(o, dx, dy);
     path.push([Math.round(dx), Math.round(dy)]);
     node(o).querySelector(".art").style.transform =
       "translate(" + dx + "px," + dy + "px)";
@@ -1508,10 +1533,17 @@ function dragMove(e) {
   }
   if (playing && !o.drag) return;
   if (!hold.moved) {
-    if (Math.hypot(dx, dy) < 4) return;
+    const threshold = playing && hold.touch ? 9 / scale : 4;
+    if (Math.hypot(dx, dy) < threshold) return;
     if (playing) hoverEnd(false);
     if (!playing) remember();
-    if (playing && o.infinite) o = duplicateLive();
+    if (playing && o.infinite) {
+      const { x, y } = liveBox(o);
+      o = duplicateLive();
+      stopMotion(o);
+      orig.x = x;
+      orig.y = y;
+    } else if (playing) takeMotion(o, orig);
     hold.moved = true;
     $(".quickTools")?.remove();
     node(o).style.zIndex = 50;
@@ -1562,6 +1594,7 @@ function dragMove(e) {
   }
   let n = node(o);
   n.style.cssText = pos(o) + ";z-index:50";
+  if (playing && hold.touch && o.target) markLanding(hold, landing(o, e));
   if (o.mask && resize) n.querySelector(".baseMotion").innerHTML = photoArt(o);
   if (o.text != null && resize)
     n.querySelector(".baseMotion").innerHTML = textArt(o);
@@ -1584,13 +1617,13 @@ function release(e) {
     return;
   }
   if (hold.adjust) {
+    finishRouteDrag(hold, true);
     hold = null;
-    persist();
     render();
-    animate(selected(), true);
     return;
   }
   let { o, moved, orig, route } = hold;
+  markLanding(hold, null);
   hold = null;
   if (route) {
     drawing = false;
@@ -1598,6 +1631,8 @@ function release(e) {
       commit(() => {
         addTrack(o, "Path");
         o.path = path;
+        delete pathTrack(o).stops;
+        delete pathTrack(o).style;
         editingPath = false;
       });
       animate(o, true);
@@ -1647,7 +1682,9 @@ function withHold(e, run) {
     hold = [...holds.values()].at(-1) || null;
   }
 }
-function putBack({ o, orig, moved, scratch }) {
+function putBack(h) {
+  markLanding(h, null);
+  const { o, orig, moved, scratch } = h;
   if (!moved || scratch) return;
   if (o.spawn && !orig.spawn) return discardClone(o);
   o.x = orig.x;
@@ -1695,6 +1732,12 @@ document.onpointercancel = (e) => {
     holds.delete(e.pointerId);
     hold = [...holds.values()].at(-1) || null;
     putBack(h);
+  } else if (h?.adjust || h?.route) {
+    holds.delete(e.pointerId);
+    hold = null;
+    if (h.adjust) finishRouteDrag(h, false);
+    drawing = false;
+    render();
   } else document.onpointerup(e);
 };
 // Camera photos are far larger than any page. Keep up to 2560 pixels a side.
@@ -1873,6 +1916,7 @@ function pieceKeys(e) {
     }[e.key];
     if (step) {
       e.preventDefault();
+      takeMotion(piece, orig);
       const by = e.shiftKey ? 5 : 25;
       piece.x = clamp(piece.x + step[0] * by, 0, W() - piece.w);
       piece.y = clamp(piece.y + step[1] * by, 0, H() - piece.h);
@@ -1894,23 +1938,16 @@ function pieceKeys(e) {
         return true;
       }
       if (!self) {
-        piece.x = clamp(o.x + (o.w - piece.w) / 2, 0, W() - piece.w);
-        piece.y = clamp(o.y + (o.h - piece.h) / 2, 0, H() - piece.h);
+        const box = liveBox(o);
+        takeMotion(piece, orig);
+        piece.x = clamp(box.x + (box.w - piece.w) / 2, 0, W() - piece.w);
+        piece.y = clamp(box.y + (box.h - piece.h) / 2, 0, H() - piece.h);
         n.style.cssText = pos(piece);
       }
-      const goals = eligible(piece),
-        r = n.getBoundingClientRect(),
-        inside = (t) =>
-          !t.hidden &&
-          piece.x + piece.w / 2 >= t.x &&
-          piece.x + piece.w / 2 <= t.x + t.w &&
-          piece.y + piece.h / 2 >= t.y &&
-          piece.y + piece.h / 2 <= t.y + t.h,
-        right = goals.some(inside);
-      finishDrop(piece, orig, {
-        clientX: r.left + r.width / 2,
-        clientY: r.top + r.height / 2,
-      });
+      const goals = eligible(piece), r = n.getBoundingClientRect();
+      const center = {clientX: r.left + r.width / 2, clientY: r.top + r.height / 2};
+      const right = landing(piece, center);
+      finishDrop(piece, orig, center);
       say(
         right
           ? describe(piece) + ": correct"
@@ -2008,7 +2045,7 @@ document.onkeydown = (e) => {
     }
     return;
   }
-  if (editing(e)) return;
+  if (editing(e) || routeKeys(e)) return;
   if (cropping) {
     if (e.key === "Escape") act("cancelCrop");
     return;
@@ -2945,7 +2982,8 @@ function draws(p) {
       for (let o of page().items) {
         if (typeof o.id !== "string") return false;
         sel = o.id;
-        tracks(o).map((t) => timeFrames(t, o, 1000));
+        const { rows, total } = arrange(tracks(o));
+        for (const t of rows) timeFrames(t, o, total);
         for (right of ["Design", "Animate", "Interact"]) inspector(o);
       }
       scene(page());

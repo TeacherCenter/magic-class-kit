@@ -14,6 +14,12 @@ function exportOptions() {
     (online
       ? "<p>Videos and websites need internet access. Some only work using Open in a new tab.</p>"
       : "") +
+    btn(
+      "protectedPlayer",
+      "Lock",
+      "Playable HTML with access code",
+      "outline",
+    ) +
     btn("export", "Download", "Editable project · .magic.json", "outline") +
     "<p>Import in Magic Class Kit to keep editing.</p>" +
     btn("savePicture", "Images", "Current page · PNG", "outline") +
@@ -52,16 +58,24 @@ async function copyEmbed() {
   }
 }
 function savePlayer() {
-  const code = $("#kitRuntime"),
-    css = $("#kitStyles");
-  if (!code || !css)
+  if (!$("#kitRuntime") || !$("#kitStyles"))
     return toast("Open the built Magic Class Kit app to create a player.");
   const data = JSON.stringify(portable(project)).replaceAll("<", "\\u003c");
+  const file = playerBlob(data);
+  saveBlob(file, project.name.replace(/[\\/:]/g, "-") + ".play.html");
+  dialog.close();
+}
+function playerBlob(data, protectedFile = false) {
+  const code = $("#kitRuntime"),
+    css = $("#kitStyles");
+  const gate = protectedFile
+    ? '<form id="unlockKit" autocomplete="off"><div class="stack"><h1>Magic Class Kit</h1><label>Activity access code<input type="password" autofocus autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" required placeholder="Paste your code"></label><button class="primary">Open activity</button><p role="status">Use the code shared by your teacher.</p></div></form>'
+    : "";
   const end = "<" + "/script>";
-  const file = new Blob(
+  return new Blob(
     [
       '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>',
-      esc(project.name),
+      protectedFile ? "Magic Class Kit" : esc(project.name),
       "</title><style>",
       css.textContent,
       "</style>",
@@ -70,15 +84,147 @@ function savePlayer() {
       '<script id="sharedActivity" type="application/json">',
       data,
       end,
-      "<script>",
+      gate,
+      protectedFile ? '<script type="text/plain" id="kitSource">' : "<script>",
       code.textContent,
       end,
+      protectedFile ? "<script>(" + unlockKit.toString() + ")()" + end : "",
       "</body></html>",
     ],
     { type: "text/html;charset=utf-8" },
   );
-  saveBlob(file, project.name.replace(/[\\/:]/g, "-") + ".play.html");
-  dialog.close();
+}
+// Included as a standalone bootstrap. No editor, project or player listeners
+// run until Web Crypto authenticates the activity with the supplied code.
+function unlockKit() {
+  const form = document.getElementById("unlockKit"),
+    field = form.querySelector("input"),
+    notice = form.querySelector("p"),
+    button = form.querySelector("button");
+  const payload = document.getElementById("sharedActivity");
+  if (!window.crypto?.subtle) {
+    notice.textContent =
+      "Open this file in a current browser or use a trusted HTTPS site.";
+    button.disabled = true;
+    return;
+  }
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (button.disabled) return;
+    const value = field.value.replace(/[\s-]/g, "");
+    if (!/^[a-f0-9]{32}$/i.test(value)) {
+      notice.textContent = "Paste the full code that came with this activity.";
+      field.focus();
+      return;
+    }
+    button.disabled = true;
+    notice.textContent = "Opening…";
+    try {
+      const { iv, cipher } = JSON.parse(payload.textContent);
+      const raw = Uint8Array.from(value.match(/../g), (part) =>
+        parseInt(part, 16),
+      );
+      const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, [
+        "decrypt",
+      ]);
+      const bytes = Uint8Array.from(atob(cipher), (c) => c.charCodeAt(0));
+      const plain = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: new Uint8Array(iv) },
+        key,
+        bytes,
+      );
+      payload.textContent = new TextDecoder().decode(plain);
+    } catch {
+      notice.textContent =
+        "This code didn’t open the activity. Check that the code and file go together.";
+      button.disabled = false;
+      field.select();
+      return;
+    }
+    field.value = "";
+    form.remove();
+    const runtime = document.getElementById("kitSource"),
+      script = document.createElement("script");
+    script.textContent = runtime.textContent;
+    runtime.replaceWith(script);
+  };
+}
+
+async function protectedPlayer() {
+  if (!window.crypto?.subtle || !$("#kitRuntime"))
+    return toast(
+      "Open the installed app or standalone HTML to create a protected file.",
+    );
+  dialog.innerHTML =
+    '<div id="accessKit" class="stack"><div class="spread"><h2>Activity with access code</h2>' +
+    btn("dismiss", "X", "", "", "Close") +
+    "</div><p>Save the code separately before you close this window. A new export creates a different code. The app can’t recover a lost code.</p>" +
+    '<label>Access code<input id="kitCode" readonly autocomplete="off" spellcheck="false"></label>' +
+    '<button class="outline" id="copyKitCode" disabled>Copy code</button>' +
+    '<button id="downloadKit" class="primary" disabled>Preparing activity…</button>' +
+    '<p role="status">Nothing is uploaded. Share the file directly or host it on a trusted HTTPS site. Send the code separately.</p>' +
+    "<small>Anyone with the file and code can open and copy the whole activity, including hidden content. Copies cannot be revoked.</small></div>";
+  const panel = $("#accessKit"),
+    field = $("#kitCode"),
+    copyCode = $("#copyKitCode"),
+    download = $("#downloadKit");
+  dialog.addEventListener(
+    "close",
+    () => {
+      field.value = "";
+      panel.remove();
+    },
+    { once: true },
+  );
+  try {
+    const input = new TextEncoder().encode(JSON.stringify(portable(project)));
+    const raw = crypto.getRandomValues(new Uint8Array(16)),
+      iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, [
+      "encrypt",
+    ]);
+    const bytes = new Uint8Array(
+      await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, input),
+    );
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 16384)
+      binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
+    const file = playerBlob(
+      JSON.stringify({ iv: Array.from(iv), cipher: btoa(binary) }),
+      true,
+    );
+    if (!panel.isConnected || !dialog.open) return;
+    field.value = Array.from(raw, (n) => n.toString(16).padStart(2, "0"))
+      .join("")
+      .toUpperCase()
+      .match(/.{4}/g)
+      .join("-");
+    copyCode.disabled = false;
+    copyCode.onclick = async () => {
+      field.select();
+      try {
+        await navigator.clipboard.writeText(field.value);
+        copyCode.textContent = "Code copied";
+      } catch {
+        copyCode.textContent = "Press ⌘C or Ctrl+C to copy";
+      }
+    };
+    download.disabled = false;
+    download.textContent = "Download protected HTML";
+    download.onclick = () =>
+      saveBlob(
+        file,
+        "Activity-" +
+          Array.from(iv.slice(0, 4), (n) =>
+            n.toString(16).padStart(2, "0"),
+          ).join("") +
+          ".play.html",
+      );
+  } catch {
+    panel.querySelector('[role="status"]').textContent =
+      "Couldn’t prepare this file. Try a smaller activity in the installed app.";
+    download.textContent = "Download unavailable";
+  }
 }
 function startPlayer() {
   const data = JSON.parse(sharedActivity.textContent);

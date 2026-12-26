@@ -20,8 +20,12 @@
 - [x] Illustrated scene picker with existing uploads and framing
 - [x] Local playable HTML, editable project, PNG, PDF and embed code for hosted files
 - [x] Tap-to-play animations, pause and seek in the editor, and actions after a sequence finishes
-- [ ] Expand the Paper cut, Stickers and Coloring collections
-- [ ] Hosted sharing links with access controls
+- [x] Motion path control points, smoothing, straight lines and keyboard editing
+- [x] Pause, resume and restart actions and the Page connections view
+- [x] Touch tap tolerance, landing feedback and motion path target positions
+- [x] Expand Paper cut, Stickers and Coloring to 17 matching subjects each
+- [x] HTML export with a separate access code for offline or hosted playback
+- [ ] Create and manage hosted sharing links from the editor
 - [ ] Physical classroom display and touch testing
 
 Before releases archive the current source and standalone file, run both Chrome suites, inspect the editor visually and verify older backups still open.

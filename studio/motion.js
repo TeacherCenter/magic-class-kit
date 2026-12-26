@@ -468,13 +468,6 @@ function controls(t, i, count) {
       ],
       String(t.amount || 100),
     );
-  if (t.name === "Path")
-    html += btn(
-      "editRoute",
-      "Pencil",
-      editingPath ? "Done editing" : "Adjust path",
-      "outline",
-    );
   return html + "</div>";
 }
 function motionPanel(o) {
@@ -518,7 +511,8 @@ function motionPanel(o) {
     drawing ? "Cancel drawing" : o.path ? "Redraw path" : "Draw motion path",
     drawing ? "active" : "outline",
   );
-  if (fxTab === "Loop")
+  if (editingPath && o.path?.length > 1) s = sequenceTransport(o, total) + routePanel(o);
+  if (!editingPath && fxTab === "Loop")
     s +=
       "<small>Loop effects repeat when added first. Use Loop continuously to repeat a full sequence.</small>";
   if (!rows.length)
@@ -638,9 +632,15 @@ function motionAction(key, v, o) {
       editingPath = false;
       render();
       return true;
+    case "route":
+      editRoute(o, v);
+      return true;
     case "editRoute":
       editingPath = !editingPath;
+      if (editingPath) trackIndex = items.findIndex(t => t.name === "Path");
+      routeIndex = 1;
       render();
+      if (editingPath && $(".right")) $(".right").scrollTop = 0;
       return true;
     case "fxSave":
       dialog.innerHTML =
@@ -805,55 +805,6 @@ function pageTransition(prior) {
     opts,
   );
 }
-function drawRouteOverlay() {
-  let o = selected(),
-    a = $(".area article");
-  if (!a || playing || !editingPath || right !== "Animate" || !o?.path?.length)
-    return;
-  let steps = Math.min(6, o.path.length - 1);
-  let points = o.path.map(([x, y]) => [x + o.x + o.w / 2, y + o.y + o.h / 2]);
-  let handles = Array.from({ length: steps }, (_, j) =>
-    Math.round(((j + 1) * (points.length - 1)) / steps),
-  );
-  a.querySelector(".routeOverlay")?.remove();
-  a.insertAdjacentHTML(
-    "beforeend",
-    '<svg class="routeOverlay"><polyline fill="none" stroke="#7730e7" stroke-dasharray="8 5" stroke-width="3" points="' +
-      points.map((p) => p.join(",")).join(" ") +
-      '"/>' +
-      handles
-        .map(
-          (i) =>
-            '<circle data-point="' +
-            i +
-            '" data-gap="' +
-            Math.ceil((points.length - 1) / steps) +
-            '" cx="' +
-            points[i][0] +
-            '" cy="' +
-            points[i][1] +
-            '" r="' +
-            7 / scale +
-            '"/>',
-        )
-        .join("") +
-      "</svg>",
-  );
-}
-function shiftRoute(e) {
-  let [x, y] = point(e),
-    h = hold;
-  if (!h.moved) {
-    remember();
-    h.moved = true;
-  }
-  h.o.path = h.before.map(([a, b], i) => {
-    let w = i === 0 ? 0 : Math.max(0, 1 - Math.abs(i - h.anchor) / h.gap);
-    return [a + w * (x - h.x), b + w * (y - h.y)];
-  });
-  drawRouteOverlay();
-}
-
 // A page delay applies once before the first cycle, unlike a track delay.
 function pageTimeline() {
   let items = page().items.filter((o) => tracks(o).length);
@@ -997,6 +948,9 @@ function sequenceTransport(o, total) {
     "s</span>" +
     btn("fxReset", "RotateCcw", "", "", "Return to starting position") +
     "</div>" +
+    (o.path?.length > 1 && !editingPath && pathTrack(o)
+      ? btn("editRoute", "Pencil", "Adjust path", "fxEnd")
+      : "") +
     (canLink
       ? (o.loop
           ? "<small>Turn off looping to use an end action.</small>"

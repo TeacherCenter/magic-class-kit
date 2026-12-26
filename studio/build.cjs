@@ -31,6 +31,8 @@ fs.writeFileSync(
         ";\n" +
         read("motion.js") +
         ";\n" +
+        read("routes.js") +
+        ";\n" +
         read("workspace.js") +
         ";\n" +
         read("hover.js") +
