@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { join } = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { projects, code, allowed, validate, alertUser } = require('./backup.cjs');
+const { projects, code, allowed, validate, alertUser, attention } = require('./backup.cjs');
 
 function fixture(t) {
   const base = fs.realpathSync(fs.mkdtempSync(join(require('node:os').tmpdir(),'kit-test-')));
@@ -184,4 +184,39 @@ test('A backup includes the setup files once they are committed',t=>{
   assert.equal(git('show','mac-backups:package.json'),'edited');
   const saved=git('ls-tree','-r','--name-only','mac-backups').split('\n');
   for (const f of setup) assert(saved.includes(f),f);
+});
+test('A replaced save is not reported as stuck, but an untagged daily copy is',t=>{
+  // Drive uploads a replaced file without tagging it, so only new files get an ID.
+  const cfg=fixture(t);
+  const file=join(cfg.library,'Saved work.json'), day='Daily copies/2026-12-26.json';
+  fs.mkdirSync(join(cfg.library,'Daily copies'));
+  fs.writeFileSync(join(cfg.library,day),save('day'));
+  fs.writeFileSync(file,save('first'));
+  let tagged=[cfg.drive];
+  const sync=last=>projects(cfg,last,p=>{
+    if (!tagged.includes(p)) throw Error('No such xattr');
+    return 'school';
+  });
+  const waiting=sync();
+  assert.deepEqual(waiting.pending,[day]);
+  assert.match(waiting.summary,/Waiting for Google Drive to upload Daily copies\/2026-12-26\.json/);
+  assert.equal(attention(waiting).problem,'pending');
+  assert.match(attention(waiting).message,/2026-12-26\.json/);
+  tagged.push(join(cfg.drive,'Automatic',day));
+  fs.writeFileSync(file,save('newer'));
+  const done=sync(waiting);
+  assert.equal(done.changed,1);
+  assert.deepEqual(done.pending,[]);
+  assert.doesNotMatch(done.summary,/Awaiting|Waiting|verified/);
+  assert.match(done.summary,/match this Mac.*cannot confirm.*Saved work\.json/);
+  assert.equal(attention(done).problem,'');
+  assert.equal(fs.readFileSync(join(cfg.drive,'Automatic','Saved work.json'),'utf8'),save('newer'));
+  // State left by the earlier script must not keep the false alarm going.
+  const old=structuredClone(done); old.cache['Saved work.json'].synced=false;
+  assert.deepEqual(sync(old).pending,[]);
+});
+test('Skipped code files still ask for attention',()=>{
+  assert.equal(attention({skipped:['studio/new.js']}).problem,'skipped');
+  assert.match(attention({skipped:['studio/new.js']}).message,/studio\/new\.js/);
+  assert.equal(attention({skipped:[]}).problem,'');
 });
