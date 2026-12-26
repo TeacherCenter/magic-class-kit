@@ -4,7 +4,13 @@ try
   do shell script "/bin/launchctl list " & jobName
   do shell script "/bin/launchctl start " & jobName
 on error
-  do shell script "/bin/launchctl submit -l " & jobName & " -- /usr/local/bin/node " & quoted form of base
+  try
+    set nodePath to do shell script "for n in /opt/homebrew/bin/node /usr/local/bin/node; do if [ -x \"$n\" ]; then echo \"$n\"; exit 0; fi; done; exit 1"
+  on error
+    display alert "Magic Class Kit needs Node.js" message "Node.js was not found on this Mac. Install it from nodejs.org, then open Magic Class Kit again. Your saved projects are not affected."
+    return
+  end try
+  do shell script "/bin/launchctl submit -l " & jobName & " -- " & quoted form of nodePath & " " & quoted form of base
 end try
 repeat 80 times
   try

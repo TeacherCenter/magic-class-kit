@@ -1,6 +1,8 @@
 # Magic Class Kit v2 — Design
 
-Date: 2026-12-21 · Status: draft for review
+Date: 2026-12-21 · Status: superseded, kept for history
+
+> **This is the original plan, not how the app works now.** It describes building activities in Google Slides with a Chrome side panel and a play link. Magic Class Kit became a standalone editor instead. For the current app, see the [studio guide](../../../studio/README.md) and the [project README](../../../README.md).
 
 ## 1. Intent and the why
 

@@ -1,6 +1,18 @@
 Open ../Magic Class Kit.html in Chrome. It is self-contained and works offline. Use File > New project to start fresh. Export → Editable project downloads a portable JSON copy including the images used by this activity. File > Import backup opens a new copy. Use one editing tab at a time. Browser data clearing, changing profiles and private windows can cause loss of autosaves.
 
-The standalone file is generated. Edit studio.js, studio.css and index.html, then run node build.cjs here. For regression testing use node smoke.cjs with playwright-core on the Node module path and Google Chrome installed. Tests use a fresh temporary profile. The bundled Lucide icons are covered by LICENSE.
+The standalone file is generated. Edit studio.js, studio.css and index.html, then run node build.cjs here. The bundled Lucide icons are covered by LICENSE.
+
+## Running the tests
+
+Install Google Chrome and Node.js 22 or later. From the repository root, run `npm ci` once to install playwright-core, then rebuild and run `npm run test:editor`. Add part of a name to run fewer suites, such as `node tools/editor-tests.cjs routes`. To run one file directly, as described in the sections below, run it from this folder. Every suite uses a fresh temporary Chrome profile, so your own projects are not touched.
+
+| Suite | Needs |
+|---|---|
+| `lettering-tests.cjs` | A Mac, for Command-key shortcuts and the Mac copy of Arial |
+| `library-tests.cjs` | A Mac, for Arial, and internet access to live Wikimedia search. It can fail when Wikimedia is slow or unavailable |
+| All other `*-tests.cjs` files and `smoke.cjs` | Any computer with Chrome. GitHub runs these on every push |
+
+The two Mac suites are skipped on other computers, so run `npm run test:editor` on a Mac before a release.
 
 ## A roomier editor
 
@@ -65,7 +77,7 @@ The classroom tools live in present.js. Run node presentation-tests.cjs for the 
 
 ## Mac app, dashboard and online content
 
-Open Magic Class Kit.app in your home Applications folder. The Mac launcher uses the installed Google Chrome and /usr/local/bin/node. It serves the bundled editor only on http://127.0.0.1:49371/ and starts at My projects. Keep the same Chrome profile. The launcher starts a local helper supervised by macOS for the current login session. It restarts if interrupted. After logging out or restarting your Mac, open Magic Class Kit.app before using restored Chrome tabs.
+Open Magic Class Kit.app in your home Applications folder. The Mac launcher uses the installed Google Chrome and Node. It looks for Node at /opt/homebrew/bin/node, then /usr/local/bin/node, and shows a message if neither exists. It serves the bundled editor only on http://127.0.0.1:49371/ and starts at My projects. Keep the same Chrome profile. The launcher starts a local helper supervised by macOS for the current login session. It restarts if interrupted. After logging out or restarting your Mac, open Magic Class Kit.app before using restored Chrome tabs.
 
 Your original local file and the desktop app have separate browser storage. To move existing work, save and refresh the original file in its original browser, then choose Projects → Back up everything. In the app choose Import backup and select that JSON file once. It adds copies of your projects, used media, folders associated with those projects, favorites and template flags. A full backup includes unused uploads, saved versions and editor presets. The two libraries do not sync.
 

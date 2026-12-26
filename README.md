@@ -8,7 +8,7 @@ Download the repository ZIP from GitHub and unzip it, or clone it with Git. Choo
 
 To check a copy without touching the installed app, open its standalone HTML in Chrome. The standalone file and desktop app have separate project libraries. An empty library in the standalone file is expected.
 
-To rebuild from the repository root with Node.js, run `(cd studio && node build.cjs)`. Run `git diff --exit-code -- "Magic Class Kit.html"` to check that the result matches the committed copy. The Mac launcher expects Chrome and Node at `/usr/local/bin/node`. The packaging command in the studio guide replaces the installed app, so keep a separate backup of your work before installing.
+To rebuild from the repository root with Node.js, run `(cd studio && node build.cjs)`. Run `git diff --exit-code -- "Magic Class Kit.html"` to check that the result matches the committed copy. The Mac launcher needs Chrome and Node. It looks for Node at `/opt/homebrew/bin/node`, then `/usr/local/bin/node`. The packaging command in the studio guide replaces the installed app, so keep a separate backup of your work before installing.
 
 ## Automatic checks
 
