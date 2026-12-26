@@ -82,13 +82,14 @@ const { chromium } = require("playwright-core");
     await p.waitForTimeout(400);
     await check("page().items.length===2");
     let download = p.waitForEvent("download");
+    await c("exportOptions");
     await c("export");
     let f = await (await download).path();
     await c("Projects");
     await p.setInputFiles("#importer", f);
-    await p.waitForTimeout(300);
+    await p.waitForFunction("library.projects.length===3");
     await check(
-      'library.projects.length===3&&src(page().items[1].asset).startsWith("data:image")',
+      'library.projects.length===3&&library.assets[page().items[1].asset].url.startsWith("data:image")',
     );
     await c("Projects");
     await c("new");

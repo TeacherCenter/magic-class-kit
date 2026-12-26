@@ -56,7 +56,10 @@ function rulePanel(o) {
       )
       .join("") +
     btn("ruleEdit:new", "Plus", "Add interaction", "primary") +
-    "<label>Starting state" +
+    '<div class="quickLinks">' +
+    (!o.zone && !o.drag ? btn("choose", "Move", "Drag to…", "outline") : "") +
+    btn("quickReveal", "Eye", "Reveal…", "outline", "Click this object to reveal another") +
+    "</div><label>Starting state" +
     options(
       "look",
       looks.map((x) => [x, x]),
@@ -141,7 +144,9 @@ function ruleDialog(o) {
     "</div>" +
     (r.action === "Celebrate"
       ? ""
-      : '<h3>3 &nbsp; Which object?</h3><div class="ruleTargets">' +
+      : '<div class="spread"><h3>3 &nbsp; Which object?</h3>' +
+        btn("pickRuleTarget", "MousePointerClick", "Choose on canvas", "outline") +
+        '</div><div class="ruleTargets">' +
         [o, ...page().items.filter((a) => a !== o && !a.site)]
           .map(
             (a) =>
@@ -185,6 +190,13 @@ function ruleDialog(o) {
 }
 function ruleCommand(k, v, o) {
   switch (k) {
+    case "pickRuleTarget":
+      startConnection("rule");
+      break;
+    case "quickReveal":
+      ruleDraft = { event: "Click", action: "Reveal", to: "", state: "Selected", when: "", index: -1, hide: true };
+      startConnection("rule");
+      break;
     case "ruleEdit": {
       let index = v === "new" ? -1 : Number(v),
         saved = rulesOf(o)[index];
@@ -248,4 +260,69 @@ function fireRules(o, event) {
     } else if (reactions.includes(r.action))
       runAction({ id: o.id, click: r.action, to: t.id });
   }
+}
+
+// The same picker handles drop zones and the object acted on by a rule.
+// A rule remains a draft until Save interaction, including its initial visibility.
+function startConnection(kind) {
+  const source = selected();
+  if (!page().items.some(t => t !== source && !t.editHidden && (kind !== "rule" || !t.site))) {
+    toast("Add another visible object to connect first.");
+    return;
+  }
+  if (dialog.open) dialog.close();
+  picking = kind;
+  drawing = false;
+  render();
+  if (keyboardUser) $(".area .obj.canConnect")?.focus();
+}
+function connectionUI() {
+  main.classList.add("connecting");
+  for (const el of document.querySelectorAll("header, nav, aside, section footer, .workspaceTools"))
+    el.inert = true;
+  for (const t of page().items) {
+    const el = node(t);
+    const valid = t !== selected() && !t.editHidden && !(picking === "rule" && t.site);
+    el.classList.toggle("canConnect", valid);
+    el.tabIndex = valid ? 0 : -1;
+  }
+  $(".bar").innerHTML = '<strong role="status">' +
+    (picking === "rule" ? "Choose the object to " + esc(ruleDraft.action.toLowerCase()) : "Choose a drop target") +
+    '</strong>' + btn("cancelConnect", "X", "Cancel", "outline");
+}
+function finishConnection(t) {
+  const kind = picking;
+  if (t && (t === selected() || (kind === "rule" && t.site))) return;
+  picking = false;
+  head.inert = false;
+  if (kind === "rule") {
+    if (t) {
+      ruleDraft.to = t.id;
+      ruleDraft.hide = true;
+    }
+    render();
+    ruleDialog(selected());
+  } else if (t) {
+    commit(() => Object.assign(selected(), {
+      target: t.id, snap: true, back: true, drag: true,
+    }));
+  } else render();
+}
+function connectionLines(o) {
+  if (!o || playing || picking || extra.length || right !== "Interact") return "";
+  const links = new Map();
+  for (const rule of rulesOf(o)) {
+    const t = find(rule.to);
+    if (t && t !== o) links.set(t, "#087b83");
+  }
+  if (o.drag) for (const t of eligible(o)) links.set(t, "#7434de");
+  if (!links.size) return "";
+  const x = o.x + o.w / 2, y = o.y + o.h / 2;
+  return '<svg class="guide" aria-hidden="true">' +
+    [...links].map(([t, color], i) => {
+      if (t.editHidden) return "";
+      const u = t.x + t.w / 2, v = t.y + t.h * 0.6;
+      const arc = clamp(Math.min(y, v) - 90, 10, H() - 10);
+      return `<defs><marker id="arrow${i}" markerWidth="5" markerHeight="5" refX="5" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="${color}"/></marker></defs><path d="M${x} ${y} Q${(x+u)/2} ${arc} ${u} ${v}" stroke="${color}" stroke-width="4" stroke-dasharray="10 8" fill="none" marker-end="url(#arrow${i})"/> `;
+    }).join("") + "</svg>";
 }

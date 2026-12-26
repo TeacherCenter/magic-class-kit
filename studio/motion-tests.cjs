@@ -90,6 +90,7 @@ const { chromium } = require("playwright-core"),
     await ok(fx + ".length===3");
     await c("editMode");
     let dl = p.waitForEvent("download");
+    await c("exportOptions");
     await c("export");
     let file = await (await dl).path();
     await c("Projects");

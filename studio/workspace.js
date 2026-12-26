@@ -154,7 +154,7 @@ document.addEventListener("keydown", (e) => {
 let bgDraft = null,
   bgDrag = null;
 function bgBox(p, config = p.placement || {}) {
-  let ratio = library.assets[p.bg]?.ratio || (p.bg === "Meadow" ? 16 / 9 : 1);
+  let ratio = library.assets[p.bg]?.ratio || (Object.hasOwn(sceneImages, p.bg) ? 1672 / 941 : p.bg === "Meadow" ? 16 / 9 : 1);
   let w =
       (config.fit === "fit" ? Math.min : Math.max)(W(p), H(p) * ratio) *
       clamp(+config.zoom || 1, 0.25, 5),
@@ -234,8 +234,50 @@ function showBgEditor() {
   };
   paintBg();
 }
+function chooseScene(newPage = false) {
+  const builtIn = ["Meadow", ...Object.keys(sceneImages)];
+  const tiles = keys => '<div class="sceneTiles">' + keys.map(k =>
+    `<button data-act="${newPage ? "newScene" : "setScene"}:${esc(k)}"
+      aria-pressed="${!newPage && page().bg === k}">${img(src(k))}<span>${esc(builtIn.includes(k) ? k : labelFor(k))}</span></button>`
+  ).join("") + "</div>";
+  dialog.innerHTML = '<div class="stack" id="scenePicker"><div class="spread"><h2>' +
+    (newPage ? "Start with a scene" : "Page background") + "</h2>" +
+    btn(newPage ? "backDesk" : "dismiss", "X", "", "", "Cancel") +
+    "</div>" + tiles(builtIn) +
+    (!newPage && page().bg ? '<div class="pair">' +
+      btn("bgEdit", "Settings2", "Adjust current", "outline") +
+      btn("removeScene", "X", "Remove", "outline") + "</div>" : "") +
+    '<h3>My uploads</h3><input type="search" id="sceneSearch" placeholder="Search uploaded pictures" aria-label="Search uploaded pictures"><div id="sceneUploads"></div></div>';
+  const searchBox = $("#sceneSearch"), all = uploadKeys().reverse();
+  function results() {
+    const matches = all.filter(k => labelFor(k).toLowerCase().includes(searchBox.value.trim().toLowerCase()));
+    $("#sceneUploads").innerHTML = matches.length ? tiles(matches) :
+      "<p>" + (all.length ? "No matching pictures." : "Add pictures in Images to use your own backgrounds.") + "</p>";
+  }
+  searchBox.oninput = results;
+  results();
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+}
 function backgroundCommand(k, v) {
+  if (k === "scenes") {
+    chooseScene();
+    return true;
+  }
+  if (k === "newScene" || k === "setScene" || k === "removeScene") {
+    dialog.close();
+    const bg = k === "removeScene" ? "" : v;
+    if (k === "newScene") {
+      const p = fresh();
+      p.pages[0].bg = bg;
+      openProject(p);
+    } else if (page().bg !== bg) {
+      commit(() => { page().bg = bg; delete page().placement; });
+    }
+    return true;
+  }
   if (k === "bgEdit" && page().bg) {
+    dialog.close();
     extra = [];
     sel = null;
     right = "Design";

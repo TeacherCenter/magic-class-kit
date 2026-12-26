@@ -7,10 +7,11 @@ function openShelf(k, force = false) {
       category,
       limit,
       search,
-      top: $(".left").scrollTop,
+      top: +$(".left").dataset.top || $(".left").scrollTop,
     });
-  const close = !force && left === k && !["Images", "Uploads"].includes(k);
+  const close = !force && !$(".left")?.hidden && left === k && !["Images", "Uploads"].includes(k);
   left = close ? "" : k;
+  showSide(left ? "left" : "right");
   const m = panelMemory.get(left);
   shelf = m?.shelf || "all";
   if (
@@ -151,9 +152,11 @@ function toolFinder() {
   const o = selected(),
     single = o && !extra.length;
   let list = [
+    [focusCanvas ? "Show panels" : "Focus on canvas", "focusCanvas", "distraction free hide workspace"],
     ["Pages", "pageOverview", "organize reorder rename duplicate slides"],
     ["Rulers & guides", "guideOptions", "snap grid align"],
     ["Page timeline", "timeline", "motion timing animations"],
+    ["Choose a background", "scenes", "scenery classroom ocean space picture"],
     ["Page settings", "settings", "background size transition resize"],
     ...(page().bg
       ? [["Adjust background", "bgEdit", "photo reposition zoom fit"]]
@@ -262,6 +265,9 @@ function toolFinder() {
 function polishAction(k, v) {
   const i = +v;
   switch (k) {
+    case "focusCanvas":
+      toggleCanvas();
+      break;
     case "findTools":
       toolFinder();
       break;
@@ -322,7 +328,8 @@ function panelJump() {
       side.scrollTop = 0;
       return;
     }
-    if (el.matches("summary")) el.parentNode.open = true;
+    for (let d = el.closest("details"); d; d = d.parentNode.closest("details"))
+      d.open = true;
     side.scrollTop +=
       el.getBoundingClientRect().top - side.getBoundingClientRect().top - 66;
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
@@ -335,3 +342,44 @@ function panelJump() {
     .querySelector(".spread")
     .insertBefore(select, side.querySelector(".spread button"));
 }
+
+// Layout is a window preference, never part of a page or its undo history.
+const narrowKit = matchMedia("(max-width: 1200px)");
+let focusCanvas = false, panelSide = "right";
+function showSide(side) {
+  panelSide = side;
+  focusCanvas = false;
+}
+function workspaceLayout() {
+  const shelf = $(".left"), settings = $(".right");
+  const focus = focusCanvas && !bgDraft && !cropping;
+  const single = narrowKit.matches && shelf && settings;
+  main.dataset.layout = focus ? "focus" : single ? panelSide : "both";
+  for (const [el, side] of [[shelf, "left"], [settings, "right"]]) {
+    if (!el) continue;
+    const hide = focus || (single && panelSide !== side);
+    if (hide && !el.hidden) el.dataset.top = el.scrollTop;
+    el.hidden = !!hide;
+    if (!hide && el.dataset.top) {
+      el.scrollTop = +el.dataset.top;
+      delete el.dataset.top;
+    }
+  }
+  const toggle = $('[data-act="focusCanvas"]');
+  if (toggle) {
+    toggle.setAttribute("aria-pressed", String(focus));
+    toggle.innerHTML = icon(focus ? "Minimize" : "Maximize") +
+      (focus ? "Show panels" : "Focus");
+    toggle.title = focus ? "Show panels (Esc)" : "Focus on the canvas (F)";
+  }
+}
+function toggleCanvas() {
+  focusCanvas = !focusCanvas;
+  workspaceLayout();
+  fit();
+}
+narrowKit.addEventListener("change", () => {
+  if (!project || (playing && !previewOrigin)) return;
+  workspaceLayout();
+  fit();
+});

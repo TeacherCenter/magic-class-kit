@@ -365,6 +365,7 @@ function quickTools() {
     frame = $(".area .frame");
   if (
     !frame ||
+    focusCanvas ||
     playing ||
     !o ||
     o.editHidden ||

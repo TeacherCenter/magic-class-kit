@@ -410,11 +410,10 @@ function tools() {
   return (
     '<div class="workspaceTools">' +
     btn("settings", "Settings2", W() + " × " + H(), "", "Canvas size") +
-    (page().bg
-      ? btn("bgEdit", "Images", "Background", "", "Adjust background")
-      : "") +
+    btn("scenes", "Images", "Background", "", "Choose or adjust background") +
     btn("guideOptions", "Ruler", "", "", "Rulers & guides") +
     btn("timeline", "Play", "Timeline", "", "Page animation timeline") +
+    btn("focusCanvas", "Maximize", "Focus", "focusSwitch") +
     '<div class="pair">' +
     btn("zoom:out", null, "−", "", "Zoom out") +
     btn(
@@ -703,6 +702,7 @@ function designAction(k, v, o) {
           ? 1
           : clamp(magnification + (v === "in" ? 0.25 : -0.25), 0.25, 4);
       $(".workspaceTools").outerHTML = tools();
+      workspaceLayout();
       fit();
       break;
     case "settings":

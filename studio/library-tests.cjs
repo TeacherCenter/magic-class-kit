@@ -119,6 +119,7 @@ const { chromium } = require("playwright-core"),
     await p.waitForFunction("audioPlayer?.currentTime>0");
     await c("editMode");
     let promise = p.waitForEvent("download");
+    await c("exportOptions");
     await c("export");
     let path = await (await promise).path();
     await c("Projects");

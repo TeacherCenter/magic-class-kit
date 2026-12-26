@@ -5,12 +5,12 @@ fs.writeFileSync(
   read("index.html")
     .replace(
       '<link rel="stylesheet" href="studio.css">',
-      () => "<style>" + read("studio.css") + "</style>",
+      () => '<style id="kitStyles">'  + read("studio.css") + "</style>",
     )
     .replace(
       /<script src="assets.js".*<\/script>/,
       () =>
-        "<script>/* Lucide icons\n" +
+        "<script id=kitRuntime>/* Lucide icons\n" +
         read("LICENSE") +
         "*/\n" +
         read("assets.js") +
@@ -18,6 +18,8 @@ fs.writeFileSync(
         read("ART-LICENSE.txt") +
         "*/\n" +
         read("clipart.js") +
+        ";\n" +
+        read("scenes.js") +
         ";\n" +
         read("collections.js") +
         ";\n" +
@@ -50,6 +52,8 @@ fs.writeFileSync(
         read("rules.js") +
         ";\n" +
         read("polish.js") +
+        ";\n" +
+        read("share.js") +
         ";\n" +
         read("studio.js") +
         "</script>",

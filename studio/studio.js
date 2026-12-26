@@ -161,6 +161,8 @@ function openProject(p) {
     toast("“" + p.name + "” was damaged. This is a repaired copy.");
     p = fixed;
   }
+  showSide(p.pages[0].items.length ? "right" : "left");
+  picking = false;
   panelMemory.clear();
   main.dataset.panel = "";
   shelf = "all";
@@ -188,6 +190,7 @@ function openProject(p) {
   persist();
 }
 function src(k) {
+  if (Object.hasOwn(sceneImages, k)) return sceneImages[k];
   if (Object.hasOwn(collectionArt, k)) return collectionArt[k];
   if (Object.hasOwn(clipart, k)) return clipUrl(k);
   if (Object.hasOwn(artwork, k)) return artwork[k];
@@ -261,8 +264,7 @@ function spoken(o) {
   return o.alt || o.zone === "drop" ? 'role="img"' + name : 'aria-hidden="true"';
 }
 function scene(p, zoom = 1, mini = false) {
-  let s = mini ? null : selected(),
-    t = find(s?.target);
+  let s = mini ? null : selected();
   return `<article ${mini ? 'aria-hidden="true"' : 'role="group" aria-label="' + esc(p.pageName || "Page") + '"'} style="width:${W(p)}px;height:${H(p)}px;transform:scale(${zoom});background-color:${p.color || "white"};${bgCSS(p)}">${p.items
     .map((o) => {
       let chosen = !mini && !playing && (o === s || extra.includes(o.id));
@@ -270,7 +272,7 @@ function scene(p, zoom = 1, mini = false) {
     })
     .join(
       "",
-    )}${!playing && right === "Interact" && s?.drag && t ? `<svg class="guide"><defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#7434de"/></marker></defs><path d="M${s.x + s.w / 2} ${s.y + s.h / 2} Q${(s.x + t.x) / 2 + 100} ${Math.min(s.y, t.y) - 75} ${t.x + t.w / 2} ${t.y + t.h * 0.63}" stroke="#7434de" stroke-width="4" stroke-dasharray="10 8" fill="none" marker-end="url(#arrow)"/></svg>` : ""}</article>`;
+    )}${connectionLines(s)}</article>`;
 }
 const thumb = (p, w) =>
   `<div class="frame" style="height:${Math.min(w * 0.7, (w * H(p)) / W(p))}px;width:${Math.min(w, (w * 0.7 * W(p)) / H(p))}px">${scene(p, Math.min(w / W(p), (w * 0.7) / H(p)), true)}</div>`;
@@ -344,6 +346,7 @@ function inspector(o) {
   if (!o)
     return panel(
       "Page",
+      btn("scenes", "Images", "Choose background", "outline") +
       (page().bg
         ? btn("bgEdit", "Images", "Adjust background", "primary")
         : "") +
@@ -366,12 +369,10 @@ function inspector(o) {
   let body = `<div class="row">${src(o.asset) ? img(src(o.asset)) : icon(o.mask ? "Scaling" : shapes[o.shape] || "Type")}<strong>${esc(o.layerName || o.name)}</strong></div><hr>`;
   if (right === "Interact") {
     if (o.zone !== "drop" && !o.scratch && !o.site) body += rulePanel(o);
-    if (o.zone !== "drop") body += hoverControls(o);
-    body += widgetControls(o);
+    if (o.widget || o.zone || o.scratch) body += widgetControls(o);
     if (!o.zone && !o.scratch) body += check("drag", "Draggable", o);
     if (o.drag) {
       body +=
-        check("infinite", "Drag unlimited copies", o) +
         "<h3>Drop target</h3>" +
         targets("target", o, "Anywhere • free movement") +
         btn(
@@ -380,14 +381,13 @@ function inspector(o) {
           picking ? "Click a target on canvas" : "Choose on canvas",
           "outline",
         );
+      body += check("infinite", "Drag unlimited copies", o);
       let t = find(o.target);
       if (t)
         body +=
           moreDrops(o) +
-          (src(t.asset)
-            ? '<div class="row">' + img(src(t.asset)) + esc(t.name) + "</div>"
-            : "") +
-          "<h3>Correct drop</h3>" +
+          '<div class="targetResult">' + ruleThumb(o) + icon("ArrowRight") + ruleThumb(t) + '</div>' +
+          '<details class="dropChoices"><summary>Drop feedback</summary><div class="stack"><h3>Correct drop</h3>' +
           check("snap", "Snap into place", o) +
           check("chime", "Play a chime", o) +
           (mediaOf("audio").length ? sounds("dropSound", o.dropSound) : "") +
@@ -396,7 +396,7 @@ function inspector(o) {
           "<h3>Missed drop</h3>" +
           check("back", "Return to start", o) +
           check("missShake", "Shake on miss", o) +
-          targets("missReveal", o, "Reveal a hint…");
+          targets("missReveal", o, "Reveal a hint…") + "</div></details>";
     }
     if (!o.scratch && o.zone !== "drop") {
       body +=
@@ -435,6 +435,8 @@ function inspector(o) {
       if (o.click && o.click !== "Next page")
         body += btn("addAction", "Plus", "Add action", "outline");
     }
+    if (o.zone !== "drop") body += hoverControls(o);
+    if (!o.widget && !o.zone && !o.scratch) body += widgetControls(o);
     body +=
       check("hidden", "Hidden at start", o) +
       "<p>Hidden objects appear faded while editing.</p>" +
@@ -587,14 +589,14 @@ function draw() {
     (d) => [d.querySelector("summary")?.textContent, d.open],
   );
   let o = selected(),
-    scroll = $(".right")?.scrollTop || 0,
-    ls = $(".left")?.scrollTop || 0;
+    scroll = +$(".right")?.dataset.top || $(".right")?.scrollTop || 0,
+    ls = +$(".left")?.dataset.top || $(".left")?.scrollTop || 0;
   head.style.display = playing ? "none" : "flex";
   if (main.classList.contains("previewing")) {
     head.querySelectorAll("[inert]").forEach((n) => (n.inert = false));
   } else {
-    head.innerHTML = `<strong class="center">${icon("Sparkles")}<span>Magic Class Kit</span></strong>${btn("Projects", "FolderOpen", "File")}${btn("findTools", "Search", "", "", "Find a tool (/)")}${btn("undo", "Undo2", "", "", "Undo", !historyStack.length)}${btn("redo", "Redo2", "", "", "Redo", !future.length)}<input id="title" value="${esc(project.name)}" aria-label="Project name"><small id="status" role="status">${saveLabel}</small>${btn("export", "Download", "Export")}${btn("play", "Play", "Present", "white")}`;
-    head.insertBefore(toggle, head.querySelector("[data-act=export]"));
+    head.innerHTML = `<strong class="center">${icon("Sparkles")}<span>Magic Class Kit</span></strong>${btn("Projects", "FolderOpen", "File")}${btn("findTools", "Search", "", "", "Find a tool (/)")}${btn("undo", "Undo2", "", "", "Undo", !historyStack.length)}${btn("redo", "Redo2", "", "", "Redo", !future.length)}<input id="title" value="${esc(project.name)}" aria-label="Project name"><small id="status" role="status">${saveLabel}</small>${btn("exportOptions", "Download", "Export")}${btn("play", "Play", "Present", "white")}`;
+    head.insertBefore(toggle, head.querySelector("[data-act=exportOptions]"));
   }
   let area =
     '<div class="area"><div class="frame">' + scene(page()) + "</div></div>";
@@ -617,7 +619,7 @@ function draw() {
       ) +
       btn("reset", "RotateCcw", "Reset page") +
       btn("full", "Maximize", "Full screen") +
-      btn("exit", "X", "Edit") +
+      (sharedActivity ? "" : btn("exit", "X", fromProjects ? "Projects" : "Edit")) +
       "</footer>";
   } else {
     let bar = o
@@ -694,9 +696,11 @@ function draw() {
       panelJump();
     }
     if ($(".left")) $(".left").scrollTop = ls;
+    workspaceLayout();
     $(".page.active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
   if (bgDraft) showBgEditor();
+  if (picking && !playing) connectionUI();
   fit();
   initTiles();
   initHoverTiles();
@@ -814,6 +818,12 @@ function act(key) {
   let [k, v] = key.split(":"),
     o = selected(),
     p = page();
+  if (picking) {
+    if (k === "cancelConnect") finishConnection();
+    return;
+  }
+  if (!playing && ["tab", "settings", "bgEdit", "text", "body", "bg"].includes(k))
+    showSide("right");
   if (
     (!playing && polishAction(k, v)) ||
     (!playing && ruleCommand(k, v, o)) ||
@@ -897,7 +907,17 @@ function act(key) {
     case "import":
       $("#importer").click();
       break;
+    case "exportOptions":
+      exportOptions();
+      break;
+    case "playFile":
+      savePlayer();
+      break;
+    case "printKit":
+      printKit();
+      break;
     case "export":
+      dialog.close();
       backup();
       break;
     case "upload":
@@ -915,6 +935,7 @@ function act(key) {
       openShelf("");
       break;
     case "closeright":
+      showSide("left");
       right = "";
       render();
       break;
@@ -984,7 +1005,7 @@ function act(key) {
       $(".right").scrollTop = 0;
       break;
     case "clearbg":
-      commit(() => (p.bg = ""));
+      commit(() => { p.bg = ""; delete p.placement; });
       break;
     case "page":
       displayPage(+v);
@@ -1020,9 +1041,7 @@ function act(key) {
       if (drawing) toast("Drag from the selected object to draw its route");
       break;
     case "choose":
-      picking = true;
-      render();
-      toast("Select the drop target on the canvas");
+      startConnection("drop");
       break;
     case "previewMode":
       switchMode(true);
@@ -1041,6 +1060,7 @@ function act(key) {
       else document.documentElement.requestFullscreen?.();
       break;
     case "exit":
+      if (sharedActivity) return;
       endLesson();
       hoverEnd(false);
       clearHolds();
@@ -1052,7 +1072,12 @@ function act(key) {
       if (document.fullscreenElement) document.exitFullscreen();
       playing = false;
       live = null;
-      render();
+      if (fromProjects) {
+        ({ idx, sel, extra } = fromProjects);
+        fromProjects = null;
+        render();
+        projects();
+      } else render();
       break;
     case "reset":
       if (lesson) {
@@ -1371,17 +1396,8 @@ function press(e) {
     return;
   }
   if (!playing && picking) {
-    picking = false;
-    if (o && o !== selected())
-      commit(() =>
-        Object.assign(selected(), {
-          target: o.id,
-          snap: true,
-          back: true,
-          drag: true,
-        }),
-      );
-    else render();
+    e.preventDefault();
+    if (o) finishConnection(o);
     return;
   }
   if (cropping) {
@@ -1966,6 +1982,15 @@ document.onkeydown = (e) => {
     if (e.key === "ArrowLeft") act("prev");
     return;
   }
+  if (picking) {
+    if (e.key === "Escape") finishConnection();
+    const target = e.target.closest(".canConnect");
+    if (target && ["Enter", " "].includes(e.key)) {
+      e.preventDefault();
+      finishConnection(find(target.dataset.id));
+    }
+    return;
+  }
   if (editing(e)) return;
   if (cropping) {
     if (e.key === "Escape") act("cancelCrop");
@@ -1988,6 +2013,12 @@ document.onkeydown = (e) => {
   if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !hold) {
     e.preventDefault();
     act("findTools");
+    return;
+  }
+  if (!hold && !e.metaKey && !e.ctrlKey && !e.altKey &&
+      (e.key === "f" || (e.key === "Escape" && focusCanvas && !picking && !drawing && !$(".popMenu")))) {
+    e.preventDefault();
+    if (!e.repeat) toggleCanvas();
     return;
   }
   if (precisionKeys(e)) return;
@@ -2063,7 +2094,7 @@ let seenRev,
   askedStore = false;
 const ownRevs = new Map();
 const tabChannel =
-  "BroadcastChannel" in window ? new BroadcastChannel("MagicClassStudio1") : null;
+  !sharedActivity && "BroadcastChannel" in window ? new BroadcastChannel("MagicClassStudio1") : null;
 const mapParts = ["assets", "media", "names", "filing", "trash"],
   listParts = ["projects", "folders", "kits", "motionPresets", "projectFolders"],
   setParts = ["favorites", "recent", "favoriteFaces"],
@@ -3776,4 +3807,5 @@ async function writeDisk() {
   if (diskAgain) saveToDisk();
   else if (!ok) saveToDisk(deferred ? 3000 : 30000);
 }
-init();
+if (sharedActivity) startPlayer();
+else init();
