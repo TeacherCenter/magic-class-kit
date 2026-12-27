@@ -365,6 +365,11 @@ function pageLinks() {
       );
     if (o.widget === "unlock")
       add("Tap", o.unlockReveal ? "Unlock, then reveal" : "Unlock", o.unlockReveal);
+    if (o.afterAsset && canChangePicture(o)) {
+      add(pictureChangesOnDrop(o) ? "Correct drop onto picture" : "Tap", "Change picture");
+      if (o.changeReveal)
+        add(o.changeRevealWhen === "next" ? "Tap after change" : "Picture changes", "Reveal", o.changeReveal);
+    }
     if (o.tapPlay) add("Tap", "Play animation", null, null, "Animate");
     if (o.tapEffect) add("Tap", o.tapEffect);
     if (o.click === "Go to page") {
