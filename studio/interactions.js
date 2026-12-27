@@ -8,6 +8,7 @@ const refs = [
   "reveal",
   "counter",
   "reward",
+  "unlockReveal",
   "missReveal",
   "overTarget",
   "overReveal",
@@ -67,6 +68,7 @@ const presets = [
   ["hot", "Hotspot", ""],
   ["counter", "Counter", ""],
   ["gift", "Mystery box", "clip-wrapped-gift"],
+  ["unlock", "Unlock & Reveal", ""],
   ["scratch", "Scratch off", "Gold star"],
   ["picker", "Random picker", "clip-magic-wand"],
   ["dice", "Dice", "clip-game-die"],
@@ -116,7 +118,7 @@ function playShelf() {
       presets
         .map(
           ([id, name, key]) =>
-            `<button class="tile" data-act="preset:${id}">${key ? img(src(key), "") : id === "wheel" ? '<span class="tinyWheel"></span>' : id === "counter" ? "<b>123</b>" : '<b class="dotted">' + (id === "zone" ? "↓" : "☝") + "</b>"}<span>${name}</span></button>`,
+            `<button class="tile" data-act="preset:${id}">${key ? img(src(key), "") : id === "unlock" ? unlockArt(false) : id === "wheel" ? '<span class="tinyWheel"></span>' : id === "counter" ? "<b>123</b>" : '<b class="dotted">' + (id === "zone" ? "↓" : "☝") + "</b>"}<span>${name}</span></button>`,
         )
         .join("") +
       '</div><hr><div class="spread"><h3>Saved activities</h3>' +
@@ -174,6 +176,7 @@ function addPreset(k) {
     hot: { zone: "click", click: "Chime" },
     counter: { widget: "counter", click: "Add one", goal: 5, celebrate: true },
     gift: { reverse: "Gold star", click: "Flip" },
+    unlock: { widget: "unlock", alt: "Surprise lock" },
     scratch: { scratch: true },
     picker: { widget: "picker", choices: "Rabbit\nFrog\nButterfly\nBear" },
     dice: { widget: "dice" },
@@ -191,7 +194,55 @@ function addPreset(k) {
     right = "Interact";
   });
 }
+// Each live copy gets its own state; switching back to Edit or resetting
+// replaces the live object and cannot persist an open lock to the lesson.
+const openedLocks = new WeakSet(), openingLocks = new WeakMap();
+function unlockArt(open) {
+  return `<svg class="art unlockArt" data-lock-state="${open ? "open" : "closed"}" viewBox="0 0 128 128" aria-hidden="true">
+    <path d="M45 63V41a19 19 0 0 1 38 0v22" fill="none" stroke="#54417a" stroke-width="15" stroke-linecap="round" class="unlockShackle"/>
+    <rect x="22" y="57" width="84" height="64" rx="17" fill="#bd7723"/>
+    <rect x="22" y="53" width="84" height="62" rx="17" fill="#ffd56c"/>
+    <path d="M32 73c0-6 4-10 10-10h7" fill="none" stroke="#fff0b9" stroke-width="5" stroke-linecap="round"/>
+    <path d="M72 79a8 8 0 1 0-12 7l-3 11h14l-3-11a8 8 0 0 0 4-7z" fill="#54417a"/>
+  </svg>`;
+}
+function unlockPiece(o) {
+  if (!playing || o.hidden || openedLocks.has(o)) return;
+  const root = node(o), shackle = root?.querySelector(".unlockShackle");
+  if (!shackle || openingLocks.get(o) === root) return;
+  openingLocks.set(o, root);
+  if (o.tapPlay && tracks(o).length) animate(o);
+  const finish = () => {
+    if (openingLocks.get(o) !== root) return;
+    openingLocks.delete(o);
+    if (!playing || !root.isConnected || node(o) !== root || find(o.id) !== o || o.hidden)
+      return;
+    openedLocks.add(o);
+    redraw(o);
+    root.setAttribute("aria-label", describe(o));
+    const reward = find(o.unlockReveal);
+    if (reward && reward !== o && reward.hidden) show(reward);
+  };
+  if (calm()) return finish();
+  shackle.animate(
+    [{ transform: "rotate(0deg)" }, { transform: "rotate(-38deg)", offset: 0.78 },
+     { transform: "rotate(-34deg)" }],
+    { duration: 420, easing: "ease-out", fill: "forwards" },
+  ).finished.then(finish, () => {
+    if (openingLocks.get(o) === root) openingLocks.delete(o);
+  });
+}
+function unlockControls(o) {
+  return "<h3>Unlock &amp; Reveal</h3><p>Tap the lock in Preview or Present to open it.</p>" +
+    "<label>Reveal after unlocking" +
+    options("unlockReveal", [
+      ["", "Just open the lock"],
+      ...page().items.filter((x) => x !== o).map((x) => [x.id, readable(x)]),
+    ], o.unlockReveal || "", "Reveal after unlocking") +
+    "</label><p>Choosing an object hides it at the start. Reset page closes the lock and hides the surprise again.</p>";
+}
 function widgetArt(o) {
+  if (o.widget === "unlock") return unlockArt(openedLocks.has(o));
   if (o.zone)
     return (
       '<div class="art zoneBox">' +

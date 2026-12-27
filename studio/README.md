@@ -131,6 +131,8 @@ To make a lesson menu, select an icon and choose **Interact → When clicked →
 
 To make a picture or button open a website, select it and choose **Interact → When clicked → Open website**. Paste the full HTTPS address and tab out of the field. The site opens separately in Preview, Present, or playable HTML, without leaving your activity page. No website loads until clicked. Internet and any required site sign-in are still needed. Use **Embed** instead if you want to display a supported site inside the lesson.
 
+Add **Activities → Unlock & Reveal** for a ready-made clickable lock. Add the picture or text you want to reveal, then select the lock and choose it under **Reveal after unlocking**. That object starts hidden. In Preview or Present, tap the lock to open the shackle and reveal the object once. The lock stays open until you use **Reset page**. Opening the lock also works without a reveal target. With reduced motion enabled, the lock goes straight to its open state.
+
 Use Interact → Page connections or search for Page connections with / to inspect the whole page. Select a row to see where the action starts and which object it affects. Edit opens the rule or the source settings. A hidden picture can still be inspected here.
 
 For playback controls, add a picture or text button and use Interact → Add interaction → Click. Choose Pause animation, Resume animation or Restart animation. Pick the animated object as the target. Pause and resume apply to its whole current sequence. Restart begins at the first effect. Small finger movements count as taps and touch drags highlight valid nearby targets. A moving target accepts a drop at its visible location.

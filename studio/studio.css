@@ -792,6 +792,23 @@ dialog p {
 .activityGrid .tile img {
   height: 64px;
 }
+.unlockArt {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.unlockShackle {
+  transform-box: view-box;
+  transform-origin: 45px 63px;
+}
+.unlockArt[data-lock-state="open"] .unlockShackle {
+  transform: rotate(-34deg);
+}
+.activityGrid .tile .unlockArt {
+  width: 38px;
+  height: 38px;
+}
 .activityGrid .tile b {
   font: 800 26px system-ui;
   color: #7530df;

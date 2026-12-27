@@ -284,7 +284,9 @@ function resizeHandles(o) {
   );
 }
 // What a piece is called and whether the keyboard can reach it.
-const describe = (o) => String(o.alt || o.layerName || o.text || o.name || "Piece");
+const describe = (o) =>
+  String(o.alt || o.layerName || o.text || o.name || "Piece") +
+  (o.widget === "unlock" && playing ? (openedLocks.has(o) ? ", open" : ", closed") : "");
 const usable = (o) =>
   lookOf(o) !== "Disabled" &&
   !!(
@@ -412,6 +414,10 @@ function inspector(o) {
   let body = `<div class="row">${src(o.asset) ? img(src(o.asset)) : icon(o.mask ? "Scaling" : shapes[o.shape] || "Type")}<strong>${esc(o.layerName || o.name)}</strong></div><hr>`;
   if (right === "Interact") {
     body += btn("linkMap", "MousePointerClick", "Page connections", "outline");
+    if (o.widget === "unlock")
+      return panel(
+        right, body + unlockControls(o) + btn("saveKit", "Heart", "Save activity", "outline"), "right",
+      );
     if (o.zone !== "drop" && !o.scratch && !o.site) body += rulePanel(o);
     if (o.widget || o.zone || o.scratch) body += widgetControls(o);
     if (!o.zone && !o.scratch) body += check("drag", "Draggable", o);
@@ -837,7 +843,7 @@ function remove() {
     if (o.to === sel) o.click = o.to = "";
     o.otherTargets = (o.otherTargets || []).filter((id) => id !== sel);
     if (o.target === sel) o.target = o.otherTargets.shift() || "";
-    for (let key of ["counter", "missReveal", "reward", ...hoverLinks])
+    for (let key of ["counter", "missReveal", "reward", "unlockReveal", ...hoverLinks])
       if (o[key] === sel) o[key] = "";
     if (o.reveal === sel) o.reveal = "";
     if (o.rules) o.rules = rulesOf(o).filter((r) => r.to !== sel);
@@ -1230,6 +1236,18 @@ document.onchange = (e) => {
       trackColor(el.value);
     });
   if (!key || !o) return;
+  if (key === "unlockReveal") {
+    if (playing || o.widget !== "unlock") return;
+    const reward = find(el.value);
+    if (el.value && (!reward || reward === o)) return;
+    commit(() => {
+      if (reward) {
+        o.unlockReveal = reward.id;
+        reward.hidden = true;
+      } else delete o.unlockReveal;
+    });
+    return;
+  }
   if (key === "websiteUrl") {
     if (playing || o.click !== "Open website") return;
     const value = el.value.trim(), url = websiteAddress(value);
@@ -1393,6 +1411,7 @@ function show(o, hide = false, chain = []) {
   if (!hide && o.anim && (!o.tapPlay || o.auto)) animate(o, false, false, chain);
 }
 function interact(o) {
+  if (o.widget === "unlock") return unlockPiece(o);
   if (o.tapPlay && tracks(o).length) animate(o);
   fireRules(o, "Click");
   if (o.tapEffect) feedback(o, "tap", o.tapEffect, o.tapPreset);
@@ -3546,6 +3565,7 @@ function validateItem(o, remap, mediaKeys) {
       throw Error();
 
   if (o.pageTarget != null && !safeId(o.pageTarget)) throw Error();
+  if (o.unlockReveal && !safeId(o.unlockReveal)) delete o.unlockReveal;
   if (o.websiteUrl != null && !websiteAddress(o.websiteUrl)) delete o.websiteUrl;
   if (o.otherTargets && !Array.isArray(o.otherTargets)) throw Error();
   if (o.alt != null) o.alt = String(o.alt).slice(0, 300);

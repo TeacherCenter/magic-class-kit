@@ -363,6 +363,8 @@ function pageLinks() {
         r.to,
         i,
       );
+    if (o.widget === "unlock")
+      add("Tap", o.unlockReveal ? "Unlock, then reveal" : "Unlock", o.unlockReveal);
     if (o.tapPlay) add("Tap", "Play animation", null, null, "Animate");
     if (o.tapEffect) add("Tap", o.tapEffect);
     if (o.click === "Go to page") {
