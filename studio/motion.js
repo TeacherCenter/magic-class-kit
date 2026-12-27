@@ -331,8 +331,10 @@ function animate(o, preview = false, pageStart = false, chain = []) {
         n.classList.add("fxExited");
         n.inert = true;
       }
-      if (!o.loop && tracks(o).length && hasEvent(o, "Animation ends"))
-        fireRules(o, "Animation ends", [...chain, o.id]);
+      if (!o.loop && tracks(o).length) {
+        if (o.endSound) playSound(o.endSound);
+        if (hasEvent(o, "Animation ends")) fireRules(o, "Animation ends", [...chain, o.id]);
+      }
     };
   }
   return motions;
@@ -951,6 +953,7 @@ function sequenceTransport(o, total) {
     (o.path?.length > 1 && !editingPath && pathTrack(o)
       ? btn("editRoute", "Pencil", "Adjust path", "fxEnd")
       : "") +
+    (!o.loop ? sounds("endSound", o.endSound, "Animation-end sound") : "") +
     (canLink
       ? (o.loop
           ? "<small>Turn off looping to use an end action.</small>"

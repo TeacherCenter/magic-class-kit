@@ -4110,20 +4110,129 @@ async function addMedia(files, kind) {
       toast("Try a supported file smaller than 10 MB.");
     }
 }
-function sounds(key, value) {
-  return options(
-    key,
-    [["", "No custom sound"], ...mediaOf("audio").map(([k, m]) => [k, m.name])],
-    value,
-  );
+// Short, quiet UI cues synthesized locally. No embedded tracks or network requests.
+const builtInSounds = {
+  "cue-pop": ["Soft pop", [
+    { hz: 450, glide: 165, time: 0.11, peak: 0.073 },
+  ]],
+  "cue-latch": ["Latch click", [
+    { noise: 1700, time: 0.045, peak: 0.105 },
+    { hz: 220, glide: 128, delay: 0.015, time: 0.072, peak: 0.035 },
+  ]],
+  "cue-ping": ["Gentle ping", [
+    { hz: 740, time: 0.24, peak: 0.046 },
+  ]],
+  "cue-sparkle": ["Sparkle", [
+    { noise: 3200, time: 0.19, peak: 0.065 },
+    { hz: 990, glide: 1310, time: 0.16, peak: 0.026 },
+  ]],
+  ding: ["Classic chime", [660, 880, 1320].map((hz, i) => ({
+    hz, delay: i * 0.1, time: 0.5, peak: 0.11,
+  }))],
+};
+const cueFields = ["clickSound", "dropSound", "overSound", "endSound", "unlockSound", "changeSound"];
+let cueContext, soundPass = 0, kitMuted = false;
+const sounding = new Set();
+function sounds(key, value, label) {
+  const choices = [
+    ["", "No sound"],
+    ...Object.entries(builtInSounds).map(([id, [name]]) => [id, name]),
+    ...mediaOf("audio").map(([id, m]) => [id, m.name]),
+  ];
+  return "<label>" + esc(label) + options(key, choices, value, label) + "</label>" +
+    btn("previewSound:" + key, "Play", "Preview sound", "outline",
+      "Preview " + label.toLowerCase(), !value || !choices.some(([id]) => id === value));
+}
+function stopKitSounds() {
+  soundPass++;
+  audioPlayer?.pause();
+  for (const source of sounding) {
+    try { source.stop(); } catch { /* Already stopped. */ }
+  }
+  sounding.clear();
+}
+function armKitAudio() {
+  if (typeof AudioContext !== "function" || !navigator.userActivation?.isActive) return;
+  try {
+    cueContext ??= new AudioContext();
+    return cueContext.state === "running" ? Promise.resolve() : cueContext.resume().catch(() => {});
+  } catch { /* Playback is unavailable in this browser. */ }
+}
+for (const event of ["pointerup", "keydown"])
+  document.addEventListener(event, (e) => {
+    if (playing && !kitMuted && e.isTrusted && cueContext?.state !== "running") armKitAudio();
+  }, true);
+
+function startCue(ctx, voices) {
+  for (const { hz, glide, noise, time, peak, delay = 0 } of voices) {
+    const at = ctx.currentTime + delay + 0.004, end = at + time, gain = ctx.createGain();
+    let source;
+    if (noise) {
+      source = ctx.createBufferSource();
+      source.buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * time), ctx.sampleRate);
+      const samples = source.buffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = noise;
+      filter.Q.value = 0.9;
+      source.connect(filter).connect(gain);
+    } else {
+      source = ctx.createOscillator();
+      source.frequency.setValueAtTime(hz, at);
+      if (glide) source.frequency.exponentialRampToValueAtTime(glide, end);
+      source.connect(gain);
+    }
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.linearRampToValueAtTime(peak, at + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+    gain.connect(ctx.destination);
+    sounding.add(source);
+    source.onended = () => { sounding.delete(source); source.disconnect(); gain.disconnect(); };
+    source.start(at);
+    source.stop(end);
+  }
 }
 function playSound(k) {
-  let m = library.media[k];
-  if (m?.kind !== "audio") return;
-  audioPlayer?.pause();
-  audioPlayer = new Audio(m.url);
-  audioPlayer.play().catch(() => toast("Cannot play this audio"));
+  if (!k || (playing && kitMuted)) return;
+  const voices = Object.hasOwn(builtInSounds, k) ? builtInSounds[k][1] : null;
+  const media = library.media[k];
+  if (!voices && media?.kind !== "audio") return;
+  stopKitSounds();
+  const token = soundPass, active = () => token === soundPass && !(playing && kitMuted);
+  if (voices) {
+    if (cueContext?.state === "running") startCue(cueContext, voices);
+    else {
+      const ready = armKitAudio();
+      // Never queue an autoplay cue to surprise the class on its next tap.
+      if (ready) ready.then(() => {
+        if (active() && cueContext?.state === "running") startCue(cueContext, voices);
+      });
+    }
+    return;
+  }
+  audioPlayer = new Audio(media.url);
+  audioPlayer.play().catch(() => {
+    if (!playing && active()) toast("Cannot play this audio");
+  });
 }
+function ding() { playSound("ding"); }
+function soundMuteButton() {
+  const title = kitMuted ? "Unmute lesson sounds" : "Mute lesson sounds";
+  return '<button data-act="muteSounds" title="' + title +
+    '" aria-label="Mute lesson sounds" aria-pressed="' + kitMuted + '">' +
+    icon(kitMuted ? "VolumeX" : "Volume2") + "</button>";
+}
+function toggleKitMute() {
+  if (!playing) return;
+  const button = $('[data-act="muteSounds"]'), focused = document.activeElement === button;
+  kitMuted = !kitMuted;
+  if (kitMuted) stopKitSounds();
+  else armKitAudio();
+  if (button) button.outerHTML = soundMuteButton();
+  if (focused) $('[data-act="muteSounds"]')?.focus({ preventScroll: true });
+}
+
 function libraryAction(k, v) {
   switch (k) {
     case "browseTopics":
@@ -4145,6 +4254,11 @@ function libraryAction(k, v) {
         el.value = "";
       };
       el.click();
+      break;
+    }
+    case "previewSound": {
+      const o = selected();
+      if (o && cueFields.includes(v)) playSound(o[v] || (v === "dropSound" && o.chime ? "ding" : ""));
       break;
     }
     case "listen":
@@ -5088,6 +5202,9 @@ const settings = [
   "back",
   "dropSound",
   "clickSound",
+  "endSound",
+  "unlockSound",
+  "changeSound",
   "click",
   "actions",
   "rules",
@@ -5272,6 +5389,7 @@ function unlockPiece(o) {
     openedLocks.add(o);
     redraw(o);
     root.setAttribute("aria-label", describe(o));
+    if (o.unlockSound) playSound(o.unlockSound);
     const reward = find(o.unlockReveal);
     if (reward && reward !== o && reward.hidden) show(reward);
   };
@@ -5291,7 +5409,8 @@ function unlockControls(o) {
       ["", "Just open the lock"],
       ...page().items.filter((x) => x !== o).map((x) => [x.id, readable(x)]),
     ], o.unlockReveal || "", "Reveal after unlocking") +
-    "</label><p>Choosing an object hides it at the start. Reset page closes the lock and hides the surprise again.</p>";
+    "</label>" + sounds("unlockSound", o.unlockSound, "Unlock sound") +
+    "<p>Choosing an object hides it at the start. Reset page closes the lock and hides the surprise again.</p>";
 }
 // Picture changes belong to the live copy, just like an opened lock.
 const changedPictures = new WeakSet(), revealedAfterChange = new WeakSet();
@@ -5326,6 +5445,7 @@ function changePictureControls(o) {
         options("changeRevealWhen", [["immediate", "The picture changes"], ["next", "The changed picture is tapped"]],
           o.changeRevealWhen === "next" ? "next" : "immediate", "Reveal when") +
         "</label><p>The surprise starts hidden. If you switch targets, you can show the previous one by unchecking Hidden at start.</p>" : "") +
+      sounds("changeSound", o.changeSound, "Picture-change sound") +
       btn("clearAfterPicture", "X", "Remove picture change", "outline") : "") +
     "<p>Use before and after pictures with similar framing. Reset page brings back the before picture.</p></div></details>";
 }
@@ -5344,6 +5464,7 @@ function tryPictureChange(o, trigger) {
   if ((pictureChangesOnDrop(o) ? "drop" : "tap") !== trigger || !src(o.afterAsset)) return;
   changedPictures.add(o);
   redraw(o);
+  if (o.changeSound) playSound(o.changeSound);
   if (o.changeRevealWhen !== "next") revealPictureSurprise(o);
 }
 function widgetArt(o) {
@@ -5613,6 +5734,7 @@ function activityCommand(k, v, o) {
         delete o.changeTrigger;
         delete o.changeReveal;
         delete o.changeRevealWhen;
+        delete o.changeSound;
       });
       break;
     case "unTarget":
@@ -6276,8 +6398,10 @@ function animate(o, preview = false, pageStart = false, chain = []) {
         n.classList.add("fxExited");
         n.inert = true;
       }
-      if (!o.loop && tracks(o).length && hasEvent(o, "Animation ends"))
-        fireRules(o, "Animation ends", [...chain, o.id]);
+      if (!o.loop && tracks(o).length) {
+        if (o.endSound) playSound(o.endSound);
+        if (hasEvent(o, "Animation ends")) fireRules(o, "Animation ends", [...chain, o.id]);
+      }
     };
   }
   return motions;
@@ -6896,6 +7020,7 @@ function sequenceTransport(o, total) {
     (o.path?.length > 1 && !editingPath && pathTrack(o)
       ? btn("editRoute", "Pencil", "Adjust path", "fxEnd")
       : "") +
+    (!o.loop ? sounds("endSound", o.endSound, "Animation-end sound") : "") +
     (canLink
       ? (o.loop
           ? "<small>Turn off looping to use an end action.</small>"
@@ -7733,15 +7858,7 @@ function hoverControls(o) {
       o.overReveal,
     );
   s += targets("overHide", o, "Hide an object…");
-  s += options(
-    "overSound",
-    [
-      ["", "No hover sound"],
-      ["ding", "Chime"],
-      ...mediaOf("audio").map(([id, m]) => [id, m.name]),
-    ],
-    o.overSound,
-  );
+  s += sounds("overSound", o.overSound, "Hover sound");
   s +=
     "<h3>When the pointer leaves</h3>" +
     options(
@@ -7934,6 +8051,8 @@ document.addEventListener("pointerout", (e) => {
 window.addEventListener("blur", () => hoverEnd(false));
 ;
 Object.assign(icons, {
+  Volume2: '<path d="M3 9v6h4l5 4V5L7 9H3m13 0a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/>',
+  VolumeX: '<path d="M3 9v6h4l5 4V5L7 9H3m13 0 6 6m0-6-6 6"/>',
   GripVertical:
     '<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>',
   MousePointer2:
@@ -8002,6 +8121,7 @@ const toolColors = [
 ];
 function startLesson() {
   endLesson();
+  if (!kitMuted) armKitAudio();
   lesson = {
     mode: "select",
     pages: new Map(),
@@ -12778,7 +12898,6 @@ let drawing = false,
   timer,
   scale = 1,
   search = "",
-  sound,
   version = 0,
   saveLabel = "Saved",
   picking = false;
@@ -13175,8 +13294,7 @@ function inspector(o) {
           '<div class="targetResult">' + ruleThumb(o) + icon("ArrowRight") + ruleThumb(t) + '</div>' +
           '<details class="dropChoices"><summary>Drop feedback</summary><div class="stack"><h3>Correct drop</h3>' +
           check("snap", "Snap into place", o) +
-          check("chime", "Play a chime", o) +
-          (mediaOf("audio").length ? sounds("dropSound", o.dropSound) : "") +
+          sounds("dropSound", o.dropSound || (o.chime ? "ding" : ""), "Correct-drop sound") +
           targets("reveal", o, "Reveal an object…") +
           correctSettings(o) +
           "<h3>Missed drop</h3>" +
@@ -13197,7 +13315,7 @@ function inspector(o) {
       else if (o.click && !navigationAction(o.click) && !["Celebrate", "Chime"].includes(o.click))
         body += targets("to", o, "This object");
       body += clickControls(o);
-      if (mediaOf("audio").length) body += sounds("clickSound", o.clickSound);
+      body += sounds("clickSound", o.clickSound, "Tap sound");
       for (let [i, a] of (o.actions || []).entries()) {
         body +=
           '<div class="spread"><h3>Also</h3>' +
@@ -13296,10 +13414,11 @@ function inspector(o) {
 }
 function switchMode(active) {
   hoverEnd(false);
-  audioPlayer?.pause();
+  stopKitSounds();
   if (active === Boolean(previewOrigin)) return;
   clearHolds();
   if (active) {
+    if (!kitMuted) armKitAudio();
     previewOrigin = {
       idx,
       sel,
@@ -13366,7 +13485,7 @@ function draw() {
     $(".area .frame").innerHTML = scene(page());
     $(".bar").innerHTML =
       btn("reset", "RotateCcw", "Replay page") +
-      "<span>Try clicks and dragging</span>";
+      soundMuteButton() + "<span>Try clicks and dragging</span>";
     document
       .querySelectorAll(".page")
       .forEach((n, i) => n.classList.toggle("active", i === idx));
@@ -13407,7 +13526,7 @@ function draw() {
         idx === live.pages.length - 1,
       ) +
       btn("reset", "RotateCcw", "Reset page") +
-      btn("full", "Maximize", "Full screen") +
+      btn("full", "Maximize", "Full screen") + soundMuteButton() +
       (sharedActivity ? "" : btn("exit", "X", fromProjects ? "Projects" : "Edit")) +
       "</footer>";
   } else {
@@ -13627,6 +13746,7 @@ function act(key) {
   if (
     previewOrigin &&
     ![
+      "muteSounds",
       "editMode",
       "previewMode",
       "exit",
@@ -13853,6 +13973,9 @@ function act(key) {
       playing = true;
       playPage();
       break;
+    case "muteSounds":
+      toggleKitMute();
+      break;
     case "full":
       if (document.fullscreenElement) document.exitFullscreen();
       else document.documentElement.requestFullscreen?.();
@@ -13862,7 +13985,7 @@ function act(key) {
       endLesson();
       hoverEnd(false);
       clearHolds();
-      audioPlayer?.pause();
+      stopKitSounds();
       if (previewOrigin) {
         switchMode(false);
         break;
@@ -13882,7 +14005,7 @@ function act(key) {
         lesson.pages.delete(idx);
         lesson.mode = "select";
       }
-      audioPlayer?.pause();
+      stopKitSounds();
       live.pages[idx] = copy(project.pages[idx]);
       playPage();
       break;
@@ -14114,7 +14237,7 @@ document.onchange = (e) => {
       reflowType(o);
     }
     configureHover(o, key, el.value);
-    if (key === "dropSound" && el.value) o.chime = false;
+    if (key === "dropSound") o.chime = false;
     if (key === "chime" && el.checked) o.dropSound = "";
     if (key === "target") {
       o.otherTargets = el.value ? extraTargets(o) : [];
@@ -14136,21 +14259,6 @@ document.onchange = (e) => {
   });
 };
 const node = (o) => $('.area [data-id="' + o.id + '"]');
-function ding() {
-  sound ??= new AudioContext();
-  sound.resume();
-  for (let [i, hz] of [660, 880, 1320].entries()) {
-    let t = sound.currentTime + i * 0.1,
-      a = sound.createOscillator(),
-      g = sound.createGain();
-    a.frequency.value = hz;
-    g.gain.setValueAtTime(0.11, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
-    a.connect(g).connect(sound.destination);
-    a.start(t);
-    a.stop(t + 0.5);
-  }
-}
 function show(o, hide = false, chain = []) {
   if (!o) return;
   o.hidden = hide;
@@ -14971,7 +15079,7 @@ function projectMediaKeys(project, versions = [], keys = { assets: new Set(), me
         for (const key of [
           o.font,
           ...(Array.isArray(o.runs) ? o.runs.map((m) => m?.font) : []),
-          o.clickSound, o.dropSound, o.overSound,
+          ...cueFields.map((field) => o[field]),
         ])
           if (typeof key === "string" && key) keys.media.add(key);
       }
@@ -16293,7 +16401,7 @@ function validateItem(o, remap, mediaKeys) {
         )))
   )
     throw Error();
-  for (let key of ["font", "clickSound", "dropSound", "overSound"])
+  for (let key of ["font", ...cueFields])
     if (mediaKeys.has(o[key])) o[key] = mediaKeys.get(o[key]);
   if (
     o.tracks &&

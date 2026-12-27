@@ -1,4 +1,6 @@
 Object.assign(icons, {
+  Volume2: '<path d="M3 9v6h4l5 4V5L7 9H3m13 0a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/>',
+  VolumeX: '<path d="M3 9v6h4l5 4V5L7 9H3m13 0 6 6m0-6-6 6"/>',
   GripVertical:
     '<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>',
   MousePointer2:
@@ -67,6 +69,7 @@ const toolColors = [
 ];
 function startLesson() {
   endLesson();
+  if (!kitMuted) armKitAudio();
   lesson = {
     mode: "select",
     pages: new Map(),

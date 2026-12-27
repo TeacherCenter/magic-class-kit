@@ -40,6 +40,9 @@ const settings = [
   "back",
   "dropSound",
   "clickSound",
+  "endSound",
+  "unlockSound",
+  "changeSound",
   "click",
   "actions",
   "rules",
@@ -224,6 +227,7 @@ function unlockPiece(o) {
     openedLocks.add(o);
     redraw(o);
     root.setAttribute("aria-label", describe(o));
+    if (o.unlockSound) playSound(o.unlockSound);
     const reward = find(o.unlockReveal);
     if (reward && reward !== o && reward.hidden) show(reward);
   };
@@ -243,7 +247,8 @@ function unlockControls(o) {
       ["", "Just open the lock"],
       ...page().items.filter((x) => x !== o).map((x) => [x.id, readable(x)]),
     ], o.unlockReveal || "", "Reveal after unlocking") +
-    "</label><p>Choosing an object hides it at the start. Reset page closes the lock and hides the surprise again.</p>";
+    "</label>" + sounds("unlockSound", o.unlockSound, "Unlock sound") +
+    "<p>Choosing an object hides it at the start. Reset page closes the lock and hides the surprise again.</p>";
 }
 // Picture changes belong to the live copy, just like an opened lock.
 const changedPictures = new WeakSet(), revealedAfterChange = new WeakSet();
@@ -278,6 +283,7 @@ function changePictureControls(o) {
         options("changeRevealWhen", [["immediate", "The picture changes"], ["next", "The changed picture is tapped"]],
           o.changeRevealWhen === "next" ? "next" : "immediate", "Reveal when") +
         "</label><p>The surprise starts hidden. If you switch targets, you can show the previous one by unchecking Hidden at start.</p>" : "") +
+      sounds("changeSound", o.changeSound, "Picture-change sound") +
       btn("clearAfterPicture", "X", "Remove picture change", "outline") : "") +
     "<p>Use before and after pictures with similar framing. Reset page brings back the before picture.</p></div></details>";
 }
@@ -296,6 +302,7 @@ function tryPictureChange(o, trigger) {
   if ((pictureChangesOnDrop(o) ? "drop" : "tap") !== trigger || !src(o.afterAsset)) return;
   changedPictures.add(o);
   redraw(o);
+  if (o.changeSound) playSound(o.changeSound);
   if (o.changeRevealWhen !== "next") revealPictureSurprise(o);
 }
 function widgetArt(o) {
@@ -565,6 +572,7 @@ function activityCommand(k, v, o) {
         delete o.changeTrigger;
         delete o.changeReveal;
         delete o.changeRevealWhen;
+        delete o.changeSound;
       });
       break;
     case "unTarget":
