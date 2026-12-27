@@ -87,6 +87,7 @@ const actionTypes = [
   "Celebrate",
   "Chime",
   "Go to page",
+  "Open website",
   "Next page",
 ];
 const goalNumber = (o) => clamp(Math.floor(Number(o.goal) || 0), 0, 999);
