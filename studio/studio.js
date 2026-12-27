@@ -651,7 +651,7 @@ function draw() {
   if (main.classList.contains("previewing")) {
     head.querySelectorAll("[inert]").forEach((n) => (n.inert = false));
   } else {
-    head.innerHTML = `<strong class="center">${icon("Sparkles")}<span>Magic Class Kit</span></strong>${btn("Projects", "FolderOpen", "File")}${btn("findTools", "Search", "", "", "Find a tool (/)")}${btn("undo", "Undo2", "", "", "Undo", !historyStack.length)}${btn("redo", "Redo2", "", "", "Redo", !future.length)}<input id="title" value="${esc(project.name)}" aria-label="Project name"><small id="status" role="status">${saveLabel}</small>${btn("exportOptions", "Download", "Export")}${btn("play", "Play", "Present", "white")}`;
+    head.innerHTML = `<strong class="center">${icon("Sparkles")}<span>Magic Class Kit</span></strong>${btn("Projects", "FolderOpen", "File")}${btn("findTools", "Search", "", "", "Find a tool (/)")}${btn("undo", "Undo2", "", "", "Undo", !historyStack.length)}${btn("redo", "Redo2", "", "", "Redo", !future.length)}<input id="title" value="${esc(project.name)}" aria-label="Project name"><small id="status" role="status">${saveLabel}</small>${btn("exportOptions", "Download", "Export")}${btn("sendLesson", "Upload", "Send lesson", "", "Send an editable lesson copy")}${btn("play", "Play", "Present", "white")}`;
     head.insertBefore(toggle, head.querySelector("[data-act=exportOptions]"));
   }
   let area =
@@ -981,6 +981,9 @@ function act(key) {
       break;
     case "printKit":
       printKit();
+      break;
+    case "sendLesson":
+      sendLesson();
       break;
     case "export":
       dialog.close();
