@@ -1,0 +1,14 @@
+/* Preview-only styling. The exported player and the Mac editor keep their own styles. */
+@media (pointer: coarse) {
+  header #mode button,
+  section .workspaceTools > button,
+  aside .builderPanel button,
+  nav button {
+    min-height: 40px;
+  }
+  .area .handle::before {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+}

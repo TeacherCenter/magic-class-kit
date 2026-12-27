@@ -1,0 +1,11 @@
+{
+  "id": "./",
+  "name": "Magic Class Kit · iPad Preview",
+  "short_name": "Class Kit Preview",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f3f8",
+  "theme_color": "#5235ad",
+  "icons": [{"src": "./icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}]
+}
