@@ -44,7 +44,16 @@ const { pathToFileURL } = require("node:url");
       openProject({...fresh(),name:"Sound test",pages:[{...blank(),items:[button,basket,apple,lock,picture,upload]}]});
     }`);
     await obj(0).click(); await c("tab:Interact");
-    await p.getByLabel("Tap sound").selectOption("cue-pop");
+    const tapSound = p.getByLabel("Tap sound");
+    for (const name of ["Bubble pop", "Soft thud", "Wood knock", "Paper swish",
+                        "Soft clap", "Tiny boing", "Toy squeak", "Magic whoosh"]) {
+      assert.equal(await tapSound.getByRole("option", {name, exact:true}).count(), 1);
+    }
+    for (const cue of ["cue-bubble", "cue-paper", "cue-boing", "cue-whoosh"]) {
+      await tapSound.selectOption(cue);
+      await nextCue(() => c("previewSound:clickSound"), 2);
+    }
+    await tapSound.selectOption("cue-pop");
     await nextCue(() => c("previewSound:clickSound"));
     await c("tab:Animate"); await c("anim:Wiggle");
     await q("#fxStart").selectOption("tap");
@@ -133,7 +142,7 @@ const { pathToFileURL } = require("node:url");
       }
       return peaks;
     });
-    assert.equal(levels.length, 5);
+    assert.equal(levels.length, 13);
     assert(levels.every((peak) => peak > 0.001 && peak < 0.35), "Cues are audible without clipping or large peaks");
     assert.deepEqual(errors,[]);
     console.log("Preview, tap, correct drop, animation end, unlock, picture change, muted upload and offline playback passed.");

@@ -4126,6 +4126,39 @@ const builtInSounds = {
     { noise: 3200, time: 0.19, peak: 0.065 },
     { hz: 990, glide: 1310, time: 0.16, peak: 0.026 },
   ]],
+  "cue-bubble": ["Bubble pop", [
+    { hz: 270, glide: 940, time: 0.09, peak: 0.059 },
+    { noise: 2600, delay: 0.012, time: 0.035, peak: 0.081 },
+  ]],
+  "cue-thud": ["Soft thud", [
+    { hz: 162, glide: 74, time: 0.105, peak: 0.073 },
+    { noise: 410, time: 0.056, peak: 0.052 },
+  ]],
+  "cue-wood": ["Wood knock", [
+    { hz: 373, time: 0.077, peak: 0.054 },
+    { hz: 597, time: 0.052, peak: 0.037 },
+    { noise: 1300, time: 0.034, peak: 0.054, attack: 0.003 },
+  ]],
+  "cue-paper": ["Paper swish", [
+    { noise: 3300, noiseTo: 1180, time: 0.18, peak: 0.09, attack: 0.028 },
+    { noise: 5100, noiseTo: 2400, delay: 0.065, time: 0.14, peak: 0.043, attack: 0.022 },
+  ]],
+  "cue-clap": ["Soft clap", [
+    { noise: 1450, noiseTo: 900, time: 0.085, peak: 0.105, attack: 0.005 },
+    { noise: 2100, delay: 0.032, time: 0.041, peak: 0.061, attack: 0.004 },
+  ]],
+  "cue-boing": ["Tiny boing", [
+    { hz: 218, glide: 450, waveform: "triangle", time: 0.105, peak: 0.054 },
+    { hz: 393, glide: 186, waveform: "triangle", delay: 0.08, time: 0.19, peak: 0.047 },
+  ]],
+  "cue-squeak": ["Toy squeak", [
+    { hz: 590, glide: 1180, waveform: "triangle", time: 0.094, peak: 0.037, attack: 0.021 },
+    { hz: 1040, glide: 500, waveform: "triangle", delay: 0.074, time: 0.113, peak: 0.032, attack: 0.01 },
+  ]],
+  "cue-whoosh": ["Magic whoosh", [
+    { noise: 370, noiseTo: 2850, time: 0.31, peak: 0.103, attack: 0.083 },
+    { hz: 210, glide: 720, delay: 0.045, time: 0.24, peak: 0.028, attack: 0.065 },
+  ]],
   ding: ["Classic chime", [660, 880, 1320].map((hz, i) => ({
     hz, delay: i * 0.1, time: 0.5, peak: 0.11,
   }))],
@@ -4164,7 +4197,8 @@ for (const event of ["pointerup", "keydown"])
   }, true);
 
 function startCue(ctx, voices) {
-  for (const { hz, glide, noise, time, peak, delay = 0 } of voices) {
+  for (const { hz, glide, noise, noiseTo, waveform = "sine", time, peak,
+               delay = 0, attack = 0.006 } of voices) {
     const at = ctx.currentTime + delay + 0.004, end = at + time, gain = ctx.createGain();
     let source;
     if (noise) {
@@ -4174,17 +4208,19 @@ function startCue(ctx, voices) {
       for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
       const filter = ctx.createBiquadFilter();
       filter.type = "bandpass";
-      filter.frequency.value = noise;
+      filter.frequency.setValueAtTime(noise, at);
+      if (noiseTo) filter.frequency.exponentialRampToValueAtTime(noiseTo, end);
       filter.Q.value = 0.9;
       source.connect(filter).connect(gain);
     } else {
       source = ctx.createOscillator();
+      source.type = waveform;
       source.frequency.setValueAtTime(hz, at);
       if (glide) source.frequency.exponentialRampToValueAtTime(glide, end);
       source.connect(gain);
     }
     gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.linearRampToValueAtTime(peak, at + 0.006);
+    gain.gain.linearRampToValueAtTime(peak, at + Math.min(attack, time / 2));
     gain.gain.exponentialRampToValueAtTime(0.0001, end);
     gain.connect(ctx.destination);
     sounding.add(source);
