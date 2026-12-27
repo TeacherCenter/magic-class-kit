@@ -203,14 +203,16 @@ test('A replaced save is not reported as stuck, but an untagged daily copy is',t
   assert.equal(attention(waiting).problem,'pending');
   assert.match(attention(waiting).message,/2026-12-26\.json/);
   tagged.push(join(cfg.drive,'Automatic',day));
-  fs.writeFileSync(file,save('newer'));
+  // Make the size change even when both writes get the same timestamp.
+  const replacement=save('newer-version');
+  fs.writeFileSync(file,replacement);
   const done=sync(waiting);
   assert.equal(done.changed,1);
   assert.deepEqual(done.pending,[]);
   assert.doesNotMatch(done.summary,/Awaiting|Waiting|verified/);
   assert.match(done.summary,/match this Mac.*cannot confirm.*Saved work\.json/);
   assert.equal(attention(done).problem,'');
-  assert.equal(fs.readFileSync(join(cfg.drive,'Automatic','Saved work.json'),'utf8'),save('newer'));
+  assert.equal(fs.readFileSync(join(cfg.drive,'Automatic','Saved work.json'),'utf8'),replacement);
   // State left by the earlier script must not keep the false alarm going.
   const old=structuredClone(done); old.cache['Saved work.json'].synced=false;
   assert.deepEqual(sync(old).pending,[]);
