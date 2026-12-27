@@ -365,12 +365,21 @@ function pageLinks() {
       );
     if (o.tapPlay) add("Tap", "Play animation", null, null, "Animate");
     if (o.tapEffect) add("Tap", o.tapEffect);
-    for (const a of [{ type: o.click, to: o.to }, ...(o.actions || [])])
+    if (o.click === "Go to page") {
+      const i = linkedPageIndex(project.pages, o.pageTarget);
+      const destination = i < 0
+        ? (o.pageTarget ? "Missing page" : "No destination selected")
+        : pageName(project.pages[i], i);
+      links.push({ o, event: "Click", action: "Go to page → " + destination, target: o, tab: "Interact" });
+    }
+    for (const a of [{ type: o.click, to: o.to }, ...(o.actions || [])]) {
+      if (a.type === "Go to page") continue;
       add(
         "Click",
         a.type,
         ["Chime", "Celebrate", "Next page"].includes(a.type) ? null : a.to,
       );
+    }
     if (o.drag) {
       for (const t of eligible(o))
         add("Drag", o.snap ? "Snap to" : "Drop on", t.id);

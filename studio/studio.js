@@ -76,6 +76,25 @@ const piece = (name, x, y, w, h = w, extra = {}) => ({
   ...extra,
 });
 const blank = () => ({ bg: "", color: "#ffffff", items: [] });
+function duplicatePage(p) {
+  const duplicate = copy(p);
+  delete duplicate.linkId; // Incoming links continue to point to the original.
+  return duplicate;
+}
+const pageAction = (type) => type === "Go to page" || type === "Next page";
+const linkedPageIndex = (pages, id) =>
+  id ? pages.findIndex((p) => p.linkId === id) : -1;
+function pageDestination(o) {
+  const pages = project.pages, i = linkedPageIndex(pages, o.pageTarget);
+  const missing = o.pageTarget && i < 0;
+  return '<label>Destination page' +
+    options("pageTarget", [
+      ["", missing ? "Missing page — choose another…" : "Choose a page…"],
+      ...pages.flatMap((p, n) => n === idx ? [] : [[String(n), pageName(p, n)]]),
+    ], i < 0 ? "" : String(i), "Destination page") + "</label>" +
+    (missing ? '<p role="status">The linked page was removed. Choose another destination.</p>' :
+      pages.length < 2 ? "<p>Add another page to link to it.</p>" : "");
+}
 const fresh = () => ({
   id: uid(),
   name: "Untitled activity",
@@ -331,8 +350,8 @@ function sidebar() {
 }
 const check = (key, label, o) =>
   `<label><input type="checkbox" data-field="${key}" ${o[key] ? "checked" : ""}>${label}</label>`;
-const options = (key, items, val) =>
-  `<select aria-label="${key}" data-field="${key}">${items.map(([k, v]) => `<option value="${esc(k)}" ${k === val ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>`;
+const options = (key, items, val, label = key) =>
+  `<select aria-label="${label}" data-field="${key}">${items.map(([k, v]) => `<option value="${esc(k)}" ${k === val ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>`;
 const targets = (key, o, empty) =>
   options(
     key,
@@ -412,7 +431,8 @@ function inspector(o) {
           ["", ...actionTypes].map((x) => [x, x || "Choose an action…"]),
           o.click,
         );
-      if (o.click && !["Celebrate", "Chime", "Next page"].includes(o.click))
+      if (o.click === "Go to page") body += pageDestination(o);
+      else if (o.click && !pageAction(o.click) && !["Celebrate", "Chime"].includes(o.click))
         body += targets("to", o, "This object");
       body += clickControls(o);
       if (mediaOf("audio").length) body += sounds("clickSound", o.clickSound);
@@ -423,7 +443,7 @@ function inspector(o) {
           "</div>" +
           options(
             "action-" + i,
-            actionTypes.slice(0, -1).map((x) => [x, x]),
+            actionTypes.filter((x) => !pageAction(x)).map((x) => [x, x]),
             a.type,
           );
         if (!["Chime", "Celebrate"].includes(a.type))
@@ -438,7 +458,7 @@ function inspector(o) {
             a.to,
           );
       }
-      if (o.click && o.click !== "Next page")
+      if (o.click && !pageAction(o.click))
         body += btn("addAction", "Plus", "Add action", "outline");
     }
     if (o.zone !== "drop") body += hoverControls(o);
@@ -1029,7 +1049,7 @@ function act(key) {
     case "addPage":
     case "dupPage":
       commit(() => {
-        project.pages.splice(++idx, 0, k === "addPage" ? blank() : copy(p));
+        project.pages.splice(++idx, 0, k === "addPage" ? blank() : duplicatePage(p));
         sel = null;
       });
       break;
@@ -1190,6 +1210,16 @@ document.onchange = (e) => {
       trackColor(el.value);
     });
   if (!key || !o) return;
+  if (key === "pageTarget") {
+    if (playing || o.click !== "Go to page") return;
+    const n = el.value === "" ? -1 : Number(el.value);
+    const dest = n !== idx && project.pages[n];
+    if (dest || n === -1) commit(() => {
+      if (dest) o.pageTarget = dest.linkId ||= uid();
+      else delete o.pageTarget;
+    });
+    return;
+  }
   if (key === "zoneW" || key === "zoneH") {
     commit(() => {
       if (key === "zoneW") o.w = clamp(+el.value, 20, W() - o.x);
@@ -1294,7 +1324,8 @@ document.onchange = (e) => {
       toast("Use Add back to choose the second picture");
     if (key === "click") {
       o.to = "";
-      if (!el.value || el.value === "Next page") o.actions = [];
+      delete o.pageTarget;
+      if (!el.value || pageAction(el.value)) o.actions = [];
     }
   });
 };
@@ -1327,6 +1358,13 @@ function interact(o) {
   if (o.tapEffect) feedback(o, "tap", o.tapEffect, o.tapPreset);
   chooseRandom(o);
   if (o.clickSound) playSound(o.clickSound);
+  if (o.click === "Go to page") {
+    if (!playing) return;
+    const i = linkedPageIndex(live.pages, o.pageTarget);
+    if (i < 0) toast(o.pageTarget ? "The linked page is missing." : "No destination page is selected.");
+    else if (i !== idx) displayPage(i);
+    return;
+  }
   for (let action of [{ type: o.click, to: o.to }, ...(o.actions || [])]) {
     if (action.type === "Next page") {
       act("next");
@@ -3460,6 +3498,7 @@ function validateItem(o, remap, mediaKeys) {
     )
       throw Error();
 
+  if (o.pageTarget != null && !safeId(o.pageTarget)) throw Error();
   if (o.otherTargets && !Array.isArray(o.otherTargets)) throw Error();
   if (o.alt != null) o.alt = String(o.alt).slice(0, 300);
   validateType(o, mediaKeys);
@@ -3476,7 +3515,12 @@ function validateProject(p, remap, mediaKeys) {
   if (!Array.isArray(p.pages) || !p.pages.length || typeof p.name !== "string")
     throw Error();
   if (!Array.isArray(p.recentColors)) delete p.recentColors;
+  const pageIds = new Set();
   for (let page of p.pages) {
+    if (page.linkId != null) {
+      if (!safeId(page.linkId) || pageIds.has(page.linkId)) throw Error();
+      pageIds.add(page.linkId);
+    }
     if (page.pageName != null && typeof page.pageName !== "string")
       throw Error();
     if (

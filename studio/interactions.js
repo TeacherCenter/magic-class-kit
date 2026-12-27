@@ -86,6 +86,7 @@ const actionTypes = [
   "Reset count",
   "Celebrate",
   "Chime",
+  "Go to page",
   "Next page",
 ];
 const goalNumber = (o) => clamp(Math.floor(Number(o.goal) || 0), 0, 999);

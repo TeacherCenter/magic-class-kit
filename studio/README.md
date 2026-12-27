@@ -127,6 +127,8 @@ The standard build uses collections.js directly. Only run node pack-graphics.cjs
 
 Select a picture, shape, text box or hotspot. Open Interact → Add interaction. Choose Click, Hover in, Hover out, Correct drop, Missed drop or Animation ends. For drop events, first enable Draggable and choose a drop target. Select an action, choose its target by picture and save. Click a saved interaction to edit it. The X removes the rule. Starting visibility belongs to the target, so you can still change Hidden at start after removing a reveal rule.
 
+To make a lesson menu, select an icon and choose **Interact → When clicked → Go to page**. Choose a destination in the page picker, then repeat for each icon. You can link back to the menu the same way. Renaming or rearranging pages keeps the link; if you delete a destination, select a replacement in the picker. **Next page** still follows the current page order.
+
 Use Interact → Page connections or search for Page connections with / to inspect the whole page. Select a row to see where the action starts and which object it affects. Edit opens the rule or the source settings. A hidden picture can still be inspected here.
 
 For playback controls, add a picture or text button and use Interact → Add interaction → Click. Choose Pause animation, Resume animation or Restart animation. Pick the animated object as the target. Pause and resume apply to its whole current sequence. Restart begins at the first effect. Small finger movements count as taps and touch drags highlight valid nearby targets. A moving target accepts a drop at its visible location.
