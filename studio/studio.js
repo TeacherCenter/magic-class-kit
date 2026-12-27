@@ -46,7 +46,6 @@ let drawing = false,
   timer,
   scale = 1,
   search = "",
-  sound,
   version = 0,
   saveLabel = "Saved",
   picking = false;
@@ -443,8 +442,7 @@ function inspector(o) {
           '<div class="targetResult">' + ruleThumb(o) + icon("ArrowRight") + ruleThumb(t) + '</div>' +
           '<details class="dropChoices"><summary>Drop feedback</summary><div class="stack"><h3>Correct drop</h3>' +
           check("snap", "Snap into place", o) +
-          check("chime", "Play a chime", o) +
-          (mediaOf("audio").length ? sounds("dropSound", o.dropSound) : "") +
+          sounds("dropSound", o.dropSound || (o.chime ? "ding" : ""), "Correct-drop sound") +
           targets("reveal", o, "Reveal an object…") +
           correctSettings(o) +
           "<h3>Missed drop</h3>" +
@@ -465,7 +463,7 @@ function inspector(o) {
       else if (o.click && !navigationAction(o.click) && !["Celebrate", "Chime"].includes(o.click))
         body += targets("to", o, "This object");
       body += clickControls(o);
-      if (mediaOf("audio").length) body += sounds("clickSound", o.clickSound);
+      body += sounds("clickSound", o.clickSound, "Tap sound");
       for (let [i, a] of (o.actions || []).entries()) {
         body +=
           '<div class="spread"><h3>Also</h3>' +
@@ -564,10 +562,11 @@ function inspector(o) {
 }
 function switchMode(active) {
   hoverEnd(false);
-  audioPlayer?.pause();
+  stopKitSounds();
   if (active === Boolean(previewOrigin)) return;
   clearHolds();
   if (active) {
+    if (!kitMuted) armKitAudio();
     previewOrigin = {
       idx,
       sel,
@@ -634,7 +633,7 @@ function draw() {
     $(".area .frame").innerHTML = scene(page());
     $(".bar").innerHTML =
       btn("reset", "RotateCcw", "Replay page") +
-      "<span>Try clicks and dragging</span>";
+      soundMuteButton() + "<span>Try clicks and dragging</span>";
     document
       .querySelectorAll(".page")
       .forEach((n, i) => n.classList.toggle("active", i === idx));
@@ -675,7 +674,7 @@ function draw() {
         idx === live.pages.length - 1,
       ) +
       btn("reset", "RotateCcw", "Reset page") +
-      btn("full", "Maximize", "Full screen") +
+      btn("full", "Maximize", "Full screen") + soundMuteButton() +
       (sharedActivity ? "" : btn("exit", "X", fromProjects ? "Projects" : "Edit")) +
       "</footer>";
   } else {
@@ -895,6 +894,7 @@ function act(key) {
   if (
     previewOrigin &&
     ![
+      "muteSounds",
       "editMode",
       "previewMode",
       "exit",
@@ -1121,6 +1121,9 @@ function act(key) {
       playing = true;
       playPage();
       break;
+    case "muteSounds":
+      toggleKitMute();
+      break;
     case "full":
       if (document.fullscreenElement) document.exitFullscreen();
       else document.documentElement.requestFullscreen?.();
@@ -1130,7 +1133,7 @@ function act(key) {
       endLesson();
       hoverEnd(false);
       clearHolds();
-      audioPlayer?.pause();
+      stopKitSounds();
       if (previewOrigin) {
         switchMode(false);
         break;
@@ -1150,7 +1153,7 @@ function act(key) {
         lesson.pages.delete(idx);
         lesson.mode = "select";
       }
-      audioPlayer?.pause();
+      stopKitSounds();
       live.pages[idx] = copy(project.pages[idx]);
       playPage();
       break;
@@ -1382,7 +1385,7 @@ document.onchange = (e) => {
       reflowType(o);
     }
     configureHover(o, key, el.value);
-    if (key === "dropSound" && el.value) o.chime = false;
+    if (key === "dropSound") o.chime = false;
     if (key === "chime" && el.checked) o.dropSound = "";
     if (key === "target") {
       o.otherTargets = el.value ? extraTargets(o) : [];
@@ -1404,21 +1407,6 @@ document.onchange = (e) => {
   });
 };
 const node = (o) => $('.area [data-id="' + o.id + '"]');
-function ding() {
-  sound ??= new AudioContext();
-  sound.resume();
-  for (let [i, hz] of [660, 880, 1320].entries()) {
-    let t = sound.currentTime + i * 0.1,
-      a = sound.createOscillator(),
-      g = sound.createGain();
-    a.frequency.value = hz;
-    g.gain.setValueAtTime(0.11, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
-    a.connect(g).connect(sound.destination);
-    a.start(t);
-    a.stop(t + 0.5);
-  }
-}
 function show(o, hide = false, chain = []) {
   if (!o) return;
   o.hidden = hide;
@@ -2239,7 +2227,7 @@ function projectMediaKeys(project, versions = [], keys = { assets: new Set(), me
         for (const key of [
           o.font,
           ...(Array.isArray(o.runs) ? o.runs.map((m) => m?.font) : []),
-          o.clickSound, o.dropSound, o.overSound,
+          ...cueFields.map((field) => o[field]),
         ])
           if (typeof key === "string" && key) keys.media.add(key);
       }
@@ -3561,7 +3549,7 @@ function validateItem(o, remap, mediaKeys) {
         )))
   )
     throw Error();
-  for (let key of ["font", "clickSound", "dropSound", "overSound"])
+  for (let key of ["font", ...cueFields])
     if (mediaKeys.has(o[key])) o[key] = mediaKeys.get(o[key]);
   if (
     o.tracks &&

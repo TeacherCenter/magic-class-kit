@@ -759,20 +759,129 @@ async function addMedia(files, kind) {
       toast("Try a supported file smaller than 10 MB.");
     }
 }
-function sounds(key, value) {
-  return options(
-    key,
-    [["", "No custom sound"], ...mediaOf("audio").map(([k, m]) => [k, m.name])],
-    value,
-  );
+// Short, quiet UI cues synthesized locally. No embedded tracks or network requests.
+const builtInSounds = {
+  "cue-pop": ["Soft pop", [
+    { hz: 450, glide: 165, time: 0.11, peak: 0.073 },
+  ]],
+  "cue-latch": ["Latch click", [
+    { noise: 1700, time: 0.045, peak: 0.105 },
+    { hz: 220, glide: 128, delay: 0.015, time: 0.072, peak: 0.035 },
+  ]],
+  "cue-ping": ["Gentle ping", [
+    { hz: 740, time: 0.24, peak: 0.046 },
+  ]],
+  "cue-sparkle": ["Sparkle", [
+    { noise: 3200, time: 0.19, peak: 0.065 },
+    { hz: 990, glide: 1310, time: 0.16, peak: 0.026 },
+  ]],
+  ding: ["Classic chime", [660, 880, 1320].map((hz, i) => ({
+    hz, delay: i * 0.1, time: 0.5, peak: 0.11,
+  }))],
+};
+const cueFields = ["clickSound", "dropSound", "overSound", "endSound", "unlockSound", "changeSound"];
+let cueContext, soundPass = 0, kitMuted = false;
+const sounding = new Set();
+function sounds(key, value, label) {
+  const choices = [
+    ["", "No sound"],
+    ...Object.entries(builtInSounds).map(([id, [name]]) => [id, name]),
+    ...mediaOf("audio").map(([id, m]) => [id, m.name]),
+  ];
+  return "<label>" + esc(label) + options(key, choices, value, label) + "</label>" +
+    btn("previewSound:" + key, "Play", "Preview sound", "outline",
+      "Preview " + label.toLowerCase(), !value || !choices.some(([id]) => id === value));
+}
+function stopKitSounds() {
+  soundPass++;
+  audioPlayer?.pause();
+  for (const source of sounding) {
+    try { source.stop(); } catch { /* Already stopped. */ }
+  }
+  sounding.clear();
+}
+function armKitAudio() {
+  if (typeof AudioContext !== "function" || !navigator.userActivation?.isActive) return;
+  try {
+    cueContext ??= new AudioContext();
+    return cueContext.state === "running" ? Promise.resolve() : cueContext.resume().catch(() => {});
+  } catch { /* Playback is unavailable in this browser. */ }
+}
+for (const event of ["pointerup", "keydown"])
+  document.addEventListener(event, (e) => {
+    if (playing && !kitMuted && e.isTrusted && cueContext?.state !== "running") armKitAudio();
+  }, true);
+
+function startCue(ctx, voices) {
+  for (const { hz, glide, noise, time, peak, delay = 0 } of voices) {
+    const at = ctx.currentTime + delay + 0.004, end = at + time, gain = ctx.createGain();
+    let source;
+    if (noise) {
+      source = ctx.createBufferSource();
+      source.buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * time), ctx.sampleRate);
+      const samples = source.buffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = noise;
+      filter.Q.value = 0.9;
+      source.connect(filter).connect(gain);
+    } else {
+      source = ctx.createOscillator();
+      source.frequency.setValueAtTime(hz, at);
+      if (glide) source.frequency.exponentialRampToValueAtTime(glide, end);
+      source.connect(gain);
+    }
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.linearRampToValueAtTime(peak, at + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+    gain.connect(ctx.destination);
+    sounding.add(source);
+    source.onended = () => { sounding.delete(source); source.disconnect(); gain.disconnect(); };
+    source.start(at);
+    source.stop(end);
+  }
 }
 function playSound(k) {
-  let m = library.media[k];
-  if (m?.kind !== "audio") return;
-  audioPlayer?.pause();
-  audioPlayer = new Audio(m.url);
-  audioPlayer.play().catch(() => toast("Cannot play this audio"));
+  if (!k || (playing && kitMuted)) return;
+  const voices = Object.hasOwn(builtInSounds, k) ? builtInSounds[k][1] : null;
+  const media = library.media[k];
+  if (!voices && media?.kind !== "audio") return;
+  stopKitSounds();
+  const token = soundPass, active = () => token === soundPass && !(playing && kitMuted);
+  if (voices) {
+    if (cueContext?.state === "running") startCue(cueContext, voices);
+    else {
+      const ready = armKitAudio();
+      // Never queue an autoplay cue to surprise the class on its next tap.
+      if (ready) ready.then(() => {
+        if (active() && cueContext?.state === "running") startCue(cueContext, voices);
+      });
+    }
+    return;
+  }
+  audioPlayer = new Audio(media.url);
+  audioPlayer.play().catch(() => {
+    if (!playing && active()) toast("Cannot play this audio");
+  });
 }
+function ding() { playSound("ding"); }
+function soundMuteButton() {
+  const title = kitMuted ? "Unmute lesson sounds" : "Mute lesson sounds";
+  return '<button data-act="muteSounds" title="' + title +
+    '" aria-label="Mute lesson sounds" aria-pressed="' + kitMuted + '">' +
+    icon(kitMuted ? "VolumeX" : "Volume2") + "</button>";
+}
+function toggleKitMute() {
+  if (!playing) return;
+  const button = $('[data-act="muteSounds"]'), focused = document.activeElement === button;
+  kitMuted = !kitMuted;
+  if (kitMuted) stopKitSounds();
+  else armKitAudio();
+  if (button) button.outerHTML = soundMuteButton();
+  if (focused) $('[data-act="muteSounds"]')?.focus({ preventScroll: true });
+}
+
 function libraryAction(k, v) {
   switch (k) {
     case "browseTopics":
@@ -794,6 +903,11 @@ function libraryAction(k, v) {
         el.value = "";
       };
       el.click();
+      break;
+    }
+    case "previewSound": {
+      const o = selected();
+      if (o && cueFields.includes(v)) playSound(o[v] || (v === "dropSound" && o.chime ? "ding" : ""));
       break;
     }
     case "listen":
