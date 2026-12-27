@@ -81,7 +81,26 @@ function duplicatePage(p) {
   delete duplicate.linkId; // Incoming links continue to point to the original.
   return duplicate;
 }
-const pageAction = (type) => type === "Go to page" || type === "Next page";
+const navigationAction = (type) =>
+  ["Go to page", "Next page", "Open website"].includes(type);
+function websiteAddress(value) {
+  if (typeof value !== "string" || value.length > 2048) return null;
+  const text = value.trim();
+  if (!/^https:\/\//i.test(text) || /[\u0000-\u0020\u007f\\]/.test(text)) return null;
+  try {
+    const url = new URL(text);
+    return url.protocol === "https:" && url.hostname && !url.username && !url.password &&
+      url.href.length <= 2048 ? url : null;
+  } catch {
+    return null;
+  }
+}
+function websiteDestination(o) {
+  return '<label>Website address<input data-field="websiteUrl" type="url" ' +
+    'maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://example.org" value="' +
+    esc(o.websiteUrl || "") + '"></label>' +
+    '<p>Opens separately in Preview or Present. Requires internet.</p>';
+}
 const linkedPageIndex = (pages, id) =>
   id ? pages.findIndex((p) => p.linkId === id) : -1;
 function pageDestination(o) {
@@ -432,7 +451,8 @@ function inspector(o) {
           o.click,
         );
       if (o.click === "Go to page") body += pageDestination(o);
-      else if (o.click && !pageAction(o.click) && !["Celebrate", "Chime"].includes(o.click))
+      else if (o.click === "Open website") body += websiteDestination(o);
+      else if (o.click && !navigationAction(o.click) && !["Celebrate", "Chime"].includes(o.click))
         body += targets("to", o, "This object");
       body += clickControls(o);
       if (mediaOf("audio").length) body += sounds("clickSound", o.clickSound);
@@ -443,7 +463,7 @@ function inspector(o) {
           "</div>" +
           options(
             "action-" + i,
-            actionTypes.filter((x) => !pageAction(x)).map((x) => [x, x]),
+            actionTypes.filter((x) => !navigationAction(x)).map((x) => [x, x]),
             a.type,
           );
         if (!["Chime", "Celebrate"].includes(a.type))
@@ -458,7 +478,7 @@ function inspector(o) {
             a.to,
           );
       }
-      if (o.click && !pageAction(o.click))
+      if (o.click && !navigationAction(o.click))
         body += btn("addAction", "Plus", "Add action", "outline");
     }
     if (o.zone !== "drop") body += hoverControls(o);
@@ -1210,6 +1230,25 @@ document.onchange = (e) => {
       trackColor(el.value);
     });
   if (!key || !o) return;
+  if (key === "websiteUrl") {
+    if (playing || o.click !== "Open website") return;
+    const value = el.value.trim(), url = websiteAddress(value);
+    if (value && !url) {
+      el.value = o.websiteUrl || "";
+      toast("Enter a valid address starting with https://.");
+      return;
+    }
+    const next = url?.href || "";
+    el.value = next;
+    if (next !== (o.websiteUrl || "")) {
+      remember();
+      if (next) o.websiteUrl = next;
+      else delete o.websiteUrl;
+      $("[data-act=undo]").disabled = false;
+      persist();
+    }
+    return;
+  }
   if (key === "pageTarget") {
     if (playing || o.click !== "Go to page") return;
     const n = el.value === "" ? -1 : Number(el.value);
@@ -1325,7 +1364,8 @@ document.onchange = (e) => {
     if (key === "click") {
       o.to = "";
       delete o.pageTarget;
-      if (!el.value || pageAction(el.value)) o.actions = [];
+      delete o.websiteUrl;
+      if (!el.value || navigationAction(el.value)) o.actions = [];
     }
   });
 };
@@ -1358,6 +1398,13 @@ function interact(o) {
   if (o.tapEffect) feedback(o, "tap", o.tapEffect, o.tapPreset);
   chooseRandom(o);
   if (o.clickSound) playSound(o.clickSound);
+  if (o.click === "Open website") {
+    if (!playing) return;
+    const url = websiteAddress(o.websiteUrl);
+    if (!url) toast("No valid website is linked to this object.");
+    else window.open(url.href, "_blank", "noopener,noreferrer");
+    return;
+  }
   if (o.click === "Go to page") {
     if (!playing) return;
     const i = linkedPageIndex(live.pages, o.pageTarget);
@@ -3499,6 +3546,7 @@ function validateItem(o, remap, mediaKeys) {
       throw Error();
 
   if (o.pageTarget != null && !safeId(o.pageTarget)) throw Error();
+  if (o.websiteUrl != null && !websiteAddress(o.websiteUrl)) delete o.websiteUrl;
   if (o.otherTargets && !Array.isArray(o.otherTargets)) throw Error();
   if (o.alt != null) o.alt = String(o.alt).slice(0, 300);
   validateType(o, mediaKeys);

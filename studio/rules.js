@@ -372,8 +372,12 @@ function pageLinks() {
         : pageName(project.pages[i], i);
       links.push({ o, event: "Click", action: "Go to page → " + destination, target: o, tab: "Interact" });
     }
+    if (o.click === "Open website") {
+      const destination = websiteAddress(o.websiteUrl)?.hostname || "No valid website";
+      links.push({ o, event: "Click", action: "Open website → " + destination, target: o, tab: "Interact" });
+    }
     for (const a of [{ type: o.click, to: o.to }, ...(o.actions || [])]) {
-      if (a.type === "Go to page") continue;
+      if (a.type === "Go to page" || a.type === "Open website") continue;
       add(
         "Click",
         a.type,
