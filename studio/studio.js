@@ -257,6 +257,8 @@ function shortUrl(k, url) {
 }
 function art(o, mini = false) {
   if (o.site) return siteArt(o, mini);
+  if (playing && changedPictures.has(o) && src(o.afterAsset))
+    return photoArt({ ...o, asset: o.afterAsset });
   let special = widgetArt(o);
   if (special) return special;
   if (o.text != null) return textArt(o);
@@ -291,6 +293,7 @@ const usable = (o) =>
   lookOf(o) !== "Disabled" &&
   !!(
     o.drag ||
+    pictureChangeCanTap(o) ||
     hasEvent(o, "Click") ||
     o.click ||
     o.tapPlay ||
@@ -312,7 +315,7 @@ function scene(p, zoom = 1, mini = false) {
   return `<article ${mini ? 'aria-hidden="true"' : 'role="group" aria-label="' + esc(p.pageName || "Page") + '"'} style="width:${W(p)}px;height:${H(p)}px;transform:scale(${zoom});background-color:${p.color || "white"};${bgCSS(p)}">${p.items
     .map((o) => {
       let chosen = !mini && !playing && (o === s || extra.includes(o.id));
-      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${hasEvent(o, "Click") || o.tapPlay || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
+      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${pictureChangeCanTap(o) || hasEvent(o, "Click") || o.tapPlay || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
     })
     .join(
       "",
@@ -418,6 +421,7 @@ function inspector(o) {
       return panel(
         right, body + unlockControls(o) + btn("saveKit", "Heart", "Save activity", "outline"), "right",
       );
+    if (canChangePicture(o)) body += changePictureControls(o);
     if (o.zone !== "drop" && !o.scratch && !o.site) body += rulePanel(o);
     if (o.widget || o.zone || o.scratch) body += widgetControls(o);
     if (!o.zone && !o.scratch) body += check("drag", "Draggable", o);
@@ -843,7 +847,7 @@ function remove() {
     if (o.to === sel) o.click = o.to = "";
     o.otherTargets = (o.otherTargets || []).filter((id) => id !== sel);
     if (o.target === sel) o.target = o.otherTargets.shift() || "";
-    for (let key of ["counter", "missReveal", "reward", "unlockReveal", ...hoverLinks])
+    for (let key of ["counter", "missReveal", "reward", "unlockReveal", "changeReveal", ...hoverLinks])
       if (o[key] === sel) o[key] = "";
     if (o.reveal === sel) o.reveal = "";
     if (o.rules) o.rules = rulesOf(o).filter((r) => r.to !== sel);
@@ -1236,6 +1240,18 @@ document.onchange = (e) => {
       trackColor(el.value);
     });
   if (!key || !o) return;
+  if (key === "changeReveal") {
+    if (playing || !canChangePicture(o) || !o.afterAsset) return;
+    const reward = find(el.value);
+    if (el.value && (!reward || reward === o)) return;
+    commit(() => {
+      if (reward) {
+        o.changeReveal = reward.id;
+        reward.hidden = true;
+      } else delete o.changeReveal;
+    });
+    return;
+  }
   if (key === "unlockReveal") {
     if (playing || o.widget !== "unlock") return;
     const reward = find(el.value);
@@ -1412,6 +1428,7 @@ function show(o, hide = false, chain = []) {
 }
 function interact(o) {
   if (o.widget === "unlock") return unlockPiece(o);
+  tryPictureChange(o, "tap");
   if (o.tapPlay && tracks(o).length) animate(o);
   fireRules(o, "Click");
   if (o.tapEffect) feedback(o, "tap", o.tapEffect, o.tapPreset);
@@ -1564,6 +1581,7 @@ function press(e) {
   if (
     playing &&
     !o.drag &&
+    !pictureChangeCanTap(o) &&
     !hasEvent(o, "Click") &&
     !o.click &&
     !o.tapPlay &&
@@ -2214,7 +2232,7 @@ function projectMediaKeys(project, versions = [], keys = { assets: new Set(), me
   for (const p of [project, ...(Array.isArray(versions) ? versions.map((v) => v?.p) : [])])
     for (const page of Array.isArray(p?.pages) ? p.pages : []) {
       if (!page || !Array.isArray(page.items)) continue;
-      for (const key of [page.bg, ...page.items.flatMap((o) => o ? [o.asset, o.reverse] : [])])
+      for (const key of [page.bg, ...page.items.flatMap((o) => o ? [o.asset, o.reverse, o.afterAsset] : [])])
         if (typeof key === "string" && key) keys.assets.add(key);
       for (const o of page.items) {
         if (!o) continue;
@@ -3566,6 +3584,9 @@ function validateItem(o, remap, mediaKeys) {
 
   if (o.pageTarget != null && !safeId(o.pageTarget)) throw Error();
   if (o.unlockReveal && !safeId(o.unlockReveal)) delete o.unlockReveal;
+  if (o.changeReveal && !safeId(o.changeReveal)) delete o.changeReveal;
+  if (o.changeTrigger !== "drop" && o.changeTrigger !== "tap") delete o.changeTrigger;
+  if (o.changeRevealWhen !== "next" && o.changeRevealWhen !== "immediate") delete o.changeRevealWhen;
   if (o.websiteUrl != null && !websiteAddress(o.websiteUrl)) delete o.websiteUrl;
   if (o.otherTargets && !Array.isArray(o.otherTargets)) throw Error();
   if (o.alt != null) o.alt = String(o.alt).slice(0, 300);
@@ -3577,6 +3598,8 @@ function validateItem(o, remap, mediaKeys) {
   delete o.flipped;
   delete o.scored;
   if (o.reverse) o.reverse = remap.get(o.reverse) || o.reverse;
+  if (typeof o.afterAsset === "string") o.afterAsset = remap.get(o.afterAsset) || o.afterAsset;
+  else delete o.afterAsset;
   o.asset = remap.get(o.asset) || o.asset;
 }
 function validateProject(p, remap, mediaKeys) {

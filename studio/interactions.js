@@ -9,6 +9,7 @@ const refs = [
   "counter",
   "reward",
   "unlockReveal",
+  "changeReveal",
   "missReveal",
   "overTarget",
   "overReveal",
@@ -57,6 +58,9 @@ const settings = [
   "goal",
   "celebrate",
   "reverse",
+  "afterAsset",
+  "changeTrigger",
+  "changeRevealWhen",
   "scratch",
   "zone",
   ...refs,
@@ -241,6 +245,59 @@ function unlockControls(o) {
     ], o.unlockReveal || "", "Reveal after unlocking") +
     "</label><p>Choosing an object hides it at the start. Reset page closes the lock and hides the surprise again.</p>";
 }
+// Picture changes belong to the live copy, just like an opened lock.
+const changedPictures = new WeakSet(), revealedAfterChange = new WeakSet();
+const canChangePicture = (o) =>
+  !o.widget && !o.zone && !o.site && !o.scratch && !o.shape &&
+  o.text == null && !!src(o.asset);
+const pictureChangesOnDrop = (o) => o.changeTrigger === "drop";
+const pictureChangeCanTap = (o) =>
+  !!o.afterAsset && canChangePicture(o) &&
+  (!pictureChangesOnDrop(o) || (o.changeRevealWhen === "next" && !!o.changeReveal));
+function changePictureControls(o) {
+  const after = src(o.afterAsset);
+  const pictureRow = '<div class="targetResult">' + img(src(o.asset)) +
+    icon("ArrowRight") + (after ? img(after) : "<span>Choose an after picture</span>") + "</div>";
+  return '<details class="dropChoices"' + (o.afterAsset ? " open" : "") +
+    '><summary>Change picture</summary><div class="stack">' + pictureRow +
+    '<div class="pair">' +
+      btn("face:asset", "Images", "Before picture", "outline") +
+      btn("face:afterAsset", "Images", "After picture", "outline") +
+    "</div>" +
+    (o.afterAsset ? '<label>Change picture when' +
+      options("changeTrigger", [["tap", "Tapped"], ["drop", "A correct drop lands on it"]],
+        pictureChangesOnDrop(o) ? "drop" : "tap", "Change picture when") +
+      "</label>" +
+      (pictureChangesOnDrop(o) ? "<p>Set this picture as the draggable piece’s drop target.</p>" : "") +
+      "<label>Reveal after changing" +
+      options("changeReveal", [
+        ["", "No surprise"],
+        ...page().items.filter((t) => t !== o).map((t) => [t.id, readable(t)]),
+      ], o.changeReveal || "", "Reveal after changing") + "</label>" +
+      (o.changeReveal ? "<label>Reveal when" +
+        options("changeRevealWhen", [["immediate", "The picture changes"], ["next", "The changed picture is tapped"]],
+          o.changeRevealWhen === "next" ? "next" : "immediate", "Reveal when") +
+        "</label><p>The surprise starts hidden. If you switch targets, you can show the previous one by unchecking Hidden at start.</p>" : "") +
+      btn("clearAfterPicture", "X", "Remove picture change", "outline") : "") +
+    "<p>Use before and after pictures with similar framing. Reset page brings back the before picture.</p></div></details>";
+}
+function revealPictureSurprise(o) {
+  const target = find(o.changeReveal);
+  if (!target || target === o || revealedAfterChange.has(o)) return;
+  revealedAfterChange.add(o);
+  if (target.hidden) show(target);
+}
+function tryPictureChange(o, trigger) {
+  if (!playing || !o.afterAsset || !canChangePicture(o) || o.hidden || lookOf(o) === "Disabled") return;
+  if (changedPictures.has(o)) {
+    if (trigger === "tap" && o.changeRevealWhen === "next") revealPictureSurprise(o);
+    return;
+  }
+  if ((pictureChangesOnDrop(o) ? "drop" : "tap") !== trigger || !src(o.afterAsset)) return;
+  changedPictures.add(o);
+  redraw(o);
+  if (o.changeRevealWhen !== "next") revealPictureSurprise(o);
+}
 function widgetArt(o) {
   if (o.widget === "unlock") return unlockArt(openedLocks.has(o));
   if (o.zone)
@@ -331,7 +388,7 @@ function chooseFace(key) {
   artMode = key;
   dialog.innerHTML =
     '<div class="stack"><div class="spread"><h2>Choose ' +
-    (key === "asset" ? "front" : "back") +
+    (key === "asset" ? "front" : key === "afterAsset" ? "after" : "back") +
     " image</h2>" +
     btn("dismiss", "X") +
     '</div><input type="search" id="faceQuery" placeholder="Search pictures and uploads"><div class="faces"></div></div>';
@@ -342,7 +399,8 @@ function chooseFace(key) {
 function faceGrid() {
   let q = $("#faceQuery").value.toLowerCase();
   $(".faces").innerHTML =
-    [...uploadKeys().reverse(), ...Object.keys(artwork), ...clipKeys]
+    [...uploadKeys().reverse(), ...Object.keys(artwork), ...clipKeys,
+      ...(artMode === "afterAsset" || artMode === "asset" ? Object.keys(collectionArt) : [])]
       .filter((k) => labelFor(k).toLowerCase().includes(q))
       .slice(0, 48)
       .map(
@@ -493,10 +551,20 @@ function activityCommand(k, v, o) {
       chooseFace(v);
       break;
     case "setFace":
+      if (!o || !src(v)) return false;
       dialog.close();
       commit(() => {
         o[artMode] = v;
         if (artMode === "reverse" && !o.click) o.click = "Flip";
+      });
+      break;
+    case "clearAfterPicture":
+      if (!o || !canChangePicture(o)) return false;
+      commit(() => {
+        delete o.afterAsset;
+        delete o.changeTrigger;
+        delete o.changeReveal;
+        delete o.changeRevealWhen;
       });
       break;
     case "unTarget":
@@ -669,6 +737,7 @@ function finishDrop(o, orig, e) {
       o.x = clamp(box.x + (box.w - o.w) / 2, 0, W() - o.w);
       o.y = clamp(box.y + (box.h - o.h) / 2, 0, H() - o.h);
     }
+    tryPictureChange(t, "drop");
     fireRules(o, "Correct drop");
     if (o.dropSound) playSound(o.dropSound);
     else if (o.chime) ding();
