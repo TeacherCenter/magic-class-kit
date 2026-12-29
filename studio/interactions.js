@@ -69,6 +69,8 @@ const settings = [
   ...refs,
 ];
 const presets = [
+  ["pictureMatch", "Picture Match", "Red apple"],
+  ["pictureQuiz", "Picture Quiz", "Gold star"],
   ["flip", "Flip card", "clip-butterfly"],
   ["clone", "Infinite cloner", "Red apple"],
   ["zone", "Drop zone", ""],
@@ -121,7 +123,7 @@ function readable(o) {
 function playShelf() {
   return panel(
     "Activities",
-    '<p>Add a piece, then customize it in Interact.</p><div class="grid activityGrid">' +
+    '<p>Start with a picture game, or add a piece and customize it in Interact.</p><div class="grid activityGrid">' +
       presets
         .map(
           ([id, name, key]) =>
@@ -497,6 +499,7 @@ function saveKit() {
   dialog.showModal();
 }
 function activityCommand(k, v, o) {
+  if (pictureGameCommand(k, v)) return true;
   switch (k) {
     case "preset":
       addPreset(v);
