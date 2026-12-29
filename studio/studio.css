@@ -3072,3 +3072,42 @@ dialog:has(#linkMap) { width: min(1060px,95vw); }
 @media (max-width: 740px) {
   header [data-act="sendLesson"] { display: none; }
 }
+
+/* Picture Match and Picture Quiz teacher setup. */
+dialog:has(.pictureGame) { width: min(760px, 94vw); }
+.pictureGame .gameSet {
+  min-width: 0;
+  border: 1px solid #ddd4f3;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 0;
+}
+.pictureGame legend { color: #4c3285; font-weight: 750; padding: 0 5px; }
+.gamePair,.gameChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(114px, 1fr));
+  gap: 9px;
+}
+.gameRowActions,.gamePromptPic {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+  margin-top: 8px;
+}
+.pictureGame .gameImageButton {
+  width: 100%; min-height: 83px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 3px; padding: 6px;
+  background: #f4efff; color: #342557; overflow-wrap: anywhere; text-align: center;
+}
+.pictureGame .gameImageButton img { width: 45px; height: 45px; object-fit: contain; }
+.pictureGame small { display: block; font-weight: 650; }
+.pictureGame .gameChoice label,.pictureGame .gameSound {
+  display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 5px;
+}
+.pictureGame input:is([type=radio],[type=checkbox]) { width: auto; margin: 0 4px; accent-color: #6136ad; }
+.pictureGame .gamePromptPic .gameImageButton { min-width: 120px; }
+.gameVisuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#gameStatus { color: #94432e; font-weight: 650; }
+#gameStatus:empty { display: none; }
+.pictureGame .gameImageResults { grid-template-columns: repeat(auto-fill, minmax(90px,1fr)); }
