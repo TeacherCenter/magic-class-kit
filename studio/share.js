@@ -22,6 +22,8 @@ function exportOptions() {
     ) +
     btn("export", "Download", "Editable project · .magic.json", "outline") +
     "<p>Import in Magic Class Kit to keep editing.</p>" +
+    btn("sendLesson", "Upload", "Send lesson to another device", "outline") +
+    "<p>Sends an editable copy of this lesson only. On the other device, use File → Import backup. The original stays put.</p>" +
     btn("savePicture", "Images", "Current page · PNG", "outline") +
     btn("printKit", "FilePlus2", "Print or save as PDF", "outline") +
     "<p>One page per sheet. Hidden objects stay hidden. Interactive effects and video won’t play on paper.</p>" +
@@ -46,6 +48,44 @@ function exportOptions() {
     $('[data-act="copyEmbed"]').disabled = !output.value;
   };
   dialog.showModal();
+}
+// Only a deliberate tap starts sharing. Reuse the regular editable export:
+// no version history, unrelated lessons, uploads, or changes to either library.
+let sharingLesson = false;
+async function sendLesson() {
+  if (sharingLesson || !project || playing || sharedActivity) return;
+  const title = project.name;
+  const name = (title.replace(/[\\/:\u0000-\u001f\u007f]/g, "-").trim() || "Magic Class Kit lesson") + ".magic.json";
+  try {
+    const blob = projectFile();
+    const file = new File([blob], name, { type: blob.type });
+    const data = { files: [file] };
+    dialog.close();
+    if (typeof navigator.share !== "function" || !navigator.canShare?.(data)) {
+      saveBlob(file, name);
+      toast("Lesson copy downloaded. Share it from Downloads, then use File → Import backup on the other device.");
+      return;
+    }
+    sharingLesson = true;
+    try {
+      await navigator.share(data);
+    } catch (error) {
+      if (error?.name === "AbortError") return;
+      dialog.innerHTML = '<div class="stack" id="lessonShareFallback"><h2>Share a lesson copy</h2>' +
+        '<p>The share menu couldn’t send this file. Download the copy, share it from Downloads or Files, then choose File → Import backup on the other device.</p>' +
+        '<button class="primary" id="downloadLessonCopy">Download lesson copy</button>' +
+        btn("dismiss", "X", "Cancel", "outline") + '</div>';
+      $("#downloadLessonCopy").onclick = () => {
+        saveBlob(file, name);
+        dialog.close();
+      };
+      dialog.showModal();
+    } finally {
+      sharingLesson = false;
+    }
+  } catch {
+    toast("Couldn’t prepare the lesson copy. Your lesson wasn’t changed.");
+  }
 }
 async function copyEmbed() {
   const code = $("#embedKit");

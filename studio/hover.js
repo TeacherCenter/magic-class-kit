@@ -103,15 +103,7 @@ function hoverControls(o) {
       o.overReveal,
     );
   s += targets("overHide", o, "Hide an object…");
-  s += options(
-    "overSound",
-    [
-      ["", "No hover sound"],
-      ["ding", "Chime"],
-      ...mediaOf("audio").map(([id, m]) => [id, m.name]),
-    ],
-    o.overSound,
-  );
+  s += sounds("overSound", o.overSound, "Hover sound");
   s +=
     "<h3>When the pointer leaves</h3>" +
     options(

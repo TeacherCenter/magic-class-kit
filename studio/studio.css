@@ -792,6 +792,23 @@ dialog p {
 .activityGrid .tile img {
   height: 64px;
 }
+.unlockArt {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.unlockShackle {
+  transform-box: view-box;
+  transform-origin: 45px 63px;
+}
+.unlockArt[data-lock-state="open"] .unlockShackle {
+  transform: rotate(-34deg);
+}
+.activityGrid .tile .unlockArt {
+  width: 38px;
+  height: 38px;
+}
 .activityGrid .tile b {
   font: 800 26px system-ui;
   color: #7530df;
@@ -2569,6 +2586,13 @@ dialog:has(#cutStudio) {
   filter: grayscale(1) opacity(0.52);
   cursor: not-allowed;
 }
+.obj[data-look="Disabled"][data-quiz-answer] {
+  filter: none;
+  cursor: default;
+}
+.obj[data-look="Disabled"][data-quiz-answer="dim"] > .overLayer {
+  opacity: 0.45;
+}
 
 /* Keep navigation and saving visible on a laptop. */
 header #status {
@@ -3050,3 +3074,85 @@ dialog:has(#linkMap) { width: min(1060px,95vw); }
 #unlockKit .stack { width: min(420px,100%); padding: 30px; border-radius: 20px; background: white; box-shadow: 0 12px 48px #38227118; }
 #unlockKit h1 { margin: 0 0 12px; font-size: 26px; color: #5925b6; }
 #unlockKit button { padding: 13px; font-size: 16px; }
+
+/* The same action is in Export when the toolbar has no room for its label. */
+@media (max-width: 740px) {
+  header [data-act="sendLesson"] { display: none; }
+}
+
+/* Picture Match and Picture Quiz teacher setup. */
+dialog:has(.pictureGame) { width: min(760px, 94vw); }
+.pictureGame .gameSet {
+  min-width: 0;
+  border: 1px solid #ddd4f3;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 0;
+}
+.pictureGame legend { color: #4c3285; font-weight: 750; padding: 0 5px; }
+.gamePair,.gameChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(114px, 1fr));
+  gap: 9px;
+}
+.gameRowActions,.gamePromptPic {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+  margin-top: 8px;
+}
+.pictureGame .gameImageButton {
+  width: 100%; min-height: 83px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 3px; padding: 6px;
+  background: #f4efff; color: #342557; overflow-wrap: anywhere; text-align: center;
+}
+.pictureGame .gameImageButton img { width: 45px; height: 45px; object-fit: contain; }
+.pictureGame small { display: block; font-weight: 650; }
+.pictureGame .gameChoice label,.pictureGame .gameSound {
+  display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 5px;
+}
+.pictureGame input:is([type=radio],[type=checkbox]) { width: auto; margin: 0 4px; accent-color: #6136ad; }
+.pictureGame .gamePromptPic .gameImageButton { min-width: 120px; }
+.gameVisuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#gameStatus { color: #94432e; font-weight: 650; }
+#gameStatus:empty { display: none; }
+.pictureGame .gameImageResults { grid-template-columns: repeat(auto-fill, minmax(90px,1fr)); }
+.gameCustomize {
+  border: 1px solid #ddd4f3;
+  border-radius: 12px;
+  background: #fbf9ff;
+  padding: 10px 12px;
+}
+.gameCustomize summary { cursor: pointer; color: #4c3285; font-weight: 750; }
+.gameCustomizeControls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,140px),1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.gameCustomize .gameCustomizationHint { margin: 7px 0 11px; font-size: .86rem; }
+.gamePreviewControls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.gamePreviewControls label { display: flex; flex-direction: row; align-items: center; gap: 5px; }
+#gameLayoutPreview {
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+  margin: 8px auto 4px;
+  width: 100%;
+  border: 1px solid #cec1e9;
+  border-radius: 8px;
+}
+.gamePreviewPiece {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  text-align: center;
+  font-family: ui-rounded, system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1.05;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.gamePreviewPiece img { width: 100%; height: 100%; object-fit: contain; }

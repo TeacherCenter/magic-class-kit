@@ -139,7 +139,7 @@ function movePage(i, j, duplicate = false) {
   if (!pages[i] || (!duplicate && (!pages[j] || i === j))) return;
   commit(() => {
     if (duplicate) {
-      const p = copy(pages[i]);
+      const p = duplicatePage(pages[i]);
       if (p.pageName) p.pageName = (p.pageName + " copy").slice(0, 72);
       pages.splice(j, 0, p);
     } else pages.splice(j, 0, pages.splice(i, 1)[0]);

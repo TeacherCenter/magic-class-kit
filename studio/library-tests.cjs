@@ -89,9 +89,9 @@ const { chromium } = require("playwright-core"),
     await c("addMedia:font");
     await p.setInputFiles(file, "/System/Library/Fonts/Supplemental/Arial.ttf");
     await p.waitForFunction('mediaOf("font").length===1');
-    let wav = Buffer.alloc(1644);
+    let wav = Buffer.alloc(44 + 16000 * 2);
     wav.write("RIFF");
-    wav.writeUInt32LE(1636, 4);
+    wav.writeUInt32LE(wav.length - 8, 4);
     wav.write("WAVEfmt ", 8);
     wav.writeUInt32LE(16, 16);
     wav.writeUInt16LE(1, 20);
@@ -101,7 +101,7 @@ const { chromium } = require("playwright-core"),
     wav.writeUInt16LE(2, 32);
     wav.writeUInt16LE(16, 34);
     wav.write("data", 36);
-    wav.writeUInt32LE(1600, 40);
+    wav.writeUInt32LE(wav.length - 44, 40);
     await c("addMedia:audio");
     await p.setInputFiles(file, {
       name: "test.wav",
@@ -116,7 +116,7 @@ const { chromium } = require("playwright-core"),
     await q("[data-field=clickSound]").selectOption({ label: "test" });
     await c("previewMode");
     await q(".area .obj").last().click();
-    await p.waitForFunction("audioPlayer?.currentTime>0");
+    await p.waitForFunction("[...playingClips].some(audio=>audio.currentTime>0)");
     await c("editMode");
     let promise = p.waitForEvent("download");
     await c("exportOptions");

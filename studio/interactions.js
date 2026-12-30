@@ -8,6 +8,8 @@ const refs = [
   "reveal",
   "counter",
   "reward",
+  "unlockReveal",
+  "changeReveal",
   "missReveal",
   "overTarget",
   "overReveal",
@@ -38,7 +40,11 @@ const settings = [
   "back",
   "dropSound",
   "clickSound",
+  "endSound",
+  "unlockSound",
+  "changeSound",
   "click",
+  "websiteUrl",
   "actions",
   "rules",
   "look",
@@ -56,17 +62,23 @@ const settings = [
   "goal",
   "celebrate",
   "reverse",
+  "afterAsset",
+  "changeTrigger",
+  "changeRevealWhen",
   "scratch",
   "zone",
   ...refs,
 ];
 const presets = [
+  ["pictureMatch", "Picture Match", "Red apple"],
+  ["pictureQuiz", "Picture Quiz", "Gold star"],
   ["flip", "Flip card", "clip-butterfly"],
   ["clone", "Infinite cloner", "Red apple"],
   ["zone", "Drop zone", ""],
   ["hot", "Hotspot", ""],
   ["counter", "Counter", ""],
   ["gift", "Mystery box", "clip-wrapped-gift"],
+  ["unlock", "Unlock & Reveal", ""],
   ["scratch", "Scratch off", "Gold star"],
   ["picker", "Random picker", "clip-magic-wand"],
   ["dice", "Dice", "clip-game-die"],
@@ -86,6 +98,8 @@ const actionTypes = [
   "Reset count",
   "Celebrate",
   "Chime",
+  "Go to page",
+  "Open website",
   "Next page",
 ];
 const goalNumber = (o) => clamp(Math.floor(Number(o.goal) || 0), 0, 999);
@@ -110,11 +124,11 @@ function readable(o) {
 function playShelf() {
   return panel(
     "Activities",
-    '<p>Add a piece, then customize it in Interact.</p><div class="grid activityGrid">' +
+    '<p>Start with a picture game, or add a piece and customize it in Interact.</p><div class="grid activityGrid">' +
       presets
         .map(
           ([id, name, key]) =>
-            `<button class="tile" data-act="preset:${id}">${key ? img(src(key), "") : id === "wheel" ? '<span class="tinyWheel"></span>' : id === "counter" ? "<b>123</b>" : '<b class="dotted">' + (id === "zone" ? "↓" : "☝") + "</b>"}<span>${name}</span></button>`,
+            `<button class="tile" data-act="preset:${id}">${key ? img(src(key), "") : id === "unlock" ? unlockArt(false) : id === "wheel" ? '<span class="tinyWheel"></span>' : id === "counter" ? "<b>123</b>" : '<b class="dotted">' + (id === "zone" ? "↓" : "☝") + "</b>"}<span>${name}</span></button>`,
         )
         .join("") +
       '</div><hr><div class="spread"><h3>Saved activities</h3>' +
@@ -172,6 +186,7 @@ function addPreset(k) {
     hot: { zone: "click", click: "Chime" },
     counter: { widget: "counter", click: "Add one", goal: 5, celebrate: true },
     gift: { reverse: "Gold star", click: "Flip" },
+    unlock: { widget: "unlock", alt: "Surprise lock" },
     scratch: { scratch: true },
     picker: { widget: "picker", choices: "Rabbit\nFrog\nButterfly\nBear" },
     dice: { widget: "dice" },
@@ -189,7 +204,116 @@ function addPreset(k) {
     right = "Interact";
   });
 }
+// Each live copy gets its own state; switching back to Edit or resetting
+// replaces the live object and cannot persist an open lock to the lesson.
+const openedLocks = new WeakSet(), openingLocks = new WeakMap();
+function unlockArt(open) {
+  return `<svg class="art unlockArt" data-lock-state="${open ? "open" : "closed"}" viewBox="0 0 128 128" aria-hidden="true">
+    <path d="M45 63V41a19 19 0 0 1 38 0v22" fill="none" stroke="#54417a" stroke-width="15" stroke-linecap="round" class="unlockShackle"/>
+    <rect x="22" y="57" width="84" height="64" rx="17" fill="#bd7723"/>
+    <rect x="22" y="53" width="84" height="62" rx="17" fill="#ffd56c"/>
+    <path d="M32 73c0-6 4-10 10-10h7" fill="none" stroke="#fff0b9" stroke-width="5" stroke-linecap="round"/>
+    <path d="M72 79a8 8 0 1 0-12 7l-3 11h14l-3-11a8 8 0 0 0 4-7z" fill="#54417a"/>
+  </svg>`;
+}
+function unlockPiece(o) {
+  if (!playing || o.hidden || openedLocks.has(o)) return;
+  const root = node(o), shackle = root?.querySelector(".unlockShackle");
+  if (!shackle || openingLocks.get(o) === root) return;
+  openingLocks.set(o, root);
+  if (o.tapPlay && tracks(o).length) animate(o);
+  let shackleMotion;
+  const finish = () => {
+    if (openingLocks.get(o) !== root) return;
+    openingLocks.delete(o);
+    if (!playing || !root.isConnected || node(o) !== root || find(o.id) !== o || o.hidden)
+      return;
+    openedLocks.add(o);
+    // Preserve the SVG and any longer tap motion targeting it.
+    root.querySelector(".unlockArt")?.setAttribute("data-lock-state", "open");
+    shackleMotion?.cancel();
+    root.setAttribute("aria-label", describe(o));
+    if (o.unlockSound) playSound(o.unlockSound);
+    const reward = find(o.unlockReveal);
+    if (reward && reward !== o && reward.hidden) show(reward);
+  };
+  if (calm()) return finish();
+  shackleMotion = shackle.animate(
+    [{ transform: "rotate(0deg)" }, { transform: "rotate(-38deg)", offset: 0.78 },
+     { transform: "rotate(-34deg)" }],
+    { duration: 420, easing: "ease-out", fill: "forwards" },
+  );
+  shackleMotion.finished.then(finish, () => {
+    if (openingLocks.get(o) === root) openingLocks.delete(o);
+  });
+}
+function unlockControls(o) {
+  return "<h3>Unlock &amp; Reveal</h3><p>Tap the lock in Preview or Present to open it.</p>" +
+    "<label>Reveal after unlocking" +
+    options("unlockReveal", [
+      ["", "Just open the lock"],
+      ...page().items.filter((x) => x !== o).map((x) => [x.id, readable(x)]),
+    ], o.unlockReveal || "", "Reveal after unlocking") +
+    "</label>" + sounds("unlockSound", o.unlockSound, "Unlock sound") +
+    "<p>Choosing an object hides it at the start. Reset page closes the lock and hides the surprise again.</p>";
+}
+// Picture changes belong to the live copy, just like an opened lock.
+const changedPictures = new WeakSet(), revealedAfterChange = new WeakSet();
+const canChangePicture = (o) =>
+  !o.widget && !o.zone && !o.site && !o.scratch && !o.shape &&
+  o.text == null && !!src(o.asset);
+const pictureChangesOnDrop = (o) => o.changeTrigger === "drop";
+const pictureChangeCanTap = (o) =>
+  !!o.afterAsset && canChangePicture(o) &&
+  (!pictureChangesOnDrop(o) || (o.changeRevealWhen === "next" && !!o.changeReveal));
+function changePictureControls(o) {
+  const after = src(o.afterAsset);
+  const pictureRow = '<div class="targetResult">' + img(src(o.asset)) +
+    icon("ArrowRight") + (after ? img(after) : "<span>Choose an after picture</span>") + "</div>";
+  return '<details class="dropChoices"' + (o.afterAsset ? " open" : "") +
+    '><summary>Change picture</summary><div class="stack">' + pictureRow +
+    '<div class="pair">' +
+      btn("face:asset", "Images", "Before picture", "outline") +
+      btn("face:afterAsset", "Images", "After picture", "outline") +
+    "</div>" +
+    (o.afterAsset ? '<label>Change picture when' +
+      options("changeTrigger", [["tap", "Tapped"], ["drop", "A correct drop lands on it"]],
+        pictureChangesOnDrop(o) ? "drop" : "tap", "Change picture when") +
+      "</label>" +
+      (pictureChangesOnDrop(o) ? "<p>Set this picture as the draggable piece’s drop target.</p>" : "") +
+      "<label>Reveal after changing" +
+      options("changeReveal", [
+        ["", "No surprise"],
+        ...page().items.filter((t) => t !== o).map((t) => [t.id, readable(t)]),
+      ], o.changeReveal || "", "Reveal after changing") + "</label>" +
+      (o.changeReveal ? "<label>Reveal when" +
+        options("changeRevealWhen", [["immediate", "The picture changes"], ["next", "The changed picture is tapped"]],
+          o.changeRevealWhen === "next" ? "next" : "immediate", "Reveal when") +
+        "</label><p>The surprise starts hidden. If you switch targets, you can show the previous one by unchecking Hidden at start.</p>" : "") +
+      sounds("changeSound", o.changeSound, "Picture-change sound") +
+      btn("clearAfterPicture", "X", "Remove picture change", "outline") : "") +
+    "<p>Use before and after pictures with similar framing. Reset page brings back the before picture.</p></div></details>";
+}
+function revealPictureSurprise(o) {
+  const target = find(o.changeReveal);
+  if (!target || target === o || revealedAfterChange.has(o)) return;
+  revealedAfterChange.add(o);
+  if (target.hidden) show(target);
+}
+function tryPictureChange(o, trigger) {
+  if (!playing || !o.afterAsset || !canChangePicture(o) || o.hidden || lookOf(o) === "Disabled") return;
+  if (changedPictures.has(o)) {
+    if (trigger === "tap" && o.changeRevealWhen === "next") revealPictureSurprise(o);
+    return;
+  }
+  if ((pictureChangesOnDrop(o) ? "drop" : "tap") !== trigger || !src(o.afterAsset)) return;
+  changedPictures.add(o);
+  redraw(o, { keepMotion: true });
+  if (o.changeSound) playSound(o.changeSound);
+  if (o.changeRevealWhen !== "next") revealPictureSurprise(o);
+}
 function widgetArt(o) {
+  if (o.widget === "unlock") return unlockArt(openedLocks.has(o));
   if (o.zone)
     return (
       '<div class="art zoneBox">' +
@@ -278,7 +402,7 @@ function chooseFace(key) {
   artMode = key;
   dialog.innerHTML =
     '<div class="stack"><div class="spread"><h2>Choose ' +
-    (key === "asset" ? "front" : "back") +
+    (key === "asset" ? "front" : key === "afterAsset" ? "after" : "back") +
     " image</h2>" +
     btn("dismiss", "X") +
     '</div><input type="search" id="faceQuery" placeholder="Search pictures and uploads"><div class="faces"></div></div>';
@@ -289,7 +413,8 @@ function chooseFace(key) {
 function faceGrid() {
   let q = $("#faceQuery").value.toLowerCase();
   $(".faces").innerHTML =
-    [...uploadKeys().reverse(), ...Object.keys(artwork), ...clipKeys]
+    [...uploadKeys().reverse(), ...Object.keys(artwork), ...clipKeys,
+      ...(artMode === "afterAsset" || artMode === "asset" ? Object.keys(collectionArt) : [])]
       .filter((k) => labelFor(k).toLowerCase().includes(q))
       .slice(0, 48)
       .map(
@@ -379,6 +504,7 @@ function saveKit() {
   dialog.showModal();
 }
 function activityCommand(k, v, o) {
+  if (pictureGameCommand(k, v)) return true;
   switch (k) {
     case "preset":
       addPreset(v);
@@ -440,10 +566,21 @@ function activityCommand(k, v, o) {
       chooseFace(v);
       break;
     case "setFace":
+      if (!o || !src(v)) return false;
       dialog.close();
       commit(() => {
         o[artMode] = v;
         if (artMode === "reverse" && !o.click) o.click = "Flip";
+      });
+      break;
+    case "clearAfterPicture":
+      if (!o || !canChangePicture(o)) return false;
+      commit(() => {
+        delete o.afterAsset;
+        delete o.changeTrigger;
+        delete o.changeReveal;
+        delete o.changeRevealWhen;
+        delete o.changeSound;
       });
       break;
     case "unTarget":
@@ -465,11 +602,17 @@ function activityCommand(k, v, o) {
   }
   return true;
 }
-function redraw(o) {
-  let n = node(o);
-  if (!n) return;
-  let artEl = n.querySelector(".art");
+function redraw(o, { keepMotion = false } = {}) {
+  const n = node(o), artEl = n?.querySelector(".art");
+  if (!artEl) return;
+  // Retarget the existing effects so playback time, pause state, and finish
+  // handlers survive the picture swap. Motion on wrapper layers is untouched.
+  const motions = keepMotion ? artEl.getAnimations().filter((a) => a.id === "kit") : [];
   artEl.outerHTML = art(o);
+  if (motions.length) {
+    const next = n.querySelector(".art");
+    for (const motion of motions) motion.effect.target = next;
+  }
 }
 function celebrate() {
   if (calm()) return toast("Well done!");
@@ -616,6 +759,7 @@ function finishDrop(o, orig, e) {
       o.x = clamp(box.x + (box.w - o.w) / 2, 0, W() - o.w);
       o.y = clamp(box.y + (box.h - o.h) / 2, 0, H() - o.h);
     }
+    tryPictureChange(t, "drop");
     fireRules(o, "Correct drop");
     if (o.dropSound) playSound(o.dropSound);
     else if (o.chime) ding();

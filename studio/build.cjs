@@ -57,6 +57,8 @@ fs.writeFileSync(
         ";\n" +
         read("share.js") +
         ";\n" +
+        read("games.js") +
+        ";\n" +
         read("studio.js") +
         "</script>",
     ),

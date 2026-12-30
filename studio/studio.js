@@ -46,7 +46,6 @@ let drawing = false,
   timer,
   scale = 1,
   search = "",
-  sound,
   version = 0,
   saveLabel = "Saved",
   picking = false;
@@ -76,6 +75,44 @@ const piece = (name, x, y, w, h = w, extra = {}) => ({
   ...extra,
 });
 const blank = () => ({ bg: "", color: "#ffffff", items: [] });
+function duplicatePage(p) {
+  const duplicate = copy(p);
+  delete duplicate.linkId; // Incoming links continue to point to the original.
+  return duplicate;
+}
+const navigationAction = (type) =>
+  ["Go to page", "Next page", "Open website"].includes(type);
+function websiteAddress(value) {
+  if (typeof value !== "string" || value.length > 2048) return null;
+  const text = value.trim();
+  if (!/^https:\/\//i.test(text) || /[\u0000-\u0020\u007f\\]/.test(text)) return null;
+  try {
+    const url = new URL(text);
+    return url.protocol === "https:" && url.hostname && !url.username && !url.password &&
+      url.href.length <= 2048 ? url : null;
+  } catch {
+    return null;
+  }
+}
+function websiteDestination(o) {
+  return '<label>Website address<input data-field="websiteUrl" type="url" ' +
+    'maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://example.org" value="' +
+    esc(o.websiteUrl || "") + '"></label>' +
+    '<p>Opens separately in Preview or Present. Requires internet.</p>';
+}
+const linkedPageIndex = (pages, id) =>
+  id ? pages.findIndex((p) => p.linkId === id) : -1;
+function pageDestination(o) {
+  const pages = project.pages, i = linkedPageIndex(pages, o.pageTarget);
+  const missing = o.pageTarget && i < 0;
+  return '<label>Destination page' +
+    options("pageTarget", [
+      ["", missing ? "Missing page — choose another…" : "Choose a page…"],
+      ...pages.flatMap((p, n) => n === idx ? [] : [[String(n), pageName(p, n)]]),
+    ], i < 0 ? "" : String(i), "Destination page") + "</label>" +
+    (missing ? '<p role="status">The linked page was removed. Choose another destination.</p>' :
+      pages.length < 2 ? "<p>Add another page to link to it.</p>" : "");
+}
 const fresh = () => ({
   id: uid(),
   name: "Untitled activity",
@@ -221,6 +258,8 @@ function art(o, mini = false) {
   if (o.site) return siteArt(o, mini);
   let special = widgetArt(o);
   if (special) return special;
+  if (playing && changedPictures.has(o) && src(o.afterAsset))
+    return photoArt({ ...o, asset: o.afterAsset });
   if (o.text != null) return textArt(o);
   if (o.shape) return shapeArt(o);
   return photoArt(o);
@@ -246,11 +285,14 @@ function resizeHandles(o) {
   );
 }
 // What a piece is called and whether the keyboard can reach it.
-const describe = (o) => String(o.alt || o.layerName || o.text || o.name || "Piece");
+const describe = (o) =>
+  String(o.alt || o.layerName || o.text || o.name || "Piece") +
+  (o.widget === "unlock" && playing ? (openedLocks.has(o) ? ", open" : ", closed") : "");
 const usable = (o) =>
   lookOf(o) !== "Disabled" &&
   !!(
     o.drag ||
+    pictureChangeCanTap(o) ||
     hasEvent(o, "Click") ||
     o.click ||
     o.tapPlay ||
@@ -272,7 +314,9 @@ function scene(p, zoom = 1, mini = false) {
   return `<article ${mini ? 'aria-hidden="true"' : 'role="group" aria-label="' + esc(p.pageName || "Page") + '"'} style="width:${W(p)}px;height:${H(p)}px;transform:scale(${zoom});background-color:${p.color || "white"};${bgCSS(p)}">${p.items
     .map((o) => {
       let chosen = !mini && !playing && (o === s || extra.includes(o.id));
-      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${hasEvent(o, "Click") || o.tapPlay || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
+      const quizStyle = o.quizAnswer === "dim" ? 'data-quiz-answer="dim"'
+        : o.quizAnswer === "plain" ? 'data-quiz-answer="plain"' : "";
+      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} ${quizStyle} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${pictureChangeCanTap(o) || hasEvent(o, "Click") || o.tapPlay || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
     })
     .join(
       "",
@@ -331,8 +375,8 @@ function sidebar() {
 }
 const check = (key, label, o) =>
   `<label><input type="checkbox" data-field="${key}" ${o[key] ? "checked" : ""}>${label}</label>`;
-const options = (key, items, val) =>
-  `<select aria-label="${key}" data-field="${key}">${items.map(([k, v]) => `<option value="${esc(k)}" ${k === val ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>`;
+const options = (key, items, val, label = key) =>
+  `<select aria-label="${label}" data-field="${key}">${items.map(([k, v]) => `<option value="${esc(k)}" ${k === val ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>`;
 const targets = (key, o, empty) =>
   options(
     key,
@@ -374,6 +418,11 @@ function inspector(o) {
   let body = `<div class="row">${src(o.asset) ? img(src(o.asset)) : icon(o.mask ? "Scaling" : shapes[o.shape] || "Type")}<strong>${esc(o.layerName || o.name)}</strong></div><hr>`;
   if (right === "Interact") {
     body += btn("linkMap", "MousePointerClick", "Page connections", "outline");
+    if (o.widget === "unlock")
+      return panel(
+        right, body + unlockControls(o) + btn("saveKit", "Heart", "Save activity", "outline"), "right",
+      );
+    if (canChangePicture(o)) body += changePictureControls(o);
     if (o.zone !== "drop" && !o.scratch && !o.site) body += rulePanel(o);
     if (o.widget || o.zone || o.scratch) body += widgetControls(o);
     if (!o.zone && !o.scratch) body += check("drag", "Draggable", o);
@@ -395,8 +444,7 @@ function inspector(o) {
           '<div class="targetResult">' + ruleThumb(o) + icon("ArrowRight") + ruleThumb(t) + '</div>' +
           '<details class="dropChoices"><summary>Drop feedback</summary><div class="stack"><h3>Correct drop</h3>' +
           check("snap", "Snap into place", o) +
-          check("chime", "Play a chime", o) +
-          (mediaOf("audio").length ? sounds("dropSound", o.dropSound) : "") +
+          sounds("dropSound", o.dropSound || (o.chime ? "ding" : ""), "Correct-drop sound") +
           targets("reveal", o, "Reveal an object…") +
           correctSettings(o) +
           "<h3>Missed drop</h3>" +
@@ -412,10 +460,12 @@ function inspector(o) {
           ["", ...actionTypes].map((x) => [x, x || "Choose an action…"]),
           o.click,
         );
-      if (o.click && !["Celebrate", "Chime", "Next page"].includes(o.click))
+      if (o.click === "Go to page") body += pageDestination(o);
+      else if (o.click === "Open website") body += websiteDestination(o);
+      else if (o.click && !navigationAction(o.click) && !["Celebrate", "Chime"].includes(o.click))
         body += targets("to", o, "This object");
       body += clickControls(o);
-      if (mediaOf("audio").length) body += sounds("clickSound", o.clickSound);
+      body += sounds("clickSound", o.clickSound, "Tap sound");
       for (let [i, a] of (o.actions || []).entries()) {
         body +=
           '<div class="spread"><h3>Also</h3>' +
@@ -423,7 +473,7 @@ function inspector(o) {
           "</div>" +
           options(
             "action-" + i,
-            actionTypes.slice(0, -1).map((x) => [x, x]),
+            actionTypes.filter((x) => !navigationAction(x)).map((x) => [x, x]),
             a.type,
           );
         if (!["Chime", "Celebrate"].includes(a.type))
@@ -438,7 +488,7 @@ function inspector(o) {
             a.to,
           );
       }
-      if (o.click && o.click !== "Next page")
+      if (o.click && !navigationAction(o.click))
         body += btn("addAction", "Plus", "Add action", "outline");
     }
     if (o.zone !== "drop") body += hoverControls(o);
@@ -514,10 +564,11 @@ function inspector(o) {
 }
 function switchMode(active) {
   hoverEnd(false);
-  audioPlayer?.pause();
+  stopKitSounds();
   if (active === Boolean(previewOrigin)) return;
   clearHolds();
   if (active) {
+    if (!kitMuted) armKitAudio();
     previewOrigin = {
       idx,
       sel,
@@ -584,7 +635,7 @@ function draw() {
     $(".area .frame").innerHTML = scene(page());
     $(".bar").innerHTML =
       btn("reset", "RotateCcw", "Replay page") +
-      "<span>Try clicks and dragging</span>";
+      soundMuteButton() + "<span>Try clicks and dragging</span>";
     document
       .querySelectorAll(".page")
       .forEach((n, i) => n.classList.toggle("active", i === idx));
@@ -602,7 +653,7 @@ function draw() {
   if (main.classList.contains("previewing")) {
     head.querySelectorAll("[inert]").forEach((n) => (n.inert = false));
   } else {
-    head.innerHTML = `<strong class="center">${icon("Sparkles")}<span>Magic Class Kit</span></strong>${btn("Projects", "FolderOpen", "File")}${btn("findTools", "Search", "", "", "Find a tool (/)")}${btn("undo", "Undo2", "", "", "Undo", !historyStack.length)}${btn("redo", "Redo2", "", "", "Redo", !future.length)}<input id="title" value="${esc(project.name)}" aria-label="Project name"><small id="status" role="status">${saveLabel}</small>${btn("exportOptions", "Download", "Export")}${btn("play", "Play", "Present", "white")}`;
+    head.innerHTML = `<strong class="center">${icon("Sparkles")}<span>Magic Class Kit</span></strong>${btn("Projects", "FolderOpen", "File")}${btn("findTools", "Search", "", "", "Find a tool (/)")}${btn("undo", "Undo2", "", "", "Undo", !historyStack.length)}${btn("redo", "Redo2", "", "", "Redo", !future.length)}<input id="title" value="${esc(project.name)}" aria-label="Project name"><small id="status" role="status">${saveLabel}</small>${btn("exportOptions", "Download", "Export")}${btn("sendLesson", "Upload", "Send lesson", "", "Send an editable lesson copy")}${btn("play", "Play", "Present", "white")}`;
     head.insertBefore(toggle, head.querySelector("[data-act=exportOptions]"));
   }
   let area =
@@ -625,7 +676,7 @@ function draw() {
         idx === live.pages.length - 1,
       ) +
       btn("reset", "RotateCcw", "Reset page") +
-      btn("full", "Maximize", "Full screen") +
+      btn("full", "Maximize", "Full screen") + soundMuteButton() +
       (sharedActivity ? "" : btn("exit", "X", fromProjects ? "Projects" : "Edit")) +
       "</footer>";
   } else {
@@ -797,7 +848,7 @@ function remove() {
     if (o.to === sel) o.click = o.to = "";
     o.otherTargets = (o.otherTargets || []).filter((id) => id !== sel);
     if (o.target === sel) o.target = o.otherTargets.shift() || "";
-    for (let key of ["counter", "missReveal", "reward", ...hoverLinks])
+    for (let key of ["counter", "missReveal", "reward", "unlockReveal", "changeReveal", ...hoverLinks])
       if (o[key] === sel) o[key] = "";
     if (o.reveal === sel) o.reveal = "";
     if (o.rules) o.rules = rulesOf(o).filter((r) => r.to !== sel);
@@ -845,6 +896,7 @@ function act(key) {
   if (
     previewOrigin &&
     ![
+      "muteSounds",
       "editMode",
       "previewMode",
       "exit",
@@ -931,6 +983,9 @@ function act(key) {
       break;
     case "printKit":
       printKit();
+      break;
+    case "sendLesson":
+      sendLesson();
       break;
     case "export":
       dialog.close();
@@ -1029,7 +1084,7 @@ function act(key) {
     case "addPage":
     case "dupPage":
       commit(() => {
-        project.pages.splice(++idx, 0, k === "addPage" ? blank() : copy(p));
+        project.pages.splice(++idx, 0, k === "addPage" ? blank() : duplicatePage(p));
         sel = null;
       });
       break;
@@ -1071,6 +1126,9 @@ function act(key) {
       playing = true;
       playPage();
       break;
+    case "muteSounds":
+      toggleKitMute();
+      break;
     case "full":
       if (document.fullscreenElement) document.exitFullscreen();
       else document.documentElement.requestFullscreen?.();
@@ -1080,7 +1138,7 @@ function act(key) {
       endLesson();
       hoverEnd(false);
       clearHolds();
-      audioPlayer?.pause();
+      stopKitSounds();
       if (previewOrigin) {
         switchMode(false);
         break;
@@ -1100,7 +1158,7 @@ function act(key) {
         lesson.pages.delete(idx);
         lesson.mode = "select";
       }
-      audioPlayer?.pause();
+      stopKitSounds();
       live.pages[idx] = copy(project.pages[idx]);
       playPage();
       break;
@@ -1190,6 +1248,59 @@ document.onchange = (e) => {
       trackColor(el.value);
     });
   if (!key || !o) return;
+  if (key === "changeReveal") {
+    if (playing || !canChangePicture(o) || !o.afterAsset) return;
+    const reward = find(el.value);
+    if (el.value && (!reward || reward === o)) return;
+    commit(() => {
+      if (reward) {
+        o.changeReveal = reward.id;
+        reward.hidden = true;
+      } else delete o.changeReveal;
+    });
+    return;
+  }
+  if (key === "unlockReveal") {
+    if (playing || o.widget !== "unlock") return;
+    const reward = find(el.value);
+    if (el.value && (!reward || reward === o)) return;
+    commit(() => {
+      if (reward) {
+        o.unlockReveal = reward.id;
+        reward.hidden = true;
+      } else delete o.unlockReveal;
+    });
+    return;
+  }
+  if (key === "websiteUrl") {
+    if (playing || o.click !== "Open website") return;
+    const value = el.value.trim(), url = websiteAddress(value);
+    if (value && !url) {
+      el.value = o.websiteUrl || "";
+      toast("Enter a valid address starting with https://.");
+      return;
+    }
+    const next = url?.href || "";
+    el.value = next;
+    if (next !== (o.websiteUrl || "")) {
+      remember();
+      if (next) o.websiteUrl = next;
+      else delete o.websiteUrl;
+      $("[data-act=undo]").disabled = false;
+      persist();
+    }
+    return;
+  }
+  if (key === "pageTarget") {
+    if (playing || o.click !== "Go to page") return;
+    const n = el.value === "" ? -1 : Number(el.value);
+    const dest = n !== idx && project.pages[n];
+    if (dest || n === -1) commit(() => {
+      if (dest) o.pageTarget = dest.linkId ||= uid();
+      else delete o.pageTarget;
+    });
+    return;
+  }
   if (key === "zoneW" || key === "zoneH") {
     commit(() => {
       if (key === "zoneW") o.w = clamp(+el.value, 20, W() - o.x);
@@ -1279,7 +1390,7 @@ document.onchange = (e) => {
       reflowType(o);
     }
     configureHover(o, key, el.value);
-    if (key === "dropSound" && el.value) o.chime = false;
+    if (key === "dropSound") o.chime = false;
     if (key === "chime" && el.checked) o.dropSound = "";
     if (key === "target") {
       o.otherTargets = el.value ? extraTargets(o) : [];
@@ -1294,26 +1405,13 @@ document.onchange = (e) => {
       toast("Use Add back to choose the second picture");
     if (key === "click") {
       o.to = "";
-      if (!el.value || el.value === "Next page") o.actions = [];
+      delete o.pageTarget;
+      delete o.websiteUrl;
+      if (!el.value || navigationAction(el.value)) o.actions = [];
     }
   });
 };
 const node = (o) => $('.area [data-id="' + o.id + '"]');
-function ding() {
-  sound ??= new AudioContext();
-  sound.resume();
-  for (let [i, hz] of [660, 880, 1320].entries()) {
-    let t = sound.currentTime + i * 0.1,
-      a = sound.createOscillator(),
-      g = sound.createGain();
-    a.frequency.value = hz;
-    g.gain.setValueAtTime(0.11, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
-    a.connect(g).connect(sound.destination);
-    a.start(t);
-    a.stop(t + 0.5);
-  }
-}
 function show(o, hide = false, chain = []) {
   if (!o) return;
   o.hidden = hide;
@@ -1322,11 +1420,27 @@ function show(o, hide = false, chain = []) {
   if (!hide && o.anim && (!o.tapPlay || o.auto)) animate(o, false, false, chain);
 }
 function interact(o) {
+  if (o.widget === "unlock") return unlockPiece(o);
+  tryPictureChange(o, "tap");
   if (o.tapPlay && tracks(o).length) animate(o);
   fireRules(o, "Click");
   if (o.tapEffect) feedback(o, "tap", o.tapEffect, o.tapPreset);
   chooseRandom(o);
   if (o.clickSound) playSound(o.clickSound);
+  if (o.click === "Open website") {
+    if (!playing) return;
+    const url = websiteAddress(o.websiteUrl);
+    if (!url) toast("No valid website is linked to this object.");
+    else window.open(url.href, "_blank", "noopener,noreferrer");
+    return;
+  }
+  if (o.click === "Go to page") {
+    if (!playing) return;
+    const i = linkedPageIndex(live.pages, o.pageTarget);
+    if (i < 0) toast(o.pageTarget ? "The linked page is missing." : "No destination page is selected.");
+    else if (i !== idx) displayPage(i);
+    return;
+  }
   for (let action of [{ type: o.click, to: o.to }, ...(o.actions || [])]) {
     if (action.type === "Next page") {
       act("next");
@@ -1460,6 +1574,7 @@ function press(e) {
   if (
     playing &&
     !o.drag &&
+    !pictureChangeCanTap(o) &&
     !hasEvent(o, "Click") &&
     !o.click &&
     !o.tapPlay &&
@@ -2110,14 +2225,14 @@ function projectMediaKeys(project, versions = [], keys = { assets: new Set(), me
   for (const p of [project, ...(Array.isArray(versions) ? versions.map((v) => v?.p) : [])])
     for (const page of Array.isArray(p?.pages) ? p.pages : []) {
       if (!page || !Array.isArray(page.items)) continue;
-      for (const key of [page.bg, ...page.items.flatMap((o) => o ? [o.asset, o.reverse] : [])])
+      for (const key of [page.bg, ...page.items.flatMap((o) => o ? [o.asset, o.reverse, o.afterAsset] : [])])
         if (typeof key === "string" && key) keys.assets.add(key);
       for (const o of page.items) {
         if (!o) continue;
         for (const key of [
           o.font,
           ...(Array.isArray(o.runs) ? o.runs.map((m) => m?.font) : []),
-          o.clickSound, o.dropSound, o.overSound,
+          ...cueFields.map((field) => o[field]),
         ])
           if (typeof key === "string" && key) keys.media.add(key);
       }
@@ -3439,7 +3554,7 @@ function validateItem(o, remap, mediaKeys) {
         )))
   )
     throw Error();
-  for (let key of ["font", "clickSound", "dropSound", "overSound"])
+  for (let key of ["font", ...cueFields])
     if (mediaKeys.has(o[key])) o[key] = mediaKeys.get(o[key]);
   if (
     o.tracks &&
@@ -3460,6 +3575,12 @@ function validateItem(o, remap, mediaKeys) {
     )
       throw Error();
 
+  if (o.pageTarget != null && !safeId(o.pageTarget)) throw Error();
+  if (o.unlockReveal && !safeId(o.unlockReveal)) delete o.unlockReveal;
+  if (o.changeReveal && !safeId(o.changeReveal)) delete o.changeReveal;
+  if (o.changeTrigger !== "drop" && o.changeTrigger !== "tap") delete o.changeTrigger;
+  if (o.changeRevealWhen !== "next" && o.changeRevealWhen !== "immediate") delete o.changeRevealWhen;
+  if (o.websiteUrl != null && !websiteAddress(o.websiteUrl)) delete o.websiteUrl;
   if (o.otherTargets && !Array.isArray(o.otherTargets)) throw Error();
   if (o.alt != null) o.alt = String(o.alt).slice(0, 300);
   validateType(o, mediaKeys);
@@ -3470,13 +3591,20 @@ function validateItem(o, remap, mediaKeys) {
   delete o.flipped;
   delete o.scored;
   if (o.reverse) o.reverse = remap.get(o.reverse) || o.reverse;
+  if (typeof o.afterAsset === "string") o.afterAsset = remap.get(o.afterAsset) || o.afterAsset;
+  else delete o.afterAsset;
   o.asset = remap.get(o.asset) || o.asset;
 }
 function validateProject(p, remap, mediaKeys) {
   if (!Array.isArray(p.pages) || !p.pages.length || typeof p.name !== "string")
     throw Error();
   if (!Array.isArray(p.recentColors)) delete p.recentColors;
+  const pageIds = new Set();
   for (let page of p.pages) {
+    if (page.linkId != null) {
+      if (!safeId(page.linkId) || pageIds.has(page.linkId)) throw Error();
+      pageIds.add(page.linkId);
+    }
     if (page.pageName != null && typeof page.pageName !== "string")
       throw Error();
     if (

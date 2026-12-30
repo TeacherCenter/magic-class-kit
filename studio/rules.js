@@ -276,7 +276,19 @@ function fireRules(o, event, chain = []) {
             ? "Normal"
             : "Selected";
       const el = node(t);
-      if (el) el.dataset.look = lookOf(t);
+      if (el) {
+        el.dataset.look = lookOf(t);
+        if (playing && t.quizAnswer) {
+          // The picture stays visible but no longer competes with Next in the tab order.
+          if (usable(t)) {
+            el.tabIndex = 0;
+            el.setAttribute("role", "button");
+          } else {
+            el.removeAttribute("tabindex");
+            el.setAttribute("role", "img");
+          }
+        }
+      }
     } else if (reactions.includes(r.action))
       runAction({ id: o.id, click: r.action, to: t.id }, chain);
   }
@@ -363,14 +375,34 @@ function pageLinks() {
         r.to,
         i,
       );
+    if (o.widget === "unlock")
+      add("Tap", o.unlockReveal ? "Unlock, then reveal" : "Unlock", o.unlockReveal);
+    if (o.afterAsset && canChangePicture(o)) {
+      add(pictureChangesOnDrop(o) ? "Correct drop onto picture" : "Tap", "Change picture");
+      if (o.changeReveal)
+        add(o.changeRevealWhen === "next" ? "Tap after change" : "Picture changes", "Reveal", o.changeReveal);
+    }
     if (o.tapPlay) add("Tap", "Play animation", null, null, "Animate");
     if (o.tapEffect) add("Tap", o.tapEffect);
-    for (const a of [{ type: o.click, to: o.to }, ...(o.actions || [])])
+    if (o.click === "Go to page") {
+      const i = linkedPageIndex(project.pages, o.pageTarget);
+      const destination = i < 0
+        ? (o.pageTarget ? "Missing page" : "No destination selected")
+        : pageName(project.pages[i], i);
+      links.push({ o, event: "Click", action: "Go to page → " + destination, target: o, tab: "Interact" });
+    }
+    if (o.click === "Open website") {
+      const destination = websiteAddress(o.websiteUrl)?.hostname || "No valid website";
+      links.push({ o, event: "Click", action: "Open website → " + destination, target: o, tab: "Interact" });
+    }
+    for (const a of [{ type: o.click, to: o.to }, ...(o.actions || [])]) {
+      if (a.type === "Go to page" || a.type === "Open website") continue;
       add(
         "Click",
         a.type,
         ["Chime", "Celebrate", "Next page"].includes(a.type) ? null : a.to,
       );
+    }
     if (o.drag) {
       for (const t of eligible(o))
         add("Drag", o.snap ? "Snap to" : "Drop on", t.id);
