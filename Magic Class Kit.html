@@ -13405,7 +13405,8 @@ function makeQuizPage(d,title,ids,i) {
   for(let j=0;j<n;j++){
     const x=x0+j*(w+gap), key=q.choices[j];
     p.items.push(gameTile("Answer card " + (j+1),x,y,w,h,gamePalette.white));
-    answers.push(gamePicture(key,x+inset,y+inset,w-2*inset,h-2*inset,visual ? {click:"Reveal",to:wrong.id} : {}));
+    // Give every answer the same button and keyboard semantics, even with no visual hint.
+    answers.push(gamePicture(key,x+inset,y+inset,w-2*inset,h-2*inset,{click:"Reveal",to:visual ? wrong.id : ""}));
   }
   const correct=answers[q.correct];
   const feedback=gameTile("Correct answer highlight", correct.x-inset,correct.y-inset,w,h,gamePalette.green);
