@@ -2587,6 +2587,13 @@ dialog:has(#cutStudio) {
   filter: grayscale(1) opacity(0.52);
   cursor: not-allowed;
 }
+.obj[data-look="Disabled"][data-quiz-answer] {
+  filter: none;
+  cursor: default;
+}
+.obj[data-look="Disabled"][data-quiz-answer="dim"] > .overLayer {
+  opacity: 0.45;
+}
 
 /* Keep navigation and saving visible on a laptop. */
 header #status {
@@ -11981,7 +11988,19 @@ function fireRules(o, event, chain = []) {
             ? "Normal"
             : "Selected";
       const el = node(t);
-      if (el) el.dataset.look = lookOf(t);
+      if (el) {
+        el.dataset.look = lookOf(t);
+        if (playing && t.quizAnswer) {
+          // The picture stays visible but no longer competes with Next in the tab order.
+          if (usable(t)) {
+            el.tabIndex = 0;
+            el.setAttribute("role", "button");
+          } else {
+            el.removeAttribute("tabindex");
+            el.setAttribute("role", "img");
+          }
+        }
+      }
     } else if (reactions.includes(r.action))
       runAction({ id: o.id, click: r.action, to: t.id }, chain);
   }
@@ -13167,6 +13186,8 @@ function renderGameLayoutPreview() {
       const item = p.items.find(o => o.id === a.to);
       if (item) item.hidden = a.type === "Hide";
     }
+    for (const answer of p.items.filter(o => o.quizAnswer === "dim"))
+      answer.opacity = 0.45;
   }
   fitGamePage(p, W(page()), H(page()));
   stage.style.aspectRatio = p.width + " / " + p.height;
@@ -13410,22 +13431,19 @@ function makeQuizPage(d,title,ids,i) {
   const correct=answers[q.correct];
   const feedback=gameTile("Correct answer highlight", correct.x-inset,correct.y-inset,w,h,gamePalette.green);
   feedback.hidden=true;
-  const settled=answers.map(a => gamePicture(a.asset,a.x,a.y,a.w,a.h,{
-    hidden:true,opacity:!visual || a===correct ? 1 : 0.45,
-  }));
-  // In sound-only and quiet quizzes, reveal an identical, non-interactive
-  // replacement so the correct answer stays keyboard- and tap-activatable.
+  // Keep one editable picture for each choice. On completion, disable those
+  // same objects without replacing the teacher's pictures.
+  for (const a of answers) a.quizAnswer = visual && a !== correct ? "dim" : "plain";
+  correct.rules=answers.map(a=>({event:"Click",action:"Change state",to:a.id,state:"Disabled"}));
   correct.click="Reveal";
-  correct.to=visual ? done.id : settled[q.correct].id;
+  correct.to=visual ? done.id : "";
   correct.actions=[
     ...(visual ? [{type:"Hide",to:wrong.id},{type:"Reveal",to:feedback.id}] : []),
-    ...settled.map(a=>({type:"Reveal",to:a.id})),
     ...(next ? [{type:"Reveal",to:next.id}] : []),
-    ...answers.map(a=>({type:"Hide",to:a.id})),
   ];
   if(gameSound(d)) correct.clickSound="cue-ping";
-  // Put the highlight above the blank card and its still picture above the highlight.
-  p.items.push(...answers,...(visual ? [feedback] : []),...settled,...(visual ? [wrong,done] : []),...(next?[next]:[]));
+  // Draw the highlight under the answers so their Edit hit areas stay clear.
+  p.items.push(...(visual ? [feedback] : []),...answers,...(visual ? [wrong,done] : []),...(next?[next]:[]));
   return p;
 }
 ;
@@ -13745,7 +13763,9 @@ function scene(p, zoom = 1, mini = false) {
   return `<article ${mini ? 'aria-hidden="true"' : 'role="group" aria-label="' + esc(p.pageName || "Page") + '"'} style="width:${W(p)}px;height:${H(p)}px;transform:scale(${zoom});background-color:${p.color || "white"};${bgCSS(p)}">${p.items
     .map((o) => {
       let chosen = !mini && !playing && (o === s || extra.includes(o.id));
-      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${pictureChangeCanTap(o) || hasEvent(o, "Click") || o.tapPlay || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
+      const quizStyle = o.quizAnswer === "dim" ? 'data-quiz-answer="dim"'
+        : o.quizAnswer === "plain" ? 'data-quiz-answer="plain"' : "";
+      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} ${quizStyle} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${pictureChangeCanTap(o) || hasEvent(o, "Click") || o.tapPlay || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
     })
     .join(
       "",

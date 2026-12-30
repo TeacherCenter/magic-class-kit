@@ -2586,6 +2586,13 @@ dialog:has(#cutStudio) {
   filter: grayscale(1) opacity(0.52);
   cursor: not-allowed;
 }
+.obj[data-look="Disabled"][data-quiz-answer] {
+  filter: none;
+  cursor: default;
+}
+.obj[data-look="Disabled"][data-quiz-answer="dim"] > .overLayer {
+  opacity: 0.45;
+}
 
 /* Keep navigation and saving visible on a laptop. */
 header #status {

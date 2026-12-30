@@ -276,7 +276,19 @@ function fireRules(o, event, chain = []) {
             ? "Normal"
             : "Selected";
       const el = node(t);
-      if (el) el.dataset.look = lookOf(t);
+      if (el) {
+        el.dataset.look = lookOf(t);
+        if (playing && t.quizAnswer) {
+          // The picture stays visible but no longer competes with Next in the tab order.
+          if (usable(t)) {
+            el.tabIndex = 0;
+            el.setAttribute("role", "button");
+          } else {
+            el.removeAttribute("tabindex");
+            el.setAttribute("role", "img");
+          }
+        }
+      }
     } else if (reactions.includes(r.action))
       runAction({ id: o.id, click: r.action, to: t.id }, chain);
   }

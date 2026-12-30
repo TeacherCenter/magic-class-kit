@@ -70,6 +70,16 @@ const { pathToFileURL } = require("node:url");
     assert.equal(await v("idx"),1);
     assert(await v("page().items.some(o=>o.alt==='Clue: Gold star')"));
     assert(await v("page().items.find(o=>o.click==='Go to page').pageTarget===project.pages[2].linkId"));
+    // Selecting the answer on the canvas must edit the same picture that plays.
+    const editableAnswer=await v("page().items.find(o=>o.click==='Reveal'&&o.actions).id");
+    const answerBox=await obj(editableAnswer).boundingBox();
+    await p.mouse.click(answerBox.x+answerBox.width/2,answerBox.y+answerBox.height/2);
+    assert.equal(await v("sel"),editableAnswer,"a completion picture intercepted the answer selection");
+    await click("tab:Design");
+    await click("swapImage");
+    await q("#swapQuery").fill("frog");
+    await q("#swapGrid button").first().click();
+    assert.equal(await v("selected().asset"),"clip-frog");
     await click("play");
     const ids=async()=>v(`Object.fromEntries(Object.entries({
       wrong:page().items.find(o=>o.click==='Reveal'&&!o.actions),
@@ -77,12 +87,20 @@ const { pathToFileURL } = require("node:url");
       next:page().items.find(o=>o.click==='Go to page')
     }).map(([k,o])=>[k,o?.id]))`);
     const first=await ids();
+    const expectEditedPicture=async()=> {
+      assert(await obj(editableAnswer).isVisible());
+      assert(await v(`node(find("${editableAnswer}")).querySelector(".art img, img.art")?.getAttribute("src")===src("clip-frog")`));
+    };
+    await expectEditedPicture();
     assert.equal(await obj(first.next).isVisible(),false);
     await obj(first.wrong).tap();
     assert(await p.getByText("Try another picture",{exact:true}).isVisible());
     assert.equal(await obj(first.next).isVisible(),false);
     await obj(first.right).tap();
     assert(await p.getByText("✓ You got it!",{exact:true}).isVisible());
+    await expectEditedPicture();
+    assert.equal(await obj(editableAnswer).getAttribute("tabindex"),null);
+    assert.equal(await obj(first.wrong).getAttribute("tabindex"),null);
     assert.equal(await p.getByText("Try another picture",{exact:true}).isVisible(),false);
     await obj(first.next).tap();
     assert.equal(await v("idx"),2);
