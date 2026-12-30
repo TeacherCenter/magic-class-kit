@@ -303,7 +303,7 @@ function tryPictureChange(o, trigger) {
   }
   if ((pictureChangesOnDrop(o) ? "drop" : "tap") !== trigger || !src(o.afterAsset)) return;
   changedPictures.add(o);
-  redraw(o);
+  redraw(o, { keepMotion: true });
   if (o.changeSound) playSound(o.changeSound);
   if (o.changeRevealWhen !== "next") revealPictureSurprise(o);
 }
@@ -597,11 +597,17 @@ function activityCommand(k, v, o) {
   }
   return true;
 }
-function redraw(o) {
-  let n = node(o);
-  if (!n) return;
-  let artEl = n.querySelector(".art");
+function redraw(o, { keepMotion = false } = {}) {
+  const n = node(o), artEl = n?.querySelector(".art");
+  if (!artEl) return;
+  // Retarget the existing effects so playback time, pause state, and finish
+  // handlers survive the picture swap. Motion on wrapper layers is untouched.
+  const motions = keepMotion ? artEl.getAnimations().filter((a) => a.id === "kit") : [];
   artEl.outerHTML = art(o);
+  if (motions.length) {
+    const next = n.querySelector(".art");
+    for (const motion of motions) motion.effect.target = next;
+  }
 }
 function celebrate() {
   if (calm()) return toast("Well done!");
