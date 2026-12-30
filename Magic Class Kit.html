@@ -5583,7 +5583,7 @@ function tryPictureChange(o, trigger) {
   }
   if ((pictureChangesOnDrop(o) ? "drop" : "tap") !== trigger || !src(o.afterAsset)) return;
   changedPictures.add(o);
-  redraw(o);
+  redraw(o, { keepMotion: true });
   if (o.changeSound) playSound(o.changeSound);
   if (o.changeRevealWhen !== "next") revealPictureSurprise(o);
 }
@@ -5877,11 +5877,17 @@ function activityCommand(k, v, o) {
   }
   return true;
 }
-function redraw(o) {
-  let n = node(o);
-  if (!n) return;
-  let artEl = n.querySelector(".art");
+function redraw(o, { keepMotion = false } = {}) {
+  const n = node(o), artEl = n?.querySelector(".art");
+  if (!artEl) return;
+  // Retarget the existing effects so playback time, pause state, and finish
+  // handlers survive the picture swap. Motion on wrapper layers is untouched.
+  const motions = keepMotion ? artEl.getAnimations().filter((a) => a.id === "kit") : [];
   artEl.outerHTML = art(o);
+  if (motions.length) {
+    const next = n.querySelector(".art");
+    for (const motion of motions) motion.effect.target = next;
+  }
 }
 function celebrate() {
   if (calm()) return toast("Well done!");
@@ -7556,7 +7562,8 @@ function uploadKeys() {
   return Object.keys(library.assets).filter((k) => !library.trash[k]);
 }
 function inUse(k) {
-  const pieces = (list) => list?.some((o) => o?.asset === k || o?.reverse === k);
+  const replacement = (o) => o?.reverse === k || o?.afterAsset === k;
+  const pieces = (list) => list?.some((o) => o?.asset === k || replacement(o));
   const includes = (p) => p.pages?.some((a) => a?.bg === k || pieces(a?.items));
   return (
     library.projects.some(includes) ||
@@ -7567,7 +7574,7 @@ function inUse(k) {
     [...historyStack, ...future].some((s) => includes(s.p)) ||
     pieces(clip || []) ||
     pieces(kitSelection) ||
-    copiedBehavior?.reverse === k
+    replacement(copiedBehavior)
   );
 }
 function trashView() {
@@ -13687,10 +13694,10 @@ function shortUrl(k, url) {
 }
 function art(o, mini = false) {
   if (o.site) return siteArt(o, mini);
-  if (playing && changedPictures.has(o) && src(o.afterAsset))
-    return photoArt({ ...o, asset: o.afterAsset });
   let special = widgetArt(o);
   if (special) return special;
+  if (playing && changedPictures.has(o) && src(o.afterAsset))
+    return photoArt({ ...o, asset: o.afterAsset });
   if (o.text != null) return textArt(o);
   if (o.shape) return shapeArt(o);
   return photoArt(o);

@@ -256,10 +256,10 @@ function shortUrl(k, url) {
 }
 function art(o, mini = false) {
   if (o.site) return siteArt(o, mini);
-  if (playing && changedPictures.has(o) && src(o.afterAsset))
-    return photoArt({ ...o, asset: o.afterAsset });
   let special = widgetArt(o);
   if (special) return special;
+  if (playing && changedPictures.has(o) && src(o.afterAsset))
+    return photoArt({ ...o, asset: o.afterAsset });
   if (o.text != null) return textArt(o);
   if (o.shape) return shapeArt(o);
   return photoArt(o);
