@@ -44,6 +44,7 @@ const settings = [
   "unlockSound",
   "changeSound",
   "click",
+  "websiteUrl",
   "actions",
   "rules",
   "look",
