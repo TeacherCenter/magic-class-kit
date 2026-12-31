@@ -163,7 +163,7 @@ window.addEventListener("beforeunload", (e) => {
   // Begin the outstanding transaction before pagehide, while the revision
   // check can still run. Never bypass another window's changes on close.
   finishSaving();
-  if (saveLabel === "Saving…" || saveLabel.startsWith("Save failed")) {
+  if (saveLabel === "Saving…" || saveLabel.startsWith("Save failed") || (diskState === "ok" && diskQueued)) {
     e.preventDefault();
     e.returnValue = true;
   }
@@ -234,7 +234,7 @@ function src(k) {
   if (Object.hasOwn(collectionArt, k)) return collectionArt[k];
   if (Object.hasOwn(clipart, k)) return clipUrl(k);
   if (Object.hasOwn(artwork, k)) return artwork[k];
-  const url = library.assets[k]?.url || "";
+  const url = teacherRoom.pack?.assets[k]?.url || library.assets[k]?.url || "";
   return url.length < 20000 ? url : shortUrl(k, url);
 }
 // Large pictures are shown through a short address, so redrawing the editor
@@ -256,8 +256,10 @@ function shortUrl(k, url) {
 }
 function art(o, mini = false) {
   if (o.site) return siteArt(o, mini);
+  if(o.school || o.slice!=null || o.cardPicture) { const special=lessonTools.art(o); if(special)return special; }
   let special = widgetArt(o);
   if (special) return special;
+  if (playing && o.step && o.sequence?.[o.step-1]) return photoArt({...o,asset:o.sequence[o.step-1]});
   if (playing && changedPictures.has(o) && src(o.afterAsset))
     return photoArt({ ...o, asset: o.afterAsset });
   if (o.text != null) return textArt(o);
@@ -288,10 +290,11 @@ function resizeHandles(o) {
 const describe = (o) =>
   String(o.alt || o.layerName || o.text || o.name || "Piece") +
   (o.widget === "unlock" && playing ? (openedLocks.has(o) ? ", open" : ", closed") : "");
+const boardHot = o => (o.school&&!["time","month","countdown","group"].includes(o.school)) || o.boardAction || o.sequence?.length || hasEvent(o,"Double tap") || hasEvent(o,"Long press");
 const usable = (o) =>
   lookOf(o) !== "Disabled" &&
   !!(
-    o.drag ||
+    o.drag || boardHot(o) ||
     pictureChangeCanTap(o) ||
     hasEvent(o, "Click") ||
     o.click ||
@@ -316,7 +319,7 @@ function scene(p, zoom = 1, mini = false) {
       let chosen = !mini && !playing && (o === s || extra.includes(o.id));
       const quizStyle = o.quizAnswer === "dim" ? 'data-quiz-answer="dim"'
         : o.quizAnswer === "plain" ? 'data-quiz-answer="plain"' : "";
-      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} ${quizStyle} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${pictureChangeCanTap(o) || hasEvent(o, "Click") || o.tapPlay || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
+      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} ${quizStyle} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${boardHot(o) || pictureChangeCanTap(o) || hasEvent(o, "Click") || o.tapPlay || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
     })
     .join(
       "",
@@ -326,6 +329,7 @@ const thumb = (p, w) =>
   `<div class="frame" style="height:${Math.min(w * 0.7, (w * H(p)) / W(p))}px;width:${Math.min(w, (w * 0.7 * W(p)) / H(p))}px">${scene(p, Math.min(w / W(p), (w * 0.7) / H(p)), true)}</div>`;
 const tabs = {
   Projects: "FolderOpen",
+  ...(teacherRoom.enabled() ? { Classroom:"Home", Create:"WandSparkles" } : {}),
   Images: "Images",
   Elements: "Shapes",
   Graphics: "Palette",
@@ -491,6 +495,7 @@ function inspector(o) {
       if (o.click && !navigationAction(o.click))
         body += btn("addAction", "Plus", "Add action", "outline");
     }
+    body += boardControls(o);
     if (o.zone !== "drop") body += hoverControls(o);
     if (!o.widget && !o.zone && !o.scratch) body += widgetControls(o);
     body +=
@@ -559,6 +564,9 @@ function inspector(o) {
           btn("bg", "Images", "Set as background", "outline")
         : "");
   }
+  if(right==="Design" && o.text!=null && !o.locked) body +=
+    btn("face:cardPicture","Images",o.cardPicture?"Change card picture":"Add card picture","outline")+
+    (o.cardPicture?btn("removeCardPicture","X","Remove card picture","outline"):"");
   if (right === "Design" && !o.locked) body += "<hr>" + alignPanel();
   return panel(right, body, "right");
 }
@@ -676,8 +684,8 @@ function draw() {
         idx === live.pages.length - 1,
       ) +
       btn("reset", "RotateCcw", "Reset page") +
-      btn("full", "Maximize", "Full screen") + soundMuteButton() +
-      (sharedActivity ? "" : btn("exit", "X", fromProjects ? "Projects" : "Edit")) +
+      btn("full", "Maximize", "Full screen") + soundMuteButton() + teacherRoom.controls() +
+      (sharedActivity ? "" : btn("exit", "X", teacherRoom.active ? "Save & exit" : fromProjects ? "Projects" : "Edit")) +
       "</footer>";
   } else {
     let bar = o
@@ -856,17 +864,19 @@ function remove() {
   }
   sel = null;
 }
-function playPage(prior) {
+function playPage(prior, resuming=false) {
   hoverEnd(false);
   clearHolds();
   render();
   for (let o of page().items) if (o.scratch) coverScratch(o);
   mountLesson();
   if (prior) pageTransition(prior);
+  teacherRoom.mark();
+  if(resuming) return;
   for (let o of page().items) if (o.auto && !o.hidden) animate(o, false, true);
 }
 function displayPage(i) {
-  if (i < 0 || i >= project.pages.length) return;
+  if (i < 0 || i >= (playing ? live : project).pages.length) return;
   const prior = page();
   idx = i;
   sel = null;
@@ -880,6 +890,10 @@ function act(key) {
     if (k === "cancelConnect") finishConnection();
     return;
   }
+  if(!playing && (k==="Create"||k==="make"))return workshop.route(k==="Create"?"design":v);
+  if (k === "Classroom" && !playing) return teacherRoom.dispatch("open");
+  if (k === "room") return teacherRoom.dispatch(v);
+  if (k === "exit" && teacherRoom.active) return teacherRoom.dispatch("exit");
   if (!playing && ["tab", "settings", "bgEdit", "text", "body", "bg"].includes(k))
     showSide("right");
   if (
@@ -1159,7 +1173,7 @@ function act(key) {
         lesson.mode = "select";
       }
       stopKitSounds();
-      live.pages[idx] = copy(project.pages[idx]);
+      live.pages[idx] = copy((teacherRoom.pack?.project || project).pages[idx]);
       playPage();
       break;
     case "prev":
@@ -1415,11 +1429,15 @@ const node = (o) => $('.area [data-id="' + o.id + '"]');
 function show(o, hide = false, chain = []) {
   if (!o) return;
   o.hidden = hide;
+  teacherRoom.mark();
   if (hide) stopMotion(o);
   node(o).style.display = hide ? "none" : "";
   if (!hide && o.anim && (!o.tapPlay || o.auto)) animate(o, false, false, chain);
 }
 function interact(o) {
+  if(o.school && lessonTools.tap(o))return;
+  teacherRoom.quiz(o);
+  boardTap(o);
   if (o.widget === "unlock") return unlockPiece(o);
   tryPictureChange(o, "tap");
   if (o.tapPlay && tracks(o).length) animate(o);
@@ -1453,6 +1471,9 @@ function runAction(o, chain = []) {
   let t = find(o.to) || find(o.id);
   if (!t) return;
   switch (o.click) {
+    case "Next picture":
+      stepPicture(t);
+      break;
     case "Flip":
       turn(t);
       break;
@@ -1574,6 +1595,7 @@ function press(e) {
   if (
     playing &&
     !o.drag &&
+    !boardHot(o) &&
     !pictureChangeCanTap(o) &&
     !hasEvent(o, "Click") &&
     !o.click &&
@@ -1613,6 +1635,7 @@ function press(e) {
     o,
     x,
     y,
+    started: performance.now(),
     orig: copy(o),
     resize,
     ...(!playing ? { set: copy(selection()), box: bounds(selection()) } : {}),
@@ -1707,6 +1730,7 @@ function dragMove(e) {
     o.x = clamp(orig.x + dx, 0, W() - o.w);
     o.y = clamp(orig.y + dy, 0, H() - o.h);
   }
+  if(playing) limitMove(o,orig);
   let n = node(o);
   n.style.cssText = pos(o) + ";z-index:50";
   if (playing && hold.touch && o.target) markLanding(hold, landing(o, e));
@@ -1737,7 +1761,7 @@ function release(e) {
     render();
     return;
   }
-  let { o, moved, orig, route } = hold;
+  let { o, moved, orig, route, started } = hold;
   markLanding(hold, null);
   hold = null;
   if (route) {
@@ -1762,6 +1786,7 @@ function release(e) {
     return;
   }
   if (!moved) {
+    if(hasEvent(o,"Long press") && performance.now()-started>=550) return fireRules(o,"Long press");
     interact(o);
     if (hovered && !node(o)?.matches(":hover")) hoverEnd();
     return;
@@ -2035,6 +2060,7 @@ function pieceKeys(e) {
       const by = e.shiftKey ? 5 : 25;
       piece.x = clamp(piece.x + step[0] * by, 0, W() - piece.w);
       piece.y = clamp(piece.y + step[1] * by, 0, H() - piece.h);
+      limitMove(piece,orig);
       n.style.cssText = pos(piece) + ";z-index:50";
       carried.moved = true;
       n.focus();
@@ -2064,7 +2090,7 @@ function pieceKeys(e) {
       const right = landing(piece, center);
       finishDrop(piece, orig, center);
       say(
-        right
+        piece.waitCheck ? "Placed. Use Check answers." : right
           ? describe(piece) + ": correct"
           : goals.length
             ? describe(piece) + ": not there, try again"
@@ -2225,7 +2251,7 @@ function projectMediaKeys(project, versions = [], keys = { assets: new Set(), me
   for (const p of [project, ...(Array.isArray(versions) ? versions.map((v) => v?.p) : [])])
     for (const page of Array.isArray(p?.pages) ? p.pages : []) {
       if (!page || !Array.isArray(page.items)) continue;
-      for (const key of [page.bg, ...page.items.flatMap((o) => o ? [o.asset, o.reverse, o.afterAsset] : [])])
+      for (const key of [page.bg, ...page.items.flatMap((o) => o ? [o.asset, o.reverse, o.afterAsset,...(Array.isArray(o.sequence)?o.sequence:[])] : [])])
         if (typeof key === "string" && key) keys.assets.add(key);
       for (const o of page.items) {
         if (!o) continue;
@@ -2966,6 +2992,7 @@ function saveNow({ diskConflict = null, beforeRender = false } = {}) {
       try {
         lastBrowserSaveOK = true;
         settleRev(rev);
+        if (diskState) diskQueued = rev;
         status(savedLabel());
         tabChannel?.postMessage(rev);
         saveToDisk();
@@ -3035,7 +3062,7 @@ document.addEventListener("visibilitychange", () => schedulePull(50));
 
 // Browsers may clear ordinary site storage when space runs low.
 function savedLabel() {
-  if (diskState === "ok") return "Saved";
+  if (diskState === "ok") return diskQueued ? "Updating Mac…" : "Saved";
   if (diskState === "failed") return "Saved in browser only";
   if (diskState === "pending") return "Saved in browser · Mac copy pending";
   const from = library.lastBackup || library.since || Date.now();
@@ -3052,6 +3079,7 @@ function askForStorage() {
     .catch(() => {});
 }
 function storageNote() {
+  if (diskState === "ok" && diskQueued) return "Saved in this browser. Wait for Saved before closing while the Mac file updates.";
   if (diskState === "pending")
     return "Work is saved in the browser. Waiting to update the Mac copy; the kit will retry when you finish editing.";
   if (diskState === "ok")
@@ -3590,6 +3618,11 @@ function validateItem(o, remap, mediaKeys) {
   delete o.spawn;
   delete o.flipped;
   delete o.scored;
+  if(o.sequence) {
+    if(!Array.isArray(o.sequence)||o.sequence.some(k=>typeof k!=="string")) throw Error();
+    o.sequence=o.sequence.map(k=>remap.get(k)||k);
+  }
+  delete o.step; delete o.placed; delete o.checked;
   if (o.reverse) o.reverse = remap.get(o.reverse) || o.reverse;
   if (typeof o.afterAsset === "string") o.afterAsset = remap.get(o.afterAsset) || o.afterAsset;
   else delete o.afterAsset;
@@ -3843,6 +3876,7 @@ function importData(data) {
 let diskState = "", // "" when there is no helper, then "ok" or "failed"
   diskFolder = "",
   diskRecoveryNotice = "",
+  diskQueued = null,
   diskTimer,
   diskBusy = false,
   diskAgain = false;
@@ -3938,6 +3972,7 @@ function saveToDisk(ms = diskPause) {
 async function writeDisk() {
   if (diskBusy) return (diskAgain = true);
   if (diskState === "pending" && !idleEditor()) return saveToDisk(3000);
+  const queued = diskQueued;
   diskBusy = true;
   diskAgain = false;
   const began = performance.now();
@@ -3982,8 +4017,9 @@ async function writeDisk() {
   }
   diskPause = clamp((performance.now() - began) * 8, 1200, 10000);
   diskBusy = false;
+  if (ok && diskQueued === queued) diskQueued = null;
   diskState = ok ? "ok" : deferred ? "pending" : "failed";
-  if (saveLabel.startsWith("Saved")) {
+  if (saveLabel.startsWith("Saved") || saveLabel === "Updating Mac…") {
     saveLabel = savedLabel();
     if ($("#status")) $("#status").textContent = saveLabel;
   }

@@ -211,6 +211,7 @@ function trackColor(c) {
 function colorTools(o) {
   let colors = [
     ...new Set([
+      ...(Array.isArray(project.theme)?project.theme:[]),
       ...(project.recentColors || []),
       ...project.pages.flatMap((p) => [
         p.color,

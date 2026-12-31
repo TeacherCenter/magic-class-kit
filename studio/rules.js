@@ -14,6 +14,7 @@ const eventsForRule = [
   "Correct drop",
   "Missed drop",
   "Animation ends",
+  "Double tap", "Long press", "All matched", "Timer ends",
 ];
 const reactions = [
   "Change state",
@@ -23,7 +24,7 @@ const reactions = [
   "Toggle",
   "Animate",
   ...playbackActions,
-  "Flip",
+  "Flip", "Next picture",
   "Add one",
   "Subtract one",
   "Reset count",
@@ -269,6 +270,7 @@ function fireRules(o, event, chain = []) {
     let t = r.to ? find(r.to) : o;
     if (!t) continue;
     if (r.action === "Change state" || r.action === "Toggle selection") {
+      teacherRoom.mark();
       t.look =
         r.action === "Change state"
           ? r.state

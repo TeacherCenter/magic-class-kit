@@ -4,7 +4,7 @@ function uploadKeys() {
   return Object.keys(library.assets).filter((k) => !library.trash[k]);
 }
 function inUse(k) {
-  const replacement = (o) => o?.reverse === k || o?.afterAsset === k;
+  const replacement = (o) => o?.reverse === k || o?.afterAsset === k || o?.sequence?.includes(k);
   const pieces = (list) => list?.some((o) => o?.asset === k || replacement(o));
   const includes = (p) => p.pages?.some((a) => a?.bg === k || pieces(a?.items));
   return (

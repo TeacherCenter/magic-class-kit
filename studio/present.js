@@ -237,14 +237,13 @@ function refreshTeacher() {
   toolPanel();
   focusTool();
 }
-function drawMarks() {
-  let canvas = $("#board canvas"),
-    ctx = canvas.getContext("2d");
-  ctx.setTransform(canvas.width / W(), 0, 0, canvas.height / H(), 0, 0);
-  ctx.clearRect(0, 0, W(), H());
+function drawMarks(canvas=$("#board canvas"),covers=$("#covers"),marks=notes().marks,p=page()) {
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(canvas.width / W(p), 0, 0, canvas.height / H(p), 0, 0);
+  ctx.clearRect(0, 0, W(p), H(p));
   ctx.lineCap = ctx.lineJoin = "round";
   let html = "";
-  for (let [i, s] of notes().marks.entries()) {
+  for (let [i, s] of marks.entries()) {
     if (s.kind === "cover") {
       html +=
         '<div class="screenCover" data-cover="' +
@@ -254,7 +253,7 @@ function drawMarks() {
         ";background:" +
         s.color +
         '">' +
-        (lesson.mode === "cover"
+        (lesson?.mode === "cover"
           ? '<button data-act="uncover:' +
             i +
             '" title="Remove cover">' +
@@ -280,7 +279,7 @@ function drawMarks() {
       ctx.lineTo(s.points[0][0] + 0.01, s.points[0][1]);
     ctx.stroke();
   }
-  $("#covers").innerHTML = html;
+  covers.innerHTML = html;
 }
 function focusTool() {
   let el = $("#focusTool");
@@ -349,7 +348,7 @@ function toolMode(k) {
 function resetPiece(el) {
   let o = find(el?.dataset.id);
   if (!o) return;
-  let orig = project.pages[idx].items.find((t) => t.id === o.id);
+  let orig = (teacherRoom.pack?.project || project).pages[idx].items.find((t) => t.id === o.id);
   if (orig) page().items[page().items.indexOf(o)] = copy(orig);
   else if (o.spawn) page().items = page().items.filter((t) => t !== o);
   lesson.mode = "select";
@@ -491,6 +490,8 @@ function clockTick() {
     t.remaining = Math.max(0, t.end - Date.now());
     if (!t.remaining) {
       t.end = null;
+      for(const item of page().items) fireRules(item,"Timer ends");
+      teacherRoom.mark();
       clearInterval(lesson.tick);
       t.visible = true;
       clockPanel();
