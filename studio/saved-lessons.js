@@ -213,13 +213,14 @@ const savedLessons = (() => {
     const clock={...lesson.clock};
     if(clock.end) clock.remaining=Math.max(0,clock.end-Date.now());
     clock.end=null;
-    return {index:idx, live:copy(live),clock, pages:[...lesson.pages].map(([i,m])=>[i,copy(m.marks)]),
+    return {index:idx, live:copy(live),turns:copy(lesson.turns||null),clock, pages:[...lesson.pages].map(([i,m])=>[i,copy(m.marks)]),
       flags:live.pages.map(p=>p.items.map(o=>flags().map(f=>f.has(o))))};
   }
   function restoreBoard(s) {
     idx=s.index;
     live=s.live;
     lesson.clock=s.clock;
+    lesson.turns=s.turns||null;
     lesson.pages=new Map(s.pages.map(([i,marks])=>[i,{marks,undo:[],redo:[]}]));
     live.pages.forEach((p,i)=>p.items.forEach((o,j)=>flags().forEach((f,k)=>{
       if(s.flags[i][j][k]) f.add(o);

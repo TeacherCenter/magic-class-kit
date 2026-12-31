@@ -22,6 +22,8 @@ function exportOptions() {
     ) +
     btn("export", "Download", "Editable project · .magic.json", "outline") +
     "<p>Import in Magic Class Kit to keep editing.</p>" +
+    btn("boardFile", "MonitorPlay", "Whiteboard lesson · HTML", "outline") +
+    "<p>Play on its own or inside a compatible display. Includes all lesson pages and attached media. The display can change or reset pages. No access code.</p>" +
     btn("sendLesson", "Upload", "Send lesson to another device", "outline") +
     "<p>Sends an editable copy of this lesson only. On the other device, use File → Import backup. The original stays put.</p>" +
     btn("savePicture", "Images", "Current page · PNG", "outline") +
@@ -97,12 +99,14 @@ async function copyEmbed() {
     toast("Press Command + C to copy the selected code.");
   }
 }
-function savePlayer() {
+function savePlayer(board=false) {
   if (!$("#kitRuntime") || !$("#kitStyles"))
     return toast("Open the built Magic Class Kit app to create a player.");
-  const data = JSON.stringify(portable(project)).replaceAll("<", "\\u003c");
+  const pack=portable(project);
+  if(board)pack.boardVersion=1;
+  const data = JSON.stringify(pack).replaceAll("<", "\\u003c");
   const file = playerBlob(data);
-  saveBlob(file, project.name.replace(/[\\/:]/g, "-") + ".play.html");
+  saveBlob(file, project.name.replace(/[\\/:]/g, "-") + (board?".board.html":".play.html"));
   dialog.close();
 }
 function playerBlob(data, protectedFile = false) {
@@ -268,6 +272,7 @@ async function protectedPlayer() {
 }
 function startPlayer() {
   const data = JSON.parse(sharedActivity.textContent);
+  if(data.boardVersion===1 && parent!==window)connectLessonDisplay();
   project = data.project;
   library = {
     projects: [project],
@@ -385,4 +390,33 @@ async function savePicture() {
   } catch {
     toast("Could not export this page as a picture. Try Print or save as PDF.");
   }
+}
+
+// The optional whiteboard export accepts one parent-owned MessagePort.
+// Never forward assets, identifiers, page titles, or lesson interactions.
+let lessonDisplayPort;
+function reportDisplayPage(){
+  lessonDisplayPort?.postMessage({type:"page",page:idx+1,total:live.pages.length});
+}
+function connectLessonDisplay(){
+  window.addEventListener("message",function connect(event){
+    if(event.source!==parent || event.data?.type!=="magic-class-kit.connect" ||
+       event.data.version!==1 || event.ports.length!==1)return;
+    window.removeEventListener("message",connect);
+    lessonDisplayPort=event.ports[0];
+    lessonDisplayPort.onmessage=({data})=>{
+      if(!playing||!data)return;
+      if(data.type==="status")return reportDisplayPage();
+      if(data.type==="controls" && typeof data.visible==="boolean"){
+        document.querySelector(".player footer").hidden=!data.visible;
+        document.body.classList.toggle("boardClean",!data.visible);
+        fit();return;
+      }
+      if(dialog.open)return;
+      if(data.type==="goto"&&Number.isInteger(data.page)&&data.page>=1&&data.page<=live.pages.length)
+        displayPage(data.page-1);
+      else if(["next","prev","reset"].includes(data.type))act(data.type);
+    };
+    reportDisplayPage();
+  });
 }

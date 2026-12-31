@@ -69,6 +69,26 @@ const names =
         cuts[col+1]-cuts[col], yCuts[row+1]-yCuts[row]);
     }
   }
+  for(const style of ["paper","coloring"]){
+    const ys=[0,261,516,758,1002,1254];
+    for(const [r,names] of labels.entries()){
+      const xs=r===1?[0,266,497,744,996,1254]:r===2?[0,256,481,760,986,1254]:
+        r===4?[0,247,496,729,990,1254]:[0,260,505,750,994,1254];
+      for(const [c,name] of names.split(" ").entries()){
+        art[style+"-"+name]=await extractCell("classroom-"+style,xs[c],ys[r],xs[c+1]-xs[c],ys[r+1]-ys[r]);
+      }
+    }
+  }
+  const sorting = "cow pig sheep horse chick dog cat mouse owl elephant banana strawberry carrot broccoli watermelon car train airplane sailboat fire-truck pencil crayon open-book backpack scissors".split(" ");
+  for (const style of styles) {
+    const ys = style==="sticker" ? [0,285,523,750,970,1254] : [0,280,535,774,1002,1254];
+    for (const [i,name] of sorting.entries()){
+      const row=Math.floor(i/5),col=i%5;
+      const xs=style==="paper"&&row===3?[0,259,491,752,975,1254]:
+        style==="paper"&&row===1?[0,264,497,740,978,1254]:[0,264,494,747,985,1254];
+      art[style+"-"+name]=await extractCell("sorting-"+style,xs[col],ys[row],xs[col+1]-xs[col],ys[row+1]-ys[row]);
+    }
+  }
   fs.writeFileSync(
     "collections.js",
     "const collectionArt=" + JSON.stringify(art) + ";\n",
@@ -102,7 +122,10 @@ async function extractCell(atlas, x, y, w, h) {
           q.push(t);
         }
     }
-    if (q.length > main.length) main = q;
+    // These atlases have clear gutters. Include detached raindrops,
+    // snowflakes, music notes and the individual children in line.
+    if(atlas.startsWith("classroom-") && q.length>60)main=main.concat(q);
+    else if (!atlas.startsWith("classroom-") && q.length > main.length) main = q;
   }
   let l = w,
     rgt = 0,

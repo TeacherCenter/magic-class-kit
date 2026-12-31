@@ -1,6 +1,6 @@
 // The Mac launcher uses the streamlined workspace. Keep the layout preference
 // in this browser, separate from projects, exports and undo history.
-let simpleStudio = ["127.0.0.1","localhost"].includes(location.hostname);
+let simpleStudio = !document.querySelector('meta[name="magic-kit-preview"]') && ["127.0.0.1","localhost"].includes(location.hostname);
 try {
   const pref=localStorage.getItem("mck.layout");
   if(pref) simpleStudio=pref==="studio";

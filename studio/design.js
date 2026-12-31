@@ -125,6 +125,7 @@ function groupPanel() {
   let list = selection();
   return panel(
     "Selection",
+    btn("motionSetup","WandSparkles","Animate in order…","outline") +
     btn("saveKit", "Heart", "Save activity", "outline") +
       "<h3>" +
       list.length +

@@ -2,6 +2,7 @@
 // photos, text, events and audio can be changed after inserting a page.
 const lessonTools=(()=>{
   const games=[
+    ["shareMat","Share equally","Grid2X2","Can we share equally?","","Take turns moving one picture at a time. Fill every space on each mat."],
     ["sort","Sorting","Layers","Where does it go?","Fruit | Apple, Pear, Peach\nVegetables | Pea, Corn, Carrot","Use 2–3 rows. Type a category, a vertical bar and up to four comma-separated cards."],
     ["order","Sequencing","ArrowRight","Put these in order","Seed\nSprout\nFlower","Enter 2–6 steps in the correct order."],
     ["memory","Memory pairs","Copy","Find the pairs","Sun\nMoon\nStar\nCloud","Enter 2–8 pairs. Use one label or two matching labels separated by |."],
@@ -147,6 +148,9 @@ const lessonTools=(()=>{
     const date=new Date();date.setDate(date.getDate()+7);
     const body='<div class="wkBuilder"><div class="wkFields"><label>Title<input id="lsTitle" maxlength="58" value="'+esc(title)+'"></label>'+
       (sample?'<label>Content<textarea id="lsRows" maxlength="2500" rows="6">'+esc(sample)+'</textarea></label>':"")+
+      (k==="shareMat"?'<div class="wkLine"><label>Mats<select id="matCount"><option>2</option><option selected>3</option><option>4</option></select></label>'+
+        '<label>On each mat<select id="matSize"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label></div>'+
+        '<label>What to share<select id="matAsset">'+[...new Set(["sticker-strawberry","sticker-apple","sticker-crayon","sticker-car","sticker-chick",...uploadKeys().reverse(),...Object.keys(collectionArt)])].map(a=>'<option value="'+esc(a)+'">'+esc(labelFor(a))+'</option>').join("")+'</select></label>':"")+
       (image?'<label>Picture<select id="lsPicture">'+iconOptions.map(key=>'<option value="'+esc(key)+'">'+esc(labelFor(key))+'</option>').join("")+'</select></label>':"")+
       (k==="countdown"?'<label>Event date<input id="lsDate" type="date" value="'+date.toLocaleDateString("sv-SE")+'"></label>':"")+
       info(hint)+(k==="attendance"||k==="pick"?info("Text here is part of the exported lesson. Use only labels you want to show on screen."):"")+
@@ -235,7 +239,27 @@ const lessonTools=(()=>{
       controls();
     }
     start();
-    if(k==="order"||k==="pattern"){
+    if(k==="shareMat"){
+      const mats=+$("#matCount").value,amount=+$("#matSize").value;
+      const asset=$("#matAsset").value, width=900/mats,targets=[];
+      put(gameText("Give each friend "+amount+".",50,75,860,40,28));
+      for(let i=0;i<mats;i++){
+        const cx=30+width*(i+.5);
+        card("",cx-width/2+8,134,width-16,205,i);
+        put(gamePicture("sticker-"+turnAnimals[i],cx-42,117,84,84));
+        for(let j=0;j<amount;j++){
+          const across=Math.min(2,amount), last=amount===3&&j===2;
+          const x=cx+(last||amount===1?0:j%across?41:-41),y=amount<3?264:j<2?229:299;
+          targets.push(card("",x-34,y-32,68,64,i,{capacity:1,labelColor:"#ffffff",radius:20,alt:"Space "+(j+1)+" for "+turnAnimals[i]}));
+        }
+      }
+      const total=amount*mats,cols=Math.min(total,8);
+      for(let i=0;i<total;i++){
+        const n=Math.min(cols,total-Math.floor(i/cols)*cols),x=480+(i%cols-(n-1)/2)*97;
+        put(gamePicture(asset,x-31,354+Math.floor(i/cols)*65,62,62,{...drop(targets[0]),otherTargets:targets.slice(1).map(a=>a.id)}));
+      }
+      card("Start over",365,488,230,44,-1,{boardAction:"return"});
+    }else if(k==="order"||k==="pattern"){
       range(k==="order"?2:3,6);ordered(rows);
     }else if(k==="sort" && $("#sortBy")?.value==="Pictures"){
       pictureSort(put,card,slots,drop,controls);

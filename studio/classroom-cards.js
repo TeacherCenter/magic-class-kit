@@ -29,6 +29,8 @@ const classroomCards = (() => {
       <label>Layout<select id="ccLayout"><option value="0">Auto grid</option>
       <option value="2">2 across</option><option value="3">3 across</option><option value="4">4 across</option>
       <option value="1">One column</option><option value="row">One row</option></select></label></div>
+      <div id="ccStyles" class="seriesRow">${["sticker","paper","coloring"].map(style=>
+        '<button type="button" data-style="'+style+'" aria-pressed="'+(style==="sticker")+'">'+img(src(style+"-"+(k==="feelings"?"happy":k==="weather"?"sunny":"arrival")))+artSeries[style]+'</button>').join("")}</div>
       ${k==="weather"?'<label class="wkCheck"><input type="checkbox" id="ccMulti"> Allow more than one weather choice</label>':""}
       <div class="spread"><b>Cards</b><small>Drag to reorder</small></div>
       <div class="ccList"></div>
@@ -56,6 +58,7 @@ const classroomCards = (() => {
     const action=(key,title,content)=>'<button type="button" data-cc="'+key+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+content+'</button>';
     function render(){
       bulk.open=false;
+      $("#ccStyles").hidden=mode.value==="words"||!rows.some(r=>Object.hasOwn(collectionArt,r.asset));
       root.querySelector('[data-cc="add"]').hidden=rows.length>=max;
       list.innerHTML=rows.map((r,i)=>`<div class="ccRow" data-index="${i}">
         ${action("move","Drag or use arrow keys to move card "+(i+1),'<span aria-hidden="true">⠿</span>')}
@@ -141,6 +144,15 @@ const classroomCards = (() => {
     }
     root.onclick=e=>{
       const b=e.target.closest("button"),row=b?.closest(".ccRow"),i=+row?.dataset.index;
+      if(b?.dataset.style){
+        for(const r of rows){
+          if(!Object.hasOwn(collectionArt,r.asset))continue;
+          const key=b.dataset.style+r.asset.slice(r.asset.indexOf("-"));
+          if(Object.hasOwn(collectionArt,key))r.asset=key;
+        }
+        for(const button of root.querySelectorAll("[data-style]"))button.setAttribute("aria-pressed",String(b===button));
+        render();refresh();return;
+      }
       switch(b?.dataset.cc){
         case "pick":return picker(row,rows[i]);
         case "add":rows.push({label:"",asset:"",color:colors[rows.length%colors.length]});break;

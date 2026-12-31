@@ -424,6 +424,8 @@ function inspector(o) {
   let body = `<div class="row">${src(o.asset) ? img(src(o.asset)) : icon(o.mask ? "Scaling" : shapes[o.shape] || "Type")}<strong>${esc(o.layerName || o.name)}</strong></div><hr>`;
   if (right === "Interact") {
     if(simpleStudio) body+=btn("previewMode","Play","Try it","primary");
+    if(simpleStudio && !o.widget && !o.school && !o.scratch && !o.zone && !o.site)
+      body+=btn("tapSetup","MousePointerClick","Tap to reveal or animate…","outline");
     const advancedStart=body.length;
     body += btn("linkMap", "MousePointerClick", "Page connections", "outline");
     if (o.widget === "unlock")
@@ -623,6 +625,86 @@ function render() {
     (selected() && node(selected()));
   el?.focus({ preventScroll: true });
 }
+// The iPad preview keeps its canvas attached during ordinary editor taps.
+const touchPreview = !!document.querySelector('meta[name="magic-kit-preview"]') &&
+  matchMedia("(pointer: coarse)").matches;
+let drawnEditorPage;
+function revealPageThumbnail() {
+  const card = $(".page.active");
+  if (!card) return;
+  if (!touchPreview) {
+    card.scrollIntoView({ block: "nearest", inline: "nearest" });
+    return;
+  }
+  // Only scroll the thumbnail strip, not the whole browser viewport.
+  const strip = card.parentElement;
+  const view = strip.getBoundingClientRect(), tab = card.getBoundingClientRect();
+  if (tab.left < view.left) strip.scrollLeft += tab.left - view.left;
+  else if (tab.right > view.right) strip.scrollLeft += tab.right - view.right;
+}
+function patchTouchScene(current, next) {
+  const before = [...current.children].filter((n) => n.matches(".obj"));
+  const after = [...next.children].filter((n) => n.matches(".obj"));
+  next.style.transform = current.style.transform;
+  // When artwork, order or background changes, render the new scene normally.
+  // Cosmetic selection and tool changes don't need to detach the images at all.
+  if (current.style.cssText !== next.style.cssText ||
+      before.length !== after.length ||
+      !before.every((n, i) => n.dataset.id === after[i].dataset.id &&
+        n.firstElementChild?.isEqualNode(after[i].firstElementChild))) {
+    current.replaceWith(next);
+    return;
+  }
+  current.setAttribute("aria-label", next.getAttribute("aria-label"));
+  for (const [i, node] of before.entries()) {
+    const updated = after[i];
+    for (const { name } of [...node.attributes])
+      if (!updated.hasAttribute(name)) node.removeAttribute(name);
+    for (const { name, value } of [...updated.attributes])
+      if (node.getAttribute(name) !== value) node.setAttribute(name, value);
+    const oldHandles = [...node.children].slice(1);
+    const newHandles = [...updated.children].slice(1);
+    if (oldHandles.length !== newHandles.length ||
+        !oldHandles.every((handle, j) => handle.isEqualNode(newHandles[j]))) {
+      oldHandles.forEach((handle) => handle.remove());
+      node.append(...newHandles);
+    }
+  }
+  for (const child of [...current.children])
+    if (!child.matches(".obj")) child.remove();
+  current.append(...[...next.children].filter((n) => !n.matches(".obj")));
+}
+function touchEditorMarkup(html, pageKey) {
+  const section = main.querySelector(":scope > section");
+  const area = section?.querySelector(":scope > .area");
+  if (!touchPreview || !area || !pageKey || drawnEditorPage !== pageKey) {
+    main.innerHTML = html;
+    drawnEditorPage = touchPreview ? pageKey : undefined;
+    return null;
+  }
+  const scroll = [area.scrollLeft, area.scrollTop];
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const updated = template.content.querySelector("section");
+  const nextArea = updated.querySelector(".area");
+  patchTouchScene(area.querySelector("article"), nextArea.querySelector("article"));
+  // Replace tool controls and panels in place, leaving the canvas attached.
+  for (const n of [...section.children]) if (n !== area) n.remove();
+  for (const n of [...updated.children]) {
+    if (n === nextArea) continue;
+    if (n.compareDocumentPosition(nextArea) & Node.DOCUMENT_POSITION_FOLLOWING)
+      section.insertBefore(n, area);
+    else section.append(n);
+  }
+  for (const n of [...main.children]) if (n !== section) n.remove();
+  for (const n of [...template.content.children]) {
+    if (n === updated) continue;
+    if (n.compareDocumentPosition(updated) & Node.DOCUMENT_POSITION_FOLLOWING)
+      main.insertBefore(n, section);
+    else main.append(n);
+  }
+  return scroll;
+}
 function draw() {
   document.body.classList.toggle("studio",simpleStudio);
   clearSequencePreview();
@@ -641,6 +723,7 @@ function draw() {
   toggle.firstChild.setAttribute("aria-pressed", String(!preview));
   toggle.lastChild.setAttribute("aria-pressed", String(preview));
   if (preview) {
+    drawnEditorPage=undefined;
     main.className = "previewing";
     $(".workspaceTools").inert = true;
     document
@@ -655,7 +738,7 @@ function draw() {
     document
       .querySelectorAll(".page")
       .forEach((n, i) => n.classList.toggle("active", i === idx));
-    $(".page.active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    revealPageThumbnail();
     fit();
     return;
   }
@@ -679,14 +762,14 @@ function draw() {
   let area =
     '<div class="area"><div class="frame">' + scene(page()) + "</div></div>";
   main.className = playing ? "player" : "";
+  let retainedScroll;
   if (playing) {
+    drawnEditorPage=undefined;
     main.innerHTML =
       area +
       "<footer>" +
       btn("prev", "ChevronLeft", "", "", "Previous page", !idx) +
-      (idx + 1) +
-      " / " +
-      live.pages.length +
+      lessonNavigation() +
       btn(
         "next",
         "ChevronRight",
@@ -696,6 +779,7 @@ function draw() {
         idx === live.pages.length - 1,
       ) +
       (simpleStudio && lesson && !sharedActivity ? btn("tool:pen","PenLine","Pen")+btn("tool:cover","SquareDashed","Cover")+btn("tool:fold","Ellipsis","Tools") : "")+
+      turnControls() +
       btn("reset", "RotateCcw", simpleStudio?"Reset":"Reset page") +
       btn("full", "Maximize", "Full screen") + soundMuteButton() + (lessonTools.trial?"":savedLessons.controls()) +
       (sharedActivity ? "" : btn("exit", "X", lessonTools.trial?"Back to builder":savedLessons.active ? "Save & exit" : fromProjects ? "Projects" : "Edit")) +
@@ -707,7 +791,7 @@ function draw() {
             btn(
               "tab:" + k,
               ["Settings2", "WandSparkles", "MousePointerClick"][i],
-              k,
+              simpleStudio && k==="Design" ? (o.text!=null?"Edit text":o.shape?"Edit shape":src(o.asset)?"Edit picture":"Edit object") : k,
               right === k ? "active" : "",
             ),
           )
@@ -731,7 +815,7 @@ function draw() {
         btn("applyCrop", "Check", "Apply crop", "primary");
     main.classList.toggle("cropping", !!cropping);
     const strip = [...document.querySelectorAll(".pageStrip .page")];
-    main.innerHTML =
+    retainedScroll = touchEditorMarkup(
       "<nav>" +
       (simpleStudio ? studioNav() : Object.entries(tabs)
         .map(([k, i]) => btn(k, i, k, left === k ? "active" : ""))
@@ -755,7 +839,8 @@ function draw() {
       '<div class="pageStrip"></div>' +
       btn("addPage", "Plus", "", "outline", "Add page") +
       "</footer></section>" +
-      inspector(o);
+      inspector(o),
+      (bgDraft || cropping || drawing || picking || editingPath) ? null : project.id + "/" + idx);
     fillStrip(strip);
     if (cropping)
       document
@@ -777,11 +862,12 @@ function draw() {
     }
     if ($(".left")) $(".left").scrollTop = ls;
     workspaceLayout();
-    $(".page.active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    revealPageThumbnail();
   }
   if (bgDraft) showBgEditor();
   if (picking && !playing) connectionUI();
   fit();
+  if(retainedScroll) $(".area").scrollTo(...retainedScroll);
   initTiles();
   initHoverTiles();
 }
@@ -884,6 +970,7 @@ function playPage(prior, resuming=false) {
   render();
   for (let o of page().items) if (o.scratch) coverScratch(o);
   mountLesson();
+  reportDisplayPage();
   if (prior) pageTransition(prior);
   savedLessons.mark();
   if(resuming) return;
@@ -904,6 +991,7 @@ function act(key) {
     if (k === "cancelConnect") finishConnection();
     return;
   }
+  if(teachingAction(k,v))return;
   if(!playing && k==="tryDraft")return lessonTools.tryDraft();
   if(!playing && studioActions(k,v))return;
   if(!playing && (k==="Create"||k==="make"))return workshop.route(k==="Create"?"design":v);
@@ -1004,6 +1092,9 @@ function act(key) {
       break;
     case "protectedPlayer":
       protectedPlayer();
+      break;
+    case "boardFile":
+      savePlayer(true);
       break;
     case "playFile":
       savePlayer();

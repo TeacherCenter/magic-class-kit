@@ -1,0 +1,21 @@
+/* Preview-only styling. The exported player and the Mac editor keep their own styles. */
+@media (pointer: coarse) {
+  body { -webkit-tap-highlight-color: transparent; }
+  :is(button, a, summary) { touch-action: manipulation; }
+  /* Avoid Safari's automatic viewport zoom when text fields get focus. */
+  :is(textarea, select,
+      input:not([type]), input:is([type="text"], [type="search"], [type="url"], [type="number"])) {
+    font-size: max(16px, 1em);
+  }
+  header #mode button,
+  section .workspaceTools > button,
+  aside .builderPanel button,
+  nav button {
+    min-height: 40px;
+  }
+  .area .handle::before {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+}

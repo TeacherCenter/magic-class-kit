@@ -118,6 +118,7 @@ function projects(cfg, previous = {}, getID = driveID) {
 // Only include tracked application paths. Never pass the user's index or local
 // project folders to git add, and never push the current branch automatically.
 function allowed(name) {
+  if (/^ipad-preview\/(?:README\.md|build\.cjs|icon\.png|install\.js|manifest\.webmanifest|smoke\.cjs|sw\.template\.js|touch\.css)$/.test(name)) return true;
   if (['.gitignore','README.md','Magic Class Kit.html','manifest.json','background.js','package.json','package-lock.json'].includes(name)) return true;
   return /^(studio|icons|builder|popup|content|docs|tools)\/[\w .\/-]+\.(?:js|cjs|css|html|sh|md|applescript|txt)$/.test(name) &&
     !/(^|\/)(?:\.|backups\/|node_modules\/|Saved work|Daily copies)/i.test(name) ||

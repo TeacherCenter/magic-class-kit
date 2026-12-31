@@ -1,0 +1,71 @@
+const {chromium}=require("playwright-core"),assert=require("node:assert/strict"),path=require("node:path");
+(async()=>{
+ const b=await chromium.launch({channel:"chrome"});
+ try{
+ const p=await b.newPage({viewport:{width:1360,height:830}});
+ const errors=[];
+ p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+ p.setDefaultTimeout(5000);
+ const q=s=>p.locator(s),click=key=>q('[data-act="'+key+'"]:visible').first().click(),v=code=>p.evaluate(code);
+ const shot=async name=>{if(process.env.KIT_SHOTS)await p.screenshot({path:path.join(process.env.KIT_SHOTS,name+".png")})};
+ await p.route('http://127.0.0.1:49371/**',r=>r.request().resourceType()==='document'?r.fulfill({path:path.resolve('../Magic Class Kit.html'),contentType:"text/html"}):r.fulfill({status:404}));
+ await p.goto("http://127.0.0.1:49371/");
+ await q("#desk").waitFor();await shot("start");
+ await click("dismiss");
+ await click("classShelf");
+ for(const [id,style] of [["weather","paper"],["feelings","coloring"],["schedule","paper"]]){
+   await click("make:"+id);
+   await q('#ccStyles [data-style="'+style+'"]').click();
+   await shot(id+"-builder");
+   await click("tryDraft");
+   assert(await p.evaluate(s=>page().items.filter(o=>o.cardPicture).every(o=>o.asset.startsWith(s+"-")),style));
+   await shot(id);await click("exit");await click("dismiss");
+ }
+ await click("tab:Animate");await click("motionSetup");
+ await q('[data-seq="1"]').click();await q("#motionStart").selectOption("On tap");await p.waitForTimeout(560);await shot("motion");
+ await click("sequenceApply");
+ assert(await v('selected().tapPlay&&!selected().auto&&tracks(selected()).length===2'));
+ await click("tab:Interact");await click("tapSetup");await click("tapChoose:Reveal");
+ await q(".area .canConnect").first().click();await click("ruleSave");
+ assert(await v('rulesOf(selected()).at(-1).action==="Reveal"'));
+ await v('selectMany(page().items.filter(a=>a.asset&&a.asset.includes("apple")).slice(0,3));render()');
+ await click("motionSetup");await q("#motionGap").selectOption("700");await click("sequenceApply");
+ assert.deepEqual(await v("selection().map(o=>o.startDelay).sort((a,b)=>a-b)"),[0,700,1400]);
+ await click("Activities");await click("make:games");await click("make:shareMat");await shot("mat-builder");
+ await click("make:apply");await click("play");await click("turnSetup");await q("#turnGoal").selectOption("5");
+ await shot("turns");await click("turnStart");
+ const pieces=q(".area .obj.grab");
+ assert.equal(await pieces.count(),6);
+ const target=await pieces.first().evaluate(el=>find(el.dataset.id).otherTargets.at(-1));
+ await pieces.first().dragTo(q('.area [data-id="'+target+'"]'),{force:true});
+ assert(await v('page().items.some(o=>o.placed)'));
+ await click("turnPoint");await click("turnNext");await shot("mat");
+ await click("teachPages");await click("teachJump:0");
+ assert(await v('idx===0 && lesson.turns.step===1'));
+ await click("next");await click("saved:save");await q("nav").waitFor();await p.reload();
+ await q(".continueCard").waitFor();await click(await q('.continueCard button').getAttribute('data-act'));
+ await q('#room [data-act^="saved:run/"]').click();await q('#rmSaved').waitFor();
+ assert(await v('lesson.turns.points===1 && lesson.turns.step===1 && page().items.some(o=>o.placed)'));
+ await click("exit");await q("nav").waitFor();
+ await click("exportOptions");
+ const [download]=await Promise.all([p.waitForEvent("download"),click("boardFile")]);
+ assert(download.suggestedFilename().endsWith(".board.html"));
+ const html=require("node:fs").readFileSync(await download.path(),"utf8");
+ const host=await b.newPage();
+ host.setDefaultTimeout(9000);
+ host.on('pageerror',e=>errors.push(e.message));
+ await host.route("https://test.invalid/**",r=>r.fulfill({contentType:"text/html",body:r.request().url().endsWith("board")?html:'<iframe width="900" height="570" src="/board"></iframe>'}));
+ await host.goto("https://test.invalid/");
+ await host.evaluate(()=>{
+   const channel=new MessageChannel();window.port=channel.port1;
+   port.onmessage=e=>window.result=e.data;
+   document.querySelector("iframe").contentWindow.postMessage({type:"magic-class-kit.connect",version:1},"*",[channel.port2]);
+ });
+ await host.waitForFunction(()=>window.result?.total===2);
+ await host.evaluate(()=>{port.postMessage({type:"goto",page:2});port.postMessage({type:"controls",visible:false})});
+ await host.waitForFunction(()=>result.page===2);
+ assert.equal(await host.frameLocator("iframe").locator("footer").isVisible(),false);
+ assert.deepEqual(await host.evaluate(()=>result),{type:"page",page:2,total:2});
+ assert.deepEqual(errors,[]);
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

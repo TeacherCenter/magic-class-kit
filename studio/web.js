@@ -6,7 +6,7 @@ let videoQuery = "",
   linkDraft = "";
 let macVideo = null, rememberedVideo = false, videoSettingsOpen = false,
   videoReplacing = false, videoBusy = false;
-const inMacVideo = () => location.protocol === "http:" && location.hostname === "127.0.0.1";
+const inMacVideo = () => !document.querySelector('meta[name="magic-kit-preview"]') && location.protocol === "http:" && location.hostname === "127.0.0.1";
 const hasVideoKey = () => rememberedVideo || Boolean(videoKey);
 function redrawVideo() {
   if (left === "YouTube" && !playing) render();

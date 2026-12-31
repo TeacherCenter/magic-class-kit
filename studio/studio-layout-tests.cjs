@@ -58,7 +58,7 @@ const {chromium}=require("playwright-core"),assert=require("node:assert/strict")
  for(const key of ["games","class"]){
    await click(key==="games"?"Activities":"classShelf");
    const items=await v('lessonTools.catalog("'+key+'").map(a=>a[0])');
-   assert.equal(items.length,key==="games"?17:14);
+   assert.equal(items.length,key==="games"?18:14);
    for(const id of items){
      if(key==="games")await click("make:games");
      await click("make:"+id);

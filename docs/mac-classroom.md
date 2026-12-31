@@ -11,16 +11,24 @@ The Mac app opens in **My projects**. Select a thumbnail to edit, use **Present*
 | Elements | Graphics, frames, shapes, recently used pictures and illustrated collections |
 | Text | Headings and text boxes. Double-click text on the canvas to edit. |
 | Media | Images, uploads, sounds, fonts, YouTube and embeds |
-| Activities | Picture games, movable pieces, saved activities and **More activities** for the 17 builders |
+| Activities | Picture games, movable pieces, saved activities and **More activities** for the 18 builders |
 | Class tools | Calendar, weather, schedules, attendance, centers and other classroom pages |
 
-Select an object for **Design**, **Animate** and **Interact**. In Interact, expand **Rules, picture changes & connections** for advanced actions. The canvas strip includes guides, zoom, focus and timeline. **Layers** and **Pages** are below it. Press **/** on the canvas to find a tool.
+Select an object for **Edit picture** (or the matching text, shape or object control), **Animate** and **Interact**. In Interact, expand **Rules, picture changes & connections** for advanced actions. The canvas strip includes guides, zoom, focus and timeline. **Layers** and **Pages** are below it. Press **/** on the canvas to find a tool.
 
 In **Activities → More activities → Sorting**, choose pictures or words. Click a picture to replace it, search your library or remove it. The plus button adds a piece. Try the board with **Try it** before adding it. **Back to builder** keeps the draft and discards practice moves.
 
 In a presentation, use **Tools** for the timer, highlighter, spotlight, eraser and other teaching controls. **Save & exit** keeps the board. **Edit** leaves an ordinary presentation without saving the board.
 
 To switch layouts, use **… → Use expanded workspace** in the editor or the layout button at the bottom of Projects. The standalone HTML starts in the expanded layout. The Mac launcher starts in the simplified layout. Each browser profile remembers its own choice.
+
+## Teaching a small group
+
+- **Activities → More activities → Share equally** makes a page with two to four animal mats. Choose one to four spaces per mat and a picture to distribute. Children can drag any loose piece to any empty space. Try it, then add it to your lesson and edit the pieces as needed.
+- In **Present → Turns**, choose two to eight players. Each seat gets an animal picture. Use **Next turn** to pass the turn. For a shared goal, choose a point total and press **+** to award one group point. Tap the animal to undo a point, go back a turn or end turns. There are no student records. In the Mac app, **Save & exit** keeps the current turn and points with the board.
+- Tap the page counter between the arrows to jump straight to another page. **Reset** resets the current page while keeping the group turn. Start a fresh presentation to reset the session.
+- To try a pair of effects, select a picture, shape or text and open **Animate → Motion sequences**. Choose a start trigger and preview it. Applying a sequence replaces the selected motion tracks and path. **Undo** restores them. For multiple objects, Shift-click the pieces and choose **Selection → Animate in order**. Choose left to right, top to bottom or layer order and set the time between starts.
+- To make a picture reveal another object, select the first picture, open **Interact → Tap to reveal or animate**, choose **Reveal**, select the second object and save the interaction. Try it in Preview.
 
 ## Picture cards
 
@@ -32,7 +40,7 @@ Choose **Class tools** and open Weather, Visual schedule, Feelings, First / Then
 - **Try it** lets you practice before adding a page. **Back to builder** discards practice taps. **Add to lesson** creates editable pieces. Previously saved pages retain their original content.
 - Weather starts with a single selection. Turn on **Allow more than one weather choice** to mark conditions such as sunny and windy together.
 
-The illustrations are also in **Elements → Graphics → Stickers**.
+For illustrated cards, select **Stickers**, **Paper cut** or **Coloring** above the card list to switch all matching illustrations together. Uploaded pictures stay as they are. Find individual pictures under **Elements → Graphics**. The three collections each have 67 subjects, including 25 classroom pictures and 25 sorting pictures.
 
 ## Saved lessons on Mac
 
@@ -59,3 +67,12 @@ Student folders, assigned boards, observations, individual reports and protected
 Open **Media → YouTube → Search inside the editor**. Enter your existing YouTube Data API v3 key, leave **Remember on this Mac** checked, and choose **Connect**. The app checks the connection before saving the key in macOS Keychain, then reconnects when you reopen Magic Class Kit. Use **Test connection**, **Replace key**, or **Disconnect** from the same panel.
 
 The remembered key stays on this Mac and is not included in lessons, exports, or backups. The browser and iPad versions still use a tab-only key; pasting a video link never requires a key. A website-referrer-only key may not work with Mac Keychain mode because requests are made by the local Mac app rather than the browser. If Google rejects that key, leave **Remember on this Mac** unchecked to keep the existing browser-only connection.
+
+
+## Playing on another display
+
+For ordinary browser playback, export **Playable activity · HTML**. For a compatible host that supplies its own navigation, use **Whiteboard lesson · HTML**. Both are self-contained players with the current lesson, including hidden content and media. Neither includes the teacher’s library or turn session. Videos and external sites may require a connection. Use the separate access-code export for protected playback.
+
+The whiteboard format opens alone as a player. Inside an iframe it can accept navigation through a MessageChannel. No hosting, remote control or account is enabled automatically. See [display integration](display-integration.md).
+
+See the [iPad preview guide](../ipad-preview/README.md) for the separate, locally stored tablet edition.

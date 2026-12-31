@@ -3410,3 +3410,28 @@ body.studio{--p:#6742d9;background:#f1f1f7;color:#282541}
 .classCards details summary{cursor:pointer;color:#5537b4;font-weight:600}
 .classCards details[open] label{margin:10px 0}
 .classCards details small{display:block}
+
+/* Authoring sequences and small-group presentation */
+.teachDialog{width:min(490px,80vw);gap:14px}
+.teachDialog h2,.teachDialog p{margin:0}
+.teachDialog p{line-height:1.45;color:#56506b}
+.teachDialog label{display:grid;gap:6px;font-weight:650}
+.teachDialog select{width:100%;background:white;border:1px solid #d9d5ea;border-radius:9px;padding:10px}
+#turnSeats,.sequenceChoices,.lessonJump{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#turnSeats{grid-template-columns:repeat(auto-fit,minmax(86px,1fr))}
+#turnSeats div{display:grid;text-align:center;padding:8px;background:#f5f4fb;border-radius:12px}
+#turnSeats .currentSeat{background:#e6fbef;box-shadow:inset 0 0 0 2px #35836a}
+#turnSeats img{width:100%;height:76px;object-fit:contain}
+#turnStrip{display:flex;border-radius:14px;align-items:center;background:#423760}
+#turnStrip img{height:36px;width:36px;object-fit:contain}
+.player footer #turnStrip button{padding:4px 10px;min-height:42px}
+#turnStrip [data-act=turnNext]{background:#6b46db}
+.sequenceChoices button,.lessonJump button{border:1px solid #e3def1;background:#faf9ff;white-space:normal;padding:12px;justify-content:flex-start;overflow-wrap:anywhere}
+.sequenceChoices [aria-pressed=true],.lessonJump [aria-current=true]{background:#eee8ff;color:#4b2ba4;border-color:#7855d5}
+.lessonJump span{background:white;padding:6px 9px;border-radius:8px}
+.motionSample{display:flex;gap:8px;align-items:center;justify-content:center;overflow:hidden;min-height:112px;background:#f6f5fc;border-radius:14px}
+.motionSample div{min-width:0;overflow-wrap:anywhere;max-width:110px;font-weight:700}
+.motionSample img{width:100%;height:95px;object-fit:contain}
+@media(max-width:780px){.player footer{max-height:35vh;overflow:auto}.sequenceChoices,.lessonJump{grid-template-columns:1fr}}
+@media(pointer:coarse){.player footer button,.ccRow button,.bar button{min-height:44px}.ccRow button{min-width:36px}}
+.boardClean .player footer{display:none!important}

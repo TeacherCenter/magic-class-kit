@@ -65,6 +65,7 @@ fs.writeFileSync(
         read("deck.js") + ";\n" +
         read("games.js") +
         ";\n" +
+        read("teaching.js") + ";\n" +
         read("studio-layout.js") + ";\n" + read("studio.js") +
         "</script>",
     ),

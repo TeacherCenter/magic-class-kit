@@ -168,6 +168,8 @@ function projects() {
     const starters=$("#startShelf");
     const more=document.createElement("details");
     more.innerHTML="<summary>Quick starts</summary>";
+    try{more.open=library.projects.length<=1 && !localStorage.getItem("mck.quickStartsClosed");}catch{}
+    more.ontoggle=()=>{try{localStorage.setItem("mck.quickStartsClosed",more.open?"":"1");}catch{}};
     starters.before(more);more.append(starters);
     savedLessons.latest($("#continueSlot"));
   }

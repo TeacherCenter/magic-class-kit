@@ -38,7 +38,10 @@ const { chromium } = require("playwright-core"),
     assert.equal(await q(".topicGrid button:visible").count(), 1);
     await choose("Farm");
     await q("#search").fill("cow");
-    await ok('localResults().includes("clip-cow")&&localResults().length<5');
+    // Farm now includes all three illustrated versions as well as the original clips.
+    assert.deepEqual((await v("localResults()")).sort(), [
+      "clip-cow", "clip-cow-face", "clip-ox", "coloring-cow", "paper-cow", "sticker-cow"
+    ]);
     await c("fav:clip-cow");
     await q("#collection").selectOption("favorites");
     await c("browseTopics");

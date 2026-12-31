@@ -480,7 +480,7 @@ function motionPanel(o) {
   }
   let { rows, total } = arrange(tracks(o));
   trackIndex = clamp(trackIndex, 0, Math.max(0, rows.length - 1));
-  let s =
+  let s = btn("motionSetup","WandSparkles","Motion sequences…","outline") +
     '<div class="fxHeader spread"><h3>Add an effect</h3>' +
     btn(
       "tileToggle",
