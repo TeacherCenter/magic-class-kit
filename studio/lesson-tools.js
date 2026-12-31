@@ -50,7 +50,7 @@ const lessonTools=(()=>{
       (sample?'<label>Content<textarea id="lsRows" maxlength="2500" rows="6">'+esc(sample)+'</textarea></label>':"")+
       (image?'<label>Picture<select id="lsPicture">'+iconOptions.map(key=>'<option value="'+esc(key)+'">'+esc(labelFor(key))+'</option>').join("")+'</select></label>':"")+
       (k==="countdown"?'<label>Event date<input id="lsDate" type="date" value="'+date.toLocaleDateString("sv-SE")+'"></label>':"")+
-      info(hint)+(k==="attendance"||k==="pick"?info("Text here is part of the exported lesson. Keep student records in Classroom."):"")+
+      info(hint)+(k==="attendance"||k==="pick"?info("Text here is part of the exported lesson. Use only labels you want to show on screen."):"")+
       '<div class="wkLine"><label>Background<input id="lsBg" type="color" value="#f7f4ff"></label><label>Accent<input id="lsAccent" type="color" value="#5434a3"></label></div>'+
       (["order","sort","spell","pattern","letters","phonics","puzzle"].includes(k)?'<label class="wkCheck"><input id="lsCheck" type="checkbox"> Wait for Check answers</label>':"")+
       '</div><div class="wkPreview"></div></div>';
@@ -319,7 +319,6 @@ const lessonTools=(()=>{
         o.up=true;redraw(o);
         if(open.length){
           const first=open[0],ok=first.pair===o.pair;
-          teacherRoom.record(first,ok,"pair-"+first.pair);
           if(ok) {
             first.matched=o.matched=true;redraw(first);redraw(o);ding();
             if(cards.every(a=>a.matched))celebrate();

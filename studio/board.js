@@ -23,7 +23,7 @@ function stepPicture(o) {
   if (!o?.sequence?.length) return;
   o.step=((o.step||0)+1)%(o.sequence.length+1);
   redraw(o,{keepMotion:true});
-  teacherRoom.mark();
+  savedLessons.mark();
 }
 function limitMove(o,orig) {
   if(o.dragAxis==="x") o.y=orig.y;
@@ -99,7 +99,6 @@ function checkBoard() {
     const ok=eligible(a).some(t=>t.id===a.placed);
     if(ok) total++;
     if(!a.checked&&a.placed) {
-      teacherRoom.record(a,ok);
       if(ok) acceptPiece(a,find(a.placed));
       else { fireRules(a,"Missed drop");show(find(a.missReveal)); }
       a.checked=true;
@@ -144,7 +143,7 @@ function mixList(items) {
 function boardAction(k) {
   if(k==="check") return checkBoard();
   if(!["return","shuffle"].includes(k)) return;
-  const design=(teacherRoom.pack?.project||project).pages[idx];
+  const design=(savedLessons.pack?.project||project).pages[idx];
   const source=design.items.filter(o=>o.drag);
   const slots=k==="shuffle"?mixList(source):source;
   page().items=page().items.filter(a=>!a.spawn);

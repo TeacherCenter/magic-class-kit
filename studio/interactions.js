@@ -231,7 +231,7 @@ function unlockPiece(o) {
     if (!playing || !root.isConnected || node(o) !== root || find(o.id) !== o || o.hidden)
       return;
     openedLocks.add(o);
-    teacherRoom.mark();
+    savedLessons.mark();
     // Preserve the SVG and any longer tap motion targeting it.
     root.querySelector(".unlockArt")?.setAttribute("data-lock-state", "open");
     shackleMotion?.cancel();
@@ -766,11 +766,9 @@ function finishDrop(o, orig, e) {
   if(o.waitCheck&&targets.length) return pendingDrop(o,orig,e);
   if (t) {
     if(!placeBoardPiece(o,t,orig)) return;
-    teacherRoom.record(o,true);
     acceptPiece(o,t);
     if(!node(o)) return;
   } else if (targets.length) {
-    teacherRoom.record(o,false);
     if(!o.back) delete o.placed;
     fireRules(o, "Missed drop");
     if (o.missChime) ding();
