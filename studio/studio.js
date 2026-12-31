@@ -34,8 +34,8 @@ let drawing = false,
   project,
   idx = 0,
   sel,
-  left = "Images",
-  right = "Interact",
+  left = simpleStudio?"":"Images",
+  right = simpleStudio?"":"Interact",
   previewOrigin = null,
   playing = false,
   live,
@@ -210,9 +210,9 @@ function openProject(p) {
   limit = 16;
   extra = [];
   magnification = 1;
-  left = "Images";
+  left = simpleStudio?"":"Images";
   search = "";
-  right = "Interact";
+  right = simpleStudio?"":"Interact";
   if (!library.projects.includes(p)) library.projects.push(p);
   project = p;
   library.desks[p.id] ??= {
@@ -234,7 +234,7 @@ function src(k) {
   if (Object.hasOwn(collectionArt, k)) return collectionArt[k];
   if (Object.hasOwn(clipart, k)) return clipUrl(k);
   if (Object.hasOwn(artwork, k)) return artwork[k];
-  const url = teacherRoom.pack?.assets[k]?.url || library.assets[k]?.url || "";
+  const url = savedLessons.pack?.assets[k]?.url || library.assets[k]?.url || "";
   return url.length < 20000 ? url : shortUrl(k, url);
 }
 // Large pictures are shown through a short address, so redrawing the editor
@@ -329,7 +329,7 @@ const thumb = (p, w) =>
   `<div class="frame" style="height:${Math.min(w * 0.7, (w * H(p)) / W(p))}px;width:${Math.min(w, (w * 0.7 * W(p)) / H(p))}px">${scene(p, Math.min(w / W(p), (w * 0.7) / H(p)), true)}</div>`;
 const tabs = {
   Projects: "FolderOpen",
-  ...(teacherRoom.enabled() ? { Classroom:"Home", Create:"WandSparkles" } : {}),
+  ...(savedLessons.enabled() ? { Lessons:"FolderOpen", Create:"WandSparkles" } : {}),
   Images: "Images",
   Elements: "Shapes",
   Graphics: "Palette",
@@ -343,9 +343,10 @@ const tabs = {
   Layers: "Layers",
 };
 function panel(title, content, side = "left") {
-  return `<aside class="stack ${side}"><div class="spread"><h2>${title}</h2>${btn("close" + side, "X", "", "", "Close panel")}</div>${content}</aside>`;
+  return `<aside class="stack ${side}"><div class="spread"><h2>${title}</h2>${btn("close" + side, "X", "", "", "Close panel")}</div>${simpleStudio&&side==="left"?studioBack():""}${content}</aside>`;
 }
 function sidebar() {
+  if(simpleStudio && ["designShelf","mediaShelf","classShelf"].includes(left))return studioShelf();
   if (left === "Graphics") return graphicsPanel();
   if (left === "Frames") return framesPanel();
   if (left === "Embed" || left === "YouTube") return linkPanel();
@@ -421,6 +422,8 @@ function inspector(o) {
     );
   let body = `<div class="row">${src(o.asset) ? img(src(o.asset)) : icon(o.mask ? "Scaling" : shapes[o.shape] || "Type")}<strong>${esc(o.layerName || o.name)}</strong></div><hr>`;
   if (right === "Interact") {
+    if(simpleStudio) body+=btn("previewMode","Play","Try it","primary");
+    const advancedStart=body.length;
     body += btn("linkMap", "MousePointerClick", "Page connections", "outline");
     if (o.widget === "unlock")
       return panel(
@@ -429,10 +432,12 @@ function inspector(o) {
     if (canChangePicture(o)) body += changePictureControls(o);
     if (o.zone !== "drop" && !o.scratch && !o.site) body += rulePanel(o);
     if (o.widget || o.zone || o.scratch) body += widgetControls(o);
-    if (!o.zone && !o.scratch) body += check("drag", "Draggable", o);
+    const advanced = simpleStudio && !o.widget && !o.zone && !o.scratch && !o.site ? body.slice(advancedStart) : "";
+    if(advanced)body=body.slice(0,advancedStart);
+    if (!o.zone && !o.scratch) body += check("drag", simpleStudio?"Drag this piece":"Draggable", o);
     if (o.drag) {
       body +=
-        "<h3>Drop target</h3>" +
+        (simpleStudio?"<h3>Drop it on</h3>":"<h3>Drop target</h3>") +
         targets("target", o, "Anywhere • free movement") +
         btn(
           "choose",
@@ -456,6 +461,7 @@ function inspector(o) {
           check("missShake", "Shake on miss", o) +
           targets("missReveal", o, "Reveal a hint…") + "</div></details>";
     }
+    if(advanced)body+='<details class="dropChoices"><summary>Rules, picture changes & connections</summary><div class="stack">'+advanced+'</div></details>';
     if (!o.scratch && o.zone !== "drop") {
       body +=
         "<hr><h3>When clicked</h3>" +
@@ -617,6 +623,7 @@ function render() {
   el?.focus({ preventScroll: true });
 }
 function draw() {
+  document.body.classList.toggle("studio",simpleStudio);
   clearSequencePreview();
   if (writing) finishWriting();
   if (!playing && !selected()) extra = [];
@@ -637,7 +644,7 @@ function draw() {
     $(".workspaceTools").inert = true;
     document
       .querySelectorAll(
-        "nav,aside,header > :not(#mode),section footer [data-act=addPage],section footer [data-act=pageOverview]",
+        "nav,aside,header > :not(#mode),section footer [data-act=Layers],section footer [data-act=addPage],section footer [data-act=pageOverview]",
       )
       .forEach((n) => (n.inert = true));
     $(".area .frame").innerHTML = scene(page());
@@ -662,7 +669,11 @@ function draw() {
     head.querySelectorAll("[inert]").forEach((n) => (n.inert = false));
   } else {
     head.innerHTML = `<strong class="center">${icon("Sparkles")}<span>Magic Class Kit</span></strong>${btn("Projects", "FolderOpen", "File")}${btn("findTools", "Search", "", "", "Find a tool (/)")}${btn("undo", "Undo2", "", "", "Undo", !historyStack.length)}${btn("redo", "Redo2", "", "", "Redo", !future.length)}<input id="title" value="${esc(project.name)}" aria-label="Project name"><small id="status" role="status">${saveLabel}</small>${btn("exportOptions", "Download", "Export")}${btn("sendLesson", "Upload", "Send lesson", "", "Send an editable lesson copy")}${btn("play", "Play", "Present", "white")}`;
-    head.insertBefore(toggle, head.querySelector("[data-act=exportOptions]"));
+    if(simpleStudio){
+      head.querySelector('[data-act="Projects"]').remove();
+      head.querySelector('[data-act="sendLesson"]').outerHTML=btn("moreStudio","Ellipsis","","","More tools");
+      head.insertBefore(toggle,head.querySelector('[data-act="play"]'));
+    }else head.insertBefore(toggle, head.querySelector("[data-act=exportOptions]"));
   }
   let area =
     '<div class="area"><div class="frame">' + scene(page()) + "</div></div>";
@@ -683,9 +694,10 @@ function draw() {
         "Next page",
         idx === live.pages.length - 1,
       ) +
-      btn("reset", "RotateCcw", "Reset page") +
-      btn("full", "Maximize", "Full screen") + soundMuteButton() + teacherRoom.controls() +
-      (sharedActivity ? "" : btn("exit", "X", teacherRoom.active ? "Save & exit" : fromProjects ? "Projects" : "Edit")) +
+      (simpleStudio && lesson && !sharedActivity ? btn("tool:pen","PenLine","Pen")+btn("tool:cover","SquareDashed","Cover")+btn("tool:fold","Ellipsis","Tools") : "")+
+      btn("reset", "RotateCcw", simpleStudio?"Reset":"Reset page") +
+      btn("full", "Maximize", "Full screen") + soundMuteButton() + (lessonTools.trial?"":savedLessons.controls()) +
+      (sharedActivity ? "" : btn("exit", "X", lessonTools.trial?"Back to builder":savedLessons.active ? "Save & exit" : fromProjects ? "Projects" : "Edit")) +
       "</footer>";
   } else {
     let bar = o
@@ -711,7 +723,7 @@ function draw() {
       : btn("settings", "Settings2", "Page settings") +
         btn("text", "Type", "Add text") +
         btn("dupPage", "Copy", "Duplicate page");
-    if (extra.length && o) bar = groupTools();
+    if (extra.length && o) bar = (simpleStudio?btn("tab:Design","Settings2","Selection"):"")+groupTools();
     if (cropping)
       bar =
         btn("cancelCrop", null, "Cancel", "outline") +
@@ -720,9 +732,9 @@ function draw() {
     const strip = [...document.querySelectorAll(".pageStrip .page")];
     main.innerHTML =
       "<nav>" +
-      Object.entries(tabs)
+      (simpleStudio ? studioNav() : Object.entries(tabs)
         .map(([k, i]) => btn(k, i, k, left === k ? "active" : ""))
-        .join("") +
+        .join("")) +
       "</nav>" +
       sidebar() +
       '<section><div class="bar">' +
@@ -731,6 +743,7 @@ function draw() {
       area +
       tools() +
       "<footer>" +
+      (simpleStudio?btn("Layers","Layers","Layers","outline"):"")+
       btn(
         "pageOverview",
         "Grid2X2",
@@ -871,7 +884,7 @@ function playPage(prior, resuming=false) {
   for (let o of page().items) if (o.scratch) coverScratch(o);
   mountLesson();
   if (prior) pageTransition(prior);
-  teacherRoom.mark();
+  savedLessons.mark();
   if(resuming) return;
   for (let o of page().items) if (o.auto && !o.hidden) animate(o, false, true);
 }
@@ -890,10 +903,12 @@ function act(key) {
     if (k === "cancelConnect") finishConnection();
     return;
   }
+  if(!playing && k==="tryDraft")return lessonTools.tryDraft();
+  if(!playing && studioActions(k,v))return;
   if(!playing && (k==="Create"||k==="make"))return workshop.route(k==="Create"?"design":v);
-  if (k === "Classroom" && !playing) return teacherRoom.dispatch("open");
-  if (k === "room") return teacherRoom.dispatch(v);
-  if (k === "exit" && teacherRoom.active) return teacherRoom.dispatch("exit");
+  if (k === "Lessons" && !playing) return savedLessons.dispatch("open");
+  if (k === "saved") return savedLessons.dispatch(v);
+  if (k === "exit" && savedLessons.active) return savedLessons.dispatch("exit");
   if (!playing && ["tab", "settings", "bgEdit", "text", "body", "bg"].includes(k))
     showSide("right");
   if (
@@ -1017,10 +1032,12 @@ function act(key) {
       );
       break;
     case "closeleft":
+      if(simpleStudio)right="";
       openShelf("");
       break;
     case "closeright":
       showSide("left");
+      if(simpleStudio) left="";
       right = "";
       render();
       break;
@@ -1060,7 +1077,8 @@ function act(key) {
       );
       break;
     case "tab":
-      right = v;
+      if(simpleStudio && right===v && $(".right:not([hidden])")) {right="";left="";}
+      else right = v;
       render();
       break;
     case "pick":
@@ -1153,6 +1171,7 @@ function act(key) {
       hoverEnd(false);
       clearHolds();
       stopKitSounds();
+      if (lessonTools.trial)return lessonTools.endTrial();
       if (previewOrigin) {
         switchMode(false);
         break;
@@ -1173,7 +1192,7 @@ function act(key) {
         lesson.mode = "select";
       }
       stopKitSounds();
-      live.pages[idx] = copy((teacherRoom.pack?.project || project).pages[idx]);
+      live.pages[idx] = copy((lessonTools.trial || savedLessons.pack?.project || project).pages[idx]);
       playPage();
       break;
     case "prev":
@@ -1429,14 +1448,13 @@ const node = (o) => $('.area [data-id="' + o.id + '"]');
 function show(o, hide = false, chain = []) {
   if (!o) return;
   o.hidden = hide;
-  teacherRoom.mark();
+  savedLessons.mark();
   if (hide) stopMotion(o);
   node(o).style.display = hide ? "none" : "";
   if (!hide && o.anim && (!o.tapPlay || o.auto)) animate(o, false, false, chain);
 }
 function interact(o) {
   if(o.school && lessonTools.tap(o))return;
-  teacherRoom.quiz(o);
   boardTap(o);
   if (o.widget === "unlock") return unlockPiece(o);
   tryPictureChange(o, "tap");

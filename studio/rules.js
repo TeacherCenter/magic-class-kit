@@ -270,7 +270,7 @@ function fireRules(o, event, chain = []) {
     let t = r.to ? find(r.to) : o;
     if (!t) continue;
     if (r.action === "Change state" || r.action === "Toggle selection") {
-      teacherRoom.mark();
+      savedLessons.mark();
       t.look =
         r.action === "Change state"
           ? r.state

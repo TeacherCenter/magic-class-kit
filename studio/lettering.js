@@ -63,7 +63,7 @@ const spectrum = [
 ];
 const letters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 function faceName(f) {
-  if ((teacherRoom.pack?.media[f]||library.media[f])?.kind === "font" && /^[a-f0-9-]+$/i.test(f))
+  if ((savedLessons.pack?.media[f]||library.media[f])?.kind === "font" && /^[a-f0-9-]+$/i.test(f))
     return "custom" + f;
   return fonts.includes(f) && f !== "Rounded" ? f : "Arial Rounded MT Bold";
 }

@@ -1,38 +1,42 @@
-# Teaching with Magic Class Kit on Mac
+# Magic Class Kit on Mac
 
-## Try a five-minute lesson
+The Mac app opens in **My projects**. Select a thumbnail to edit, use **Present** to start with a clean copy, or choose **Continue teaching → Resume** to review a saved board and pick up where you left off. **Quick starts** includes a blank page, a picture activity, a flip card and a scene. Use the three dots by a project for duplicate, rename, move, template, history and trash.
 
-1. Open a new project and choose **Create → Activity builders → Sorting**. Keep the sample fruit and vegetable cards for a practice round. Adjust the labels and check the preview, then add the page.
-2. Choose **Classroom → Students → Add a list** and enter two fictional names on separate lines. In **Groups**, add both to a practice group.
-3. Open **Lessons → Assign**. Choose the project and group. Use “Sort by category” for the skill.
-4. Choose **Individual** to make a separate board for each child. Start the first board, move two pieces and choose **Save & exit**. Open the second board to see its fresh starting point. Return to the first with **Resume**.
-5. Choose **Finish** to keep the dated result. Open **Details → Review saved work** to see the saved page. Choose **New attempt** for another turn with a clean board.
-6. Assign the same lesson again using **Shared** for one group board. The group result stays together. Open a child's folder to record what you saw that child do independently or with help.
+## Where the creative tools live
 
-## Which option should I use?
-
-| Teaching goal | Where to go |
+| Choose | Find |
 | --- | --- |
-| Rehearse without recording | Preview |
-| Run a quick lesson | Present. Use Save & exit to keep an unassigned board. Earlier responses from an untracked presentation have no score history. |
-| Pause circle time and finish later | Classroom → Lessons → Start & save, then Save & exit. Reopen with Resume. |
-| Reuse yesterday's schedule but clear the rest | Details → Start a new day. Check the pages to keep. The old board and scores stay in history. |
-| See one student's work | Students → Open. Filter by skill, add or edit an observation, or print the report. |
-| Compare first tries | Progress. Only attempted, scored items count. A shared assignment in a folder indicates assignment, not evidence that a child took a turn. |
+| Projects | Folders, favorites, saved lessons, templates, import and backups |
+| Design | Backgrounds, page settings, themes, gradients, drawing, shape combining, grids and reusable layouts. Choose **All design tools** for bulk pages, replacements, lesson checks and PowerPoint import. |
+| Elements | Graphics, frames, shapes, recently used pictures and illustrated collections |
+| Text | Headings and text boxes. Double-click text on the canvas to edit. |
+| Media | Images, uploads, sounds, fonts, YouTube and embeds |
+| Activities | Picture games, movable pieces, saved activities and **More activities** for the 17 builders |
+| Class tools | Calendar, weather, schedules, attendance, centers and other classroom pages |
 
-Saved boards keep their own lesson version. Editing the original affects future assignments. Timers resume paused. Video playback, external websites, animations in flight and drawing undo history may restart. Use teacher observations for open-ended play, tracing, discussion and any task without a defined correct answer.
+Select an object for **Design**, **Animate** and **Interact**. In Interact, expand **Rules, picture changes & connections** for advanced actions. The canvas strip includes guides, zoom, focus and timeline. **Layers** and **Pages** are below it. Press **/** on the canvas to find a tool.
 
-## Customize a page
+In **Activities → More activities → Sorting**, choose pictures or words. Click a picture to replace it, search your library or remove it. The plus button adds a piece. Try the board with **Try it** before adding it. **Back to builder** keeps the draft and discards practice moves.
 
-- **Create → Design** includes gradients, drawing, grids, text and picture replacement, page copying and lesson checks. Reapply Master elements after editing to update linked copies. Combined shapes and drawings become pictures.
-- **Interact → More interactions** includes movement limits, picture sequences, drop capacity, grid placement and page controls. If you set pieces to wait for checking, add a Check answers control on that page.
-- **Create → Classroom tools** includes the calendar, weather, attendance, jobs, centers and visual schedule. Enter display labels separately. Anything typed onto a page can appear on the TV and in project exports.
-- **Import PowerPoint** is a beta starting point. Compare slides with the original, including backgrounds, fonts and links. Check skipped objects and recreate unsupported media and animations before teaching.
+In a presentation, use **Tools** for the timer, highlighter, spotlight, eraser and other teaching controls. **Save & exit** keeps the board. **Edit** leaves an ordinary presentation without saving the board.
 
-## Keep records safe
+To switch layouts, use **… → Use expanded workspace** in the editor or the layout button at the bottom of Projects. The standalone HTML starts in the expanded layout. The Mac launcher starts in the simplified layout. Each browser profile remembers its own choice.
 
-Use the same Mac app and Chrome profile. Wait for **Saved** before closing. **Updating Mac…** means the project file is still being written. Use one editing window at a time.
+## Saved lessons on Mac
 
-Classroom records live in the local browser profile. Anyone with access to that profile can open them. Use school-approved aliases and storage. Stop screen mirroring before opening Classroom or printing. Clearing site data or removing the profile can erase records. Normal project backups, playable exports and the Mac Saved work file exclude Classroom records.
+Open **Lessons → Start & save** to teach on a separate board. Changes to the board save automatically. Use **Save & exit**, then **Lessons → Resume** to pick up where you left off. Wait for **Saved** before closing. The board uses the design and media from when you started.
 
-**Classroom → Backup → Download protected backup** saves a separate .mckroom file. Use a password of at least 12 characters, store it separately and check that the download completed. Repeat after important changes. To restore, open an empty Classroom, enter the password, choose the trusted file and select **Restore classroom**. The app cannot recover a forgotten password or merge a restore into existing records.
+**Present** starts fresh. Use **Save & exit** during a presentation to keep the current board. Preview remains for practice.
+
+- In **Details**, rename a board, review it or start a fresh copy.
+- **Start a new day** lets you select the pages to carry forward. The previous board stays in history.
+- **Finish** moves a board into finished lessons. Review it or start another copy.
+- Timers resume paused. Embedded websites, media playback, drawing undo history and in-flight animations may restart.
+
+## Storage and compatibility
+
+Saved boards live in the current Chrome profile on this Mac, separately from project files. Ordinary project backups and exports omit them. Clearing site data can erase them.
+
+The first time Lessons opens with a previous Classroom database present, it copies only saved boards with no assigned participants. It leaves the old database unchanged. Names typed on a lesson page are still visible on that page. Activities and classroom tools such as calendar, attendance and schedules remain available.
+
+Student folders, assigned boards, observations, individual reports and protected classroom backup tools remain accessible in the previous build at ffca780 using the original profile and app address. Keep the profile and any .mckroom backups. This version does not open protected classroom files or synchronize boards with the previous build.
