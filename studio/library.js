@@ -3,7 +3,6 @@ let shelf = "all",
   category = "",
   limit = 16,
   online = { items: [] },
-  audioPlayer,
   generation = 0;
 function savedStyle(asset) {
   let out = {},
@@ -814,7 +813,7 @@ const builtInSounds = {
 };
 const cueFields = ["clickSound", "dropSound", "overSound", "endSound", "unlockSound", "changeSound"];
 let cueContext, soundPass = 0, kitMuted = false;
-const sounding = new Set();
+const sounding = new Set(), playingClips = new Set();
 function sounds(key, value, label) {
   const choices = [
     ["", "No sound"],
@@ -827,7 +826,8 @@ function sounds(key, value, label) {
 }
 function stopKitSounds() {
   soundPass++;
-  audioPlayer?.pause();
+  for (const audio of playingClips) audio.pause();
+  playingClips.clear();
   for (const source of sounding) {
     try { source.stop(); } catch { /* Already stopped. */ }
   }
@@ -883,7 +883,6 @@ function playSound(k) {
   const voices = Object.hasOwn(builtInSounds, k) ? builtInSounds[k][1] : null;
   const media = library.media[k];
   if (!voices && media?.kind !== "audio") return;
-  stopKitSounds();
   const token = soundPass, active = () => token === soundPass && !(playing && kitMuted);
   if (voices) {
     if (cueContext?.state === "running") startCue(cueContext, voices);
@@ -896,8 +895,13 @@ function playSound(k) {
     }
     return;
   }
-  audioPlayer = new Audio(media.url);
-  audioPlayer.play().catch(() => {
+  const audio = new Audio(media.url);
+  const forget = () => playingClips.delete(audio);
+  playingClips.add(audio);
+  audio.addEventListener("ended", forget, { once: true });
+  audio.addEventListener("error", forget, { once: true });
+  audio.play().catch(() => {
+    forget();
     if (!playing && active()) toast("Cannot play this audio");
   });
 }

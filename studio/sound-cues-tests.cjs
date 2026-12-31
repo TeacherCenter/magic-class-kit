@@ -11,8 +11,20 @@ const { pathToFileURL } = require("node:url");
     const errors = [];
     const probe = () => {
       window.playedCues = 0;
+      window.interruptedCues = 0;
+      window.testClips = [];
+      const play = HTMLAudioElement.prototype.play;
+      HTMLAudioElement.prototype.play = function (...args) {
+        window.testClips.push(this);
+        return play.apply(this, args);
+      };
       for (const type of [OscillatorNode, AudioBufferSourceNode]) {
         const start = type.prototype.start;
+        const stop = type.prototype.stop;
+        type.prototype.stop = function (...args) {
+          if (!args.length) window.interruptedCues++;
+          return stop.apply(this, args);
+        };
         type.prototype.start = function (...args) {
           window.playedCues++;
           return start.apply(this, args);
@@ -35,10 +47,12 @@ const { pathToFileURL } = require("node:url");
     await p.goto(pathToFileURL(path.resolve("../Magic Class Kit.html")).href);
     await q(".area article").waitFor();
     await v(`{
-      const basket = piece("Basket",640,230,245,225);
+      const basket = piece("Basket",640,230,245,225,{
+        afterAsset:"Green apple",changeTrigger:"drop",changeSound:"cue-sparkle"
+      });
       const apple = piece("Red apple",105,280,128,128,{drag:true,target:basket.id,snap:true,back:true});
       const lock = piece("Unlock & Reveal",415,40,180,180,{asset:"",widget:"unlock"});
-      const picture = piece("Green apple",650,48,115,115,{afterAsset:"Red apple"});
+      const picture = piece("Green apple",650,48,115,115,{afterAsset:"Red apple",clickSound:"cue-pop"});
       const upload = piece("Gold star",814,45,110,110);
       const button = piece("Gold star",100,64,125,125);
       openProject({...fresh(),name:"Sound test",pages:[{...blank(),items:[button,basket,apple,lock,picture,upload]}]});
@@ -78,7 +92,9 @@ const { pathToFileURL } = require("node:url");
     await p.evaluate((url)=> {
       const id = uid();
       library.media[id] = {kind:"audio",name:"Silent test clip",url};
-      page().items[5].clickSound = id;
+      Object.assign(page().items[5], {
+        afterAsset: "Red apple", clickSound: id, changeSound: id,
+      });
       render();
     }, "data:audio/wav;base64," + data.toString("base64"));
 
@@ -94,18 +110,34 @@ const { pathToFileURL } = require("node:url");
     let prior = await count();
     await drag(440,477);
     assert.equal(await count(),prior); // Wrong drop is quiet.
-    await nextCue(() => drag(760,344), 2);
+    // Picture change and the correct-drop cue are raised by the same drop.
+    let interrupted = await v("window.interruptedCues");
+    await nextCue(() => drag(760,344), 4);
+    assert.equal(await v("window.interruptedCues"), interrupted,
+      "correct-drop sound should not stop the picture-change cue");
     await nextCue(() => obj(3).click(), 2);
     assert.equal(await obj(3).locator(".unlockArt").getAttribute("data-lock-state"),"open");
     prior = await count();
     await obj(3).click(); assert.equal(await count(),prior);
-    await nextCue(() => obj(4).tap(), 2);
+    // A tap can likewise fire both picture-change and tap cues.
+    interrupted = await v("window.interruptedCues");
+    await nextCue(() => obj(4).tap(), 3);
+    assert.equal(await v("window.interruptedCues"), interrupted,
+      "tap sound should not stop the picture-change cue");
 
-    await obj(5).click();
-    await p.waitForFunction("audioPlayer && !audioPlayer.paused");
+    const startClips = async () => {
+      const before = await v("window.testClips.length");
+      await obj(5).click();
+      await p.waitForFunction(n => window.testClips.length === n &&
+        window.testClips.slice(-2).every(audio => !audio.paused), before + 2);
+    };
+    const assertStopped = async () => {
+      assert(await v("window.testClips.slice(-2).every(audio=>audio.paused) && playingClips.size===0 && sounding.size===0"));
+    };
+    await startClips();
     await c("muteSounds");
     assert.equal(await q('[data-act="muteSounds"]').getAttribute("aria-pressed"),"true");
-    assert(await v("audioPlayer.paused && sounding.size===0"));
+    await assertStopped();
     await c("reset");
     assert.equal(await q('[data-act="muteSounds"]').getAttribute("aria-pressed"),"true");
     prior = await count();
@@ -113,10 +145,17 @@ const { pathToFileURL } = require("node:url");
     await obj(3).locator('[data-lock-state="open"]').waitFor();
     await p.waitForFunction('node(page().items[0]).getAnimations({subtree:true}).every(m=>m.playState==="finished")');
     assert.equal(await count(),prior);
-    assert(await v("audioPlayer.paused"));
+    await assertStopped();
+    assert.equal(await v("window.testClips.length"), 2);
     await c("muteSounds");
-    await nextCue(() => obj(4).tap(), 2);
+    await c("reset");
+    await nextCue(() => obj(4).tap(), 3);
+    await startClips();
+    await c("reset");
+    await assertStopped();
+    await startClips();
     await c("exit");
+    await assertStopped();
     await p.reload(); await q(".area article").waitFor();
     assert(await v('page().items[0].endSound==="cue-ping" && page().items[3].unlockSound==="cue-latch"'));
     await c("exportOptions");
@@ -145,7 +184,7 @@ const { pathToFileURL } = require("node:url");
     assert.equal(levels.length, 13);
     assert(levels.every((peak) => peak > 0.001 && peak < 0.35), "Cues are audible without clipping or large peaks");
     assert.deepEqual(errors,[]);
-    console.log("Preview, tap, correct drop, animation end, unlock, picture change, muted upload and offline playback passed.");
+    console.log("Preview, tap, correct drop, animation end, unlock, picture change, simultaneous cues and clips, mute/reset/exit and offline playback passed.");
   } finally {
     await b.close();
     rmSync(dir,{recursive:true,force:true});

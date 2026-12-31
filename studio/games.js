@@ -154,6 +154,8 @@ function renderGameLayoutPreview() {
       const item = p.items.find(o => o.id === a.to);
       if (item) item.hidden = a.type === "Hide";
     }
+    for (const answer of p.items.filter(o => o.quizAnswer === "dim"))
+      answer.opacity = 0.45;
   }
   fitGamePage(p, W(page()), H(page()));
   stage.style.aspectRatio = p.width + " / " + p.height;
@@ -392,26 +394,24 @@ function makeQuizPage(d,title,ids,i) {
   for(let j=0;j<n;j++){
     const x=x0+j*(w+gap), key=q.choices[j];
     p.items.push(gameTile("Answer card " + (j+1),x,y,w,h,gamePalette.white));
-    answers.push(gamePicture(key,x+inset,y+inset,w-2*inset,h-2*inset,visual ? {click:"Reveal",to:wrong.id} : {}));
+    // Give every answer the same button and keyboard semantics, even with no visual hint.
+    answers.push(gamePicture(key,x+inset,y+inset,w-2*inset,h-2*inset,{click:"Reveal",to:visual ? wrong.id : ""}));
   }
   const correct=answers[q.correct];
   const feedback=gameTile("Correct answer highlight", correct.x-inset,correct.y-inset,w,h,gamePalette.green);
   feedback.hidden=true;
-  const settled=answers.map(a => gamePicture(a.asset,a.x,a.y,a.w,a.h,{
-    hidden:true,opacity:!visual || a===correct ? 1 : 0.45,
-  }));
-  // In sound-only and quiet quizzes, reveal an identical, non-interactive
-  // replacement so the correct answer stays keyboard- and tap-activatable.
+  // Keep one editable picture for each choice. On completion, disable those
+  // same objects without replacing the teacher's pictures.
+  for (const a of answers) a.quizAnswer = visual && a !== correct ? "dim" : "plain";
+  correct.rules=answers.map(a=>({event:"Click",action:"Change state",to:a.id,state:"Disabled"}));
   correct.click="Reveal";
-  correct.to=visual ? done.id : settled[q.correct].id;
+  correct.to=visual ? done.id : "";
   correct.actions=[
     ...(visual ? [{type:"Hide",to:wrong.id},{type:"Reveal",to:feedback.id}] : []),
-    ...settled.map(a=>({type:"Reveal",to:a.id})),
     ...(next ? [{type:"Reveal",to:next.id}] : []),
-    ...answers.map(a=>({type:"Hide",to:a.id})),
   ];
   if(gameSound(d)) correct.clickSound="cue-ping";
-  // Put the highlight above the blank card and its still picture above the highlight.
-  p.items.push(...answers,...(visual ? [feedback] : []),...settled,...(visual ? [wrong,done] : []),...(next?[next]:[]));
+  // Draw the highlight under the answers so their Edit hit areas stay clear.
+  p.items.push(...(visual ? [feedback] : []),...answers,...(visual ? [wrong,done] : []),...(next?[next]:[]));
   return p;
 }

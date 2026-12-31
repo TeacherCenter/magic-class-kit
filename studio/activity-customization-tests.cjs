@@ -17,6 +17,30 @@ const { pathToFileURL } = require("node:url");
     const obj = id => q('.area [data-id="'+id+'"]');
     const option = (key,val) => q('[data-game-option="'+key+'"]').selectOption(String(val));
     const previewText = () => q("#gameLayoutPreview").textContent();
+    const verifyQuietChoices = async (expectedCues) => {
+      // All three answers must be announced as buttons and reachable by Tab.
+      const answers = await v("page().items.filter(o=>o.asset&&!o.hidden).map(o=>o.id)");
+      assert.equal(answers.length,3);
+      for (const id of answers) {
+        assert.equal(await obj(id).getAttribute("role"),"button");
+        assert.equal(await obj(id).getAttribute("tabindex"),"0");
+      }
+      await obj(answers[0]).focus();
+      await p.keyboard.press("Tab");
+      assert.equal(await v("document.activeElement.dataset.id"),answers[1]);
+      await p.keyboard.press("Tab");
+      assert.equal(await v("document.activeElement.dataset.id"),answers[2]);
+      await p.keyboard.press("Enter"); // Incorrect third answer.
+      const next = await v("page().items.find(o=>o.click==='Go to page').id");
+      assert(!await obj(next).isVisible());
+      assert.deepEqual(await v("window.testCues"),[]);
+      assert.equal(await p.getByText("Try another picture",{exact:true}).count(),0);
+      await p.keyboard.press("Shift+Tab"); // Correct middle answer.
+      assert.equal(await v("document.activeElement.dataset.id"),answers[1]);
+      await p.keyboard.press("Enter");
+      assert(await obj(next).isVisible());
+      assert.deepEqual(await v("window.testCues"),expectedCues);
+    };
     await p.goto(pathToFileURL(path.resolve("../Magic Class Kit.html")).href);
     await q(".area article").waitFor();
     await click("Projects"); await click("new"); await click("Activities");
@@ -68,15 +92,12 @@ const { pathToFileURL } = require("node:url");
     await v('window.testCues=[]; playSound = key => window.testCues.push(key)');
     const first=await v(`({
       wrong:page().items.find(o=>o.asset&&o.asset==="Red apple"&&!o.hidden).id,
-      right:page().items.find(o=>o.actions).id,
       next:page().items.find(o=>o.click==="Go to page").id
     })`);
     await obj(first.wrong).tap();
     assert.equal(await obj(first.next).isVisible(),false);
     assert.deepEqual(await v("window.testCues"),[]);
-    await obj(first.right).focus(); await p.keyboard.press("Enter");
-    assert(await obj(first.next).isVisible());
-    assert.deepEqual(await v("window.testCues"),["cue-ping"]);
+    await verifyQuietChoices(["cue-ping"]);
     assert.equal(await p.getByText("✓ You got it!",{exact:true}).count(),0);
     await obj(first.next).tap();
     assert.equal(await v("idx"),2);
@@ -85,6 +106,16 @@ const { pathToFileURL } = require("node:url");
     await q(".area article").waitFor();
     assert(await v('project.pages[1].items.some(o=>o.clickSound==="cue-ping" && o.actions)'));
     assert(!await v('project.pages[1].items.some(o=>o.name==="Correct answer highlight")'));
+
+    await click("Activities");
+    await click("preset:pictureQuiz");
+    await q(".gameCustomize summary").click();
+    await option("feedback",3); // Off, but still keyboard-operable.
+    await click("gameBuild");
+    await click("play");
+    await v('window.testCues=[]; playSound = key => window.testCues.push(key)');
+    await verifyQuietChoices([]);
+    await click("exit");
 
     // Every setting combination stays in bounds, including portrait projects.
     assert(await v(`(() => {

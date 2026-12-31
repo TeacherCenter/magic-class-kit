@@ -4,7 +4,8 @@ function uploadKeys() {
   return Object.keys(library.assets).filter((k) => !library.trash[k]);
 }
 function inUse(k) {
-  const pieces = (list) => list?.some((o) => o?.asset === k || o?.reverse === k);
+  const replacement = (o) => o?.reverse === k || o?.afterAsset === k;
+  const pieces = (list) => list?.some((o) => o?.asset === k || replacement(o));
   const includes = (p) => p.pages?.some((a) => a?.bg === k || pieces(a?.items));
   return (
     library.projects.some(includes) ||
@@ -15,7 +16,7 @@ function inUse(k) {
     [...historyStack, ...future].some((s) => includes(s.p)) ||
     pieces(clip || []) ||
     pieces(kitSelection) ||
-    copiedBehavior?.reverse === k
+    replacement(copiedBehavior)
   );
 }
 function trashView() {
