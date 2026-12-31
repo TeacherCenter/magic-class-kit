@@ -3,6 +3,7 @@ let copiedBehavior,
   artMode,
   kitSelection = [];
 const refs = [
+  "follow", "boundary",
   "to",
   "target",
   "reveal",
@@ -62,7 +63,7 @@ const settings = [
   "goal",
   "celebrate",
   "reverse",
-  "afterAsset",
+  "afterAsset","sequence","stepOn","boardAction","dragAxis","arrange","capacity","waitCheck",
   "changeTrigger",
   "changeRevealWhen",
   "scratch",
@@ -124,6 +125,7 @@ function readable(o) {
 function playShelf() {
   return panel(
     "Activities",
+    btn("make:games","WandSparkles","More activities","primary")+btn("make:class","Home","Classroom tools","outline")+
     '<p>Start with a picture game, or add a piece and customize it in Interact.</p><div class="grid activityGrid">' +
       presets
         .map(
@@ -403,7 +405,7 @@ function chooseFace(key) {
   artMode = key;
   dialog.innerHTML =
     '<div class="stack"><div class="spread"><h2>Choose ' +
-    (key === "asset" ? "front" : key === "afterAsset" ? "after" : "back") +
+    (key === "sequence" ? "next" : key === "asset" ? "front" : key === "afterAsset" ? "after" : "back") +
     " image</h2>" +
     btn("dismiss", "X") +
     '</div><input type="search" id="faceQuery" placeholder="Search pictures and uploads"><div class="faces"></div></div>';
@@ -415,7 +417,7 @@ function faceGrid() {
   let q = $("#faceQuery").value.toLowerCase();
   $(".faces").innerHTML =
     [...uploadKeys().reverse(), ...Object.keys(artwork), ...clipKeys,
-      ...(artMode === "afterAsset" || artMode === "asset" ? Object.keys(collectionArt) : [])]
+      ...(artMode === "cardPicture" || artMode === "sequence" || artMode === "afterAsset" || artMode === "asset" ? Object.keys(collectionArt) : [])]
       .filter((k) => labelFor(k).toLowerCase().includes(q))
       .slice(0, 48)
       .map(
@@ -563,6 +565,11 @@ function activityCommand(k, v, o) {
       commit(() => copySet(list));
       break;
     }
+    case "removeCardPicture":
+      commit(()=>{delete o.cardPicture;o.asset="";});break;
+    case "removeStep":
+      commit(()=>o.sequence.splice(+v,1));
+      break;
     case "face":
       chooseFace(v);
       break;
@@ -570,7 +577,9 @@ function activityCommand(k, v, o) {
       if (!o || !src(v)) return false;
       dialog.close();
       commit(() => {
-        o[artMode] = v;
+        if(artMode==="cardPicture"){o.cardPicture=true;o.asset=v;}
+        else if(artMode==="sequence") (o.sequence??=[]).push(v);
+        else o[artMode] = v;
         if (artMode === "reverse" && !o.click) o.click = "Flip";
       });
       break;
@@ -754,28 +763,15 @@ function duplicateLive() {
 }
 function finishDrop(o, orig, e) {
   const targets = eligible(o), t = landing(o, e);
-  if (targets.length) teacherRoom.record(o,!!t);
+  if(o.waitCheck&&targets.length) return pendingDrop(o,orig,e);
   if (t) {
-    if (o.snap) {
-      const box = liveBox(t);
-      o.x = clamp(box.x + (box.w - o.w) / 2, 0, W() - o.w);
-      o.y = clamp(box.y + (box.h - o.h) / 2, 0, H() - o.h);
-    }
-    tryPictureChange(t, "drop");
-    fireRules(o, "Correct drop");
-    if (o.dropSound) playSound(o.dropSound);
-    else if (o.chime) ding();
-    show(find(o.reveal));
-    if (!o.scored) {
-      adjust(find(o.counter), "Add one");
-      o.scored = true;
-    }
-    if (o.freeze) o.drag = false;
-    if (o.consume) {
-      show(o, true);
-      if (o.spawn) return discardClone(o);
-    } else if (!o.path?.length) animate(o);
+    if(!placeBoardPiece(o,t,orig)) return;
+    teacherRoom.record(o,true);
+    acceptPiece(o,t);
+    if(!node(o)) return;
   } else if (targets.length) {
+    teacherRoom.record(o,false);
+    if(!o.back) delete o.placed;
     fireRules(o, "Missed drop");
     if (o.missChime) ding();
     show(find(o.missReveal));
@@ -797,6 +793,7 @@ function finishDrop(o, orig, e) {
         { duration: 110, iterations: 2 },
       );
   }
+  moveFollowers(o,o.x-orig.x,o.y-orig.y);
   let n = node(o);
   n.style.cssText = pos(o) + (o.hidden ? ";display:none" : "");
   n.classList.toggle("grab", !!o.drag);

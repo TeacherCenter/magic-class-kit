@@ -3245,6 +3245,53 @@ dialog:has(#room) { width:min(960px,95vw);padding:0;overflow:hidden; }
  .rmSide h2,.rmSide small,.rmSide svg {display:none!important}
  .rmScroll {padding:12px}
 }
+
+/* Fit the two new destinations without scrolling on laptop displays. */
+main:not(.player) nav:has([data-act=Create]) {gap:2px;padding:6px 3px}
+nav:has([data-act=Create]) button {padding-block:clamp(2px,calc((100dvh - 650px)/28),8px);gap:3px}
+@media(max-height:760px) { nav:has([data-act=Create]) svg {height:20px} }
+dialog:has(#workshop){width:min(840px,94vw);padding:0}
+#workshop{display:flex;flex-direction:column;max-height:86vh}
+#workshop>.spread {padding:18px 24px 10px}
+#workshop h2{font-size:22px;letter-spacing:-.6px;margin:0}
+.wkTabs,.wkLine,.wkFoot{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.wkTabs{border-bottom:1px solid #e6e6f1;padding:0 24px 14px;gap:5px}
+.wkContent{overflow:auto;min-height:0;padding:20px 24px;display:grid;gap:15px}
+.wkContent p{margin:0;color:#5d5973;line-height:1.5}
+.wkTiles{display:grid;gap:11px;grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
+.wkTile{white-space:normal;flex-direction:column;padding:15px 5px;gap:10px;font-size:14px;background:#f5f2ff;border:1px solid #ece6ff;color:#43268d;min-height:100px}
+.wkTile:nth-child(3n+2){background:#effaf6;border-color:#ddf1ec;color:#116557}
+.wkTile:nth-child(3n){background:#fff5ee;border-color:#ffebdc;color:#8a4220}
+.wkTile:hover{box-shadow:inset 0 0 0 2px currentColor}
+.wkTile svg {width:28px;height:28px}
+.wkContent label {min-width:0;display:grid;gap:6px;font-weight:600}
+.wkLine label {flex:1;min-width:100px}
+.wkContent :is(input,select,textarea){border:1px solid #dcdbe8;padding:10px;border-radius:9px;max-width:100%;width:100%;font-weight:400}
+.wkContent input[type=color]{height:43px;padding:3px;cursor:pointer}
+.wkContent input[type=checkbox]{width:18px}
+.wkFoot{justify-content:space-between;padding:12px 24px 18px}
+.wkFoot:has(button){border-top:1px solid #eeedf7}
+#wkIssue{color:#98323a;flex:1}
+#wkCanvas {width:100%;touch-action:none;border-radius:12px;border:1px solid #d7d6e6;cursor:crosshair}
+#wkGradient{height:88px;border-radius:12px}
+#wkPreview .frame,.wkPreview .frame{position:relative;overflow:hidden;border-radius:9px;margin:auto;box-shadow:0 2px 8px #392a6e19}
+.wkBuilder{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px;align-items:start}
+.wkFields,.wkPreview{display:grid;gap:12px;min-width:0}
+.wkPreview {position:sticky;top:0;justify-items:center;padding-top:9px}
+.wkPreview p{font-size:13px}
+.wkContent label.wkCheck {display:flex;align-items:center}
+.voteBox {display:flex;flex-direction:column;align-items:center;width:100%;height:100%;gap:5%;padding:6%;font-weight:750;border-radius:18px;color:#24213a}
+.voteBox div{background:#ffffff88;flex:1;width:50%;position:relative;border-radius:10px;overflow:hidden}
+.voteBox i{position:absolute;bottom:0;left:0;right:0;background:#5736aa;border-radius:9px 9px 0 0}
+@media(max-width:700px){.wkBuilder{grid-template-columns:1fr}}
+.lessonPic.art {display:flex;flex-direction:column;justify-content:center;align-items:center;padding:4px;overflow:hidden;text-align:center}
+.obj .lessonPic img {min-height:0;flex:1;width:94%;object-fit:contain}
+.rmKeep {display:flex;align-items:center;gap:9px;padding:8px 0}
+#rmSample .frame{position:relative;overflow:hidden;margin:12px auto}
+#rmSample canvas {position:absolute;inset:0}
+#rmSample article {pointer-events:none}
+#deckPreview {display:flex;gap:10px;flex-wrap:wrap}
+#deckPreview .frame {overflow:hidden;position:relative;box-shadow:0 1px 6px #27252c2a}
 </style>
 <body><header></header><main></main><dialog></dialog><div id="toast" role="status"></div>
 <input hidden type=file id="upload" accept="image/*" multiple><input hidden type=file id="importer" accept=".json">
@@ -4669,6 +4716,7 @@ function copySet(list) {
   let clones = copy(list);
   for (let a of clones) {
     a.id = ids.get(a.id);
+    delete a.master;
     a.locked = false;
     if (a.group) {
       if (!groups.has(a.group)) groups.set(a.group, uid());
@@ -4769,6 +4817,7 @@ function shapeArt(o) {
       o.shape === "Heart"
         ? "M50 94 Q-18 42 8 14 Q29 -6 50 20 Q71 -6 92 14 Q118 42 50 94"
         : "M16 4H84Q99 4 99 19V61Q99 76 84 76H51L19 98L25 76H16Q1 76 1 61V19Q1 4 16 4";
+    if(o.gradient) return '<div class="art" style="background:'+workshop.gradient(o)+';mask:url('+svgURI('<path d="'+path+'"/>')+') center / 100% 100%"></div>';
     return (
       '<svg class="art" viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="' +
       o.color +
@@ -4779,7 +4828,7 @@ function shapeArt(o) {
   }
   return (
     '<div class="art shape" style="background:' +
-    o.color +
+    (o.gradient ? workshop.gradient(o) : o.color) +
     ";" +
     style +
     '"></div>'
@@ -5382,6 +5431,7 @@ let copiedBehavior,
   artMode,
   kitSelection = [];
 const refs = [
+  "follow", "boundary",
   "to",
   "target",
   "reveal",
@@ -5441,7 +5491,7 @@ const settings = [
   "goal",
   "celebrate",
   "reverse",
-  "afterAsset",
+  "afterAsset","sequence","stepOn","boardAction","dragAxis","arrange","capacity","waitCheck",
   "changeTrigger",
   "changeRevealWhen",
   "scratch",
@@ -5503,6 +5553,7 @@ function readable(o) {
 function playShelf() {
   return panel(
     "Activities",
+    btn("make:games","WandSparkles","More activities","primary")+btn("make:class","Home","Classroom tools","outline")+
     '<p>Start with a picture game, or add a piece and customize it in Interact.</p><div class="grid activityGrid">' +
       presets
         .map(
@@ -5782,7 +5833,7 @@ function chooseFace(key) {
   artMode = key;
   dialog.innerHTML =
     '<div class="stack"><div class="spread"><h2>Choose ' +
-    (key === "asset" ? "front" : key === "afterAsset" ? "after" : "back") +
+    (key === "sequence" ? "next" : key === "asset" ? "front" : key === "afterAsset" ? "after" : "back") +
     " image</h2>" +
     btn("dismiss", "X") +
     '</div><input type="search" id="faceQuery" placeholder="Search pictures and uploads"><div class="faces"></div></div>';
@@ -5794,7 +5845,7 @@ function faceGrid() {
   let q = $("#faceQuery").value.toLowerCase();
   $(".faces").innerHTML =
     [...uploadKeys().reverse(), ...Object.keys(artwork), ...clipKeys,
-      ...(artMode === "afterAsset" || artMode === "asset" ? Object.keys(collectionArt) : [])]
+      ...(artMode === "cardPicture" || artMode === "sequence" || artMode === "afterAsset" || artMode === "asset" ? Object.keys(collectionArt) : [])]
       .filter((k) => labelFor(k).toLowerCase().includes(q))
       .slice(0, 48)
       .map(
@@ -5942,6 +5993,11 @@ function activityCommand(k, v, o) {
       commit(() => copySet(list));
       break;
     }
+    case "removeCardPicture":
+      commit(()=>{delete o.cardPicture;o.asset="";});break;
+    case "removeStep":
+      commit(()=>o.sequence.splice(+v,1));
+      break;
     case "face":
       chooseFace(v);
       break;
@@ -5949,7 +6005,9 @@ function activityCommand(k, v, o) {
       if (!o || !src(v)) return false;
       dialog.close();
       commit(() => {
-        o[artMode] = v;
+        if(artMode==="cardPicture"){o.cardPicture=true;o.asset=v;}
+        else if(artMode==="sequence") (o.sequence??=[]).push(v);
+        else o[artMode] = v;
         if (artMode === "reverse" && !o.click) o.click = "Flip";
       });
       break;
@@ -6133,28 +6191,15 @@ function duplicateLive() {
 }
 function finishDrop(o, orig, e) {
   const targets = eligible(o), t = landing(o, e);
-  if (targets.length) teacherRoom.record(o,!!t);
+  if(o.waitCheck&&targets.length) return pendingDrop(o,orig,e);
   if (t) {
-    if (o.snap) {
-      const box = liveBox(t);
-      o.x = clamp(box.x + (box.w - o.w) / 2, 0, W() - o.w);
-      o.y = clamp(box.y + (box.h - o.h) / 2, 0, H() - o.h);
-    }
-    tryPictureChange(t, "drop");
-    fireRules(o, "Correct drop");
-    if (o.dropSound) playSound(o.dropSound);
-    else if (o.chime) ding();
-    show(find(o.reveal));
-    if (!o.scored) {
-      adjust(find(o.counter), "Add one");
-      o.scored = true;
-    }
-    if (o.freeze) o.drag = false;
-    if (o.consume) {
-      show(o, true);
-      if (o.spawn) return discardClone(o);
-    } else if (!o.path?.length) animate(o);
+    if(!placeBoardPiece(o,t,orig)) return;
+    teacherRoom.record(o,true);
+    acceptPiece(o,t);
+    if(!node(o)) return;
   } else if (targets.length) {
+    teacherRoom.record(o,false);
+    if(!o.back) delete o.placed;
     fireRules(o, "Missed drop");
     if (o.missChime) ding();
     show(find(o.missReveal));
@@ -6176,6 +6221,7 @@ function finishDrop(o, orig, e) {
         { duration: 110, iterations: 2 },
       );
   }
+  moveFollowers(o,o.x-orig.x,o.y-orig.y);
   let n = node(o);
   n.style.cssText = pos(o) + (o.hidden ? ";display:none" : "");
   n.classList.toggle("grab", !!o.drag);
@@ -7668,7 +7714,7 @@ function uploadKeys() {
   return Object.keys(library.assets).filter((k) => !library.trash[k]);
 }
 function inUse(k) {
-  const replacement = (o) => o?.reverse === k || o?.afterAsset === k;
+  const replacement = (o) => o?.reverse === k || o?.afterAsset === k || o?.sequence?.includes(k);
   const pieces = (list) => list?.some((o) => o?.asset === k || replacement(o));
   const includes = (p) => p.pages?.some((a) => a?.bg === k || pieces(a?.items));
   return (
@@ -8523,14 +8569,13 @@ function refreshTeacher() {
   toolPanel();
   focusTool();
 }
-function drawMarks() {
-  let canvas = $("#board canvas"),
-    ctx = canvas.getContext("2d");
-  ctx.setTransform(canvas.width / W(), 0, 0, canvas.height / H(), 0, 0);
-  ctx.clearRect(0, 0, W(), H());
+function drawMarks(canvas=$("#board canvas"),covers=$("#covers"),marks=notes().marks,p=page()) {
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(canvas.width / W(p), 0, 0, canvas.height / H(p), 0, 0);
+  ctx.clearRect(0, 0, W(p), H(p));
   ctx.lineCap = ctx.lineJoin = "round";
   let html = "";
-  for (let [i, s] of notes().marks.entries()) {
+  for (let [i, s] of marks.entries()) {
     if (s.kind === "cover") {
       html +=
         '<div class="screenCover" data-cover="' +
@@ -8540,7 +8585,7 @@ function drawMarks() {
         ";background:" +
         s.color +
         '">' +
-        (lesson.mode === "cover"
+        (lesson?.mode === "cover"
           ? '<button data-act="uncover:' +
             i +
             '" title="Remove cover">' +
@@ -8566,7 +8611,7 @@ function drawMarks() {
       ctx.lineTo(s.points[0][0] + 0.01, s.points[0][1]);
     ctx.stroke();
   }
-  $("#covers").innerHTML = html;
+  covers.innerHTML = html;
 }
 function focusTool() {
   let el = $("#focusTool");
@@ -8777,6 +8822,8 @@ function clockTick() {
     t.remaining = Math.max(0, t.end - Date.now());
     if (!t.remaining) {
       t.end = null;
+      for(const item of page().items) fireRules(item,"Timer ends");
+      teacherRoom.mark();
       clearInterval(lesson.tick);
       t.visible = true;
       clockPanel();
@@ -9728,6 +9775,7 @@ function trackColor(c) {
 function colorTools(o) {
   let colors = [
     ...new Set([
+      ...(Array.isArray(project.theme)?project.theme:[]),
       ...(project.recentColors || []),
       ...project.pages.flatMap((p) => [
         p.color,
@@ -10272,7 +10320,7 @@ const spectrum = [
 ];
 const letters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 function faceName(f) {
-  if (library.media[f]?.kind === "font" && /^[a-f0-9-]+$/i.test(f))
+  if ((teacherRoom.pack?.media[f]||library.media[f])?.kind === "font" && /^[a-f0-9-]+$/i.test(f))
     return "custom" + f;
   return fonts.includes(f) && f !== "Rounded" ? f : "Arial Rounded MT Bold";
 }
@@ -11044,7 +11092,7 @@ function adjustCSS(o) {
 }
 function cropGeometry(o) {
   const ratio =
-    library.assets[o.asset]?.ratio || (o.asset === "Meadow" ? 16 / 9 : 1);
+    teacherRoom.pack?.assets[o.asset]?.ratio || library.assets[o.asset]?.ratio || (o.asset === "Meadow" ? 16 / 9 : 1);
   const boxRatio = (o.w / o.h) * (o.mask === "Snapshot" ? 0.9 / 0.76 : 1);
   const z = o.photoZoom || 1;
   let w = Math.max(1, ratio / boxRatio) * z,
@@ -11061,6 +11109,11 @@ function cropGeometry(o) {
   };
 }
 function photoArt(o) {
+  if(!o.mask&&Array.isArray(o.inset)&&o.inset.some(Number)) {
+    const [l,t,r,b]=o.inset.map(n=>clamp(Math.abs(+n||0),0,.92));
+    const w=100/Math.max(.1,1-l-r),h=100/Math.max(.1,1-t-b);
+    return '<div class="art" style="position:relative;overflow:hidden"><img draggable="false" alt="" src="'+esc(src(o.asset))+'" style="position:absolute;object-fit:fill;left:'+(-l*w)+'%;top:'+(-t*h)+'%;width:'+w+'%;height:'+h+'%;'+adjustCSS(o)+'"></div>';
+  }
   if (!o.mask) {
     if (
       o.light == null &&
@@ -11832,6 +11885,7 @@ const eventsForRule = [
   "Correct drop",
   "Missed drop",
   "Animation ends",
+  "Double tap", "Long press", "All matched", "Timer ends",
 ];
 const reactions = [
   "Change state",
@@ -11841,7 +11895,7 @@ const reactions = [
   "Toggle",
   "Animate",
   ...playbackActions,
-  "Flip",
+  "Flip", "Next picture",
   "Add one",
   "Subtract one",
   "Reset count",
@@ -13140,7 +13194,7 @@ async function savePicture() {
 // A pack freezes a design and its dependencies once per assignment. Separate
 // attempts share that pack but never share a working page or score.
 const teacherRoom = (() => {
-  let connection, roster, active, busy = false, view = "home", folder = "", filter = "";
+  let previewPack, connection, roster, active, busy = false, view = "home", folder = "", filter = "";
   const enabled = () => !sharedActivity && !document.querySelector('meta[name="magic-kit-preview"]');
   const empty = () => ({ rev: 0, people: [], groups: [], tasks: [], notes: [] });
   const getDB = () => connection ||= new Promise((resolve, reject) => {
@@ -13164,6 +13218,12 @@ const teacherRoom = (() => {
     return new Promise((resolve, reject) => {
       const tx = db.transaction("records", "readwrite"), store = tx.objectStore("records");
       const r = store.get(key);
+      if(key.startsWith("s/")){
+        const owner=store.get("roster");
+        owner.onsuccess=()=>{
+          if(!owner.result?.tasks.some(t=>"s/"+t.id===key)){stale=true;tx.abort();}
+        };
+      }
       let stale = false;
       r.onsuccess = () => {
         if ((r.result?.rev || 0) !== record.rev) {
@@ -13288,10 +13348,13 @@ const teacherRoom = (() => {
     const t=taskOf(id), s=await read("s/"+id);
     const actions=(s?.done?"":button("run/"+id,s?"Resume":"Start","primary","Play"))+
       (s?button("again/"+id,"New attempt"):"")+(s&&!s.done?button("complete/"+id,"Mark finished"):"");
-    modal(t.name,hint(attempts(t)+(t.skill?" · "+t.skill:""))+'<div class="rmActions">'+actions+'</div>'+
+    const reset=s?'<details><summary>Start a new day</summary>'+hint("Check pages to keep. All other pages reset. The old board and scores stay in history.")+
+      s.live.pages.map((p,i)=>'<label class="rmKeep"><input type="checkbox" name="keepPage" value="'+i+'">'+esc((i+1)+" · "+(p.pageName||"Page "+(i+1)))+'</label>').join("")+
+      button("day/"+id,"Start new day","primary")+'</details>':"";
+    modal(t.name,hint(attempts(t)+(t.skill?" · "+t.skill:""))+'<div class="rmActions">'+actions+'</div>'+reset+
       (s?'<h3>'+esc(scoreText(s))+'</h3>'+hint("First tries count only items attempted. Resets and retries stay in this attempt.")+
       (s.events.length?'<details><summary>Response history</summary>'+s.events.map(e=>row(e.label,(e.ok?"Correct":"Try again")+" · Page "+(e.page+1)+" · "+date(e.at),"")).join("")+'</details>':"")+
-      '<details><summary>Saved work · '+s.live.pages.length+' pages</summary><div class="rmSamples">'+s.live.pages.map((p,i)=>'<div>'+thumb(p,210)+'<small>Page '+(i+1)+'</small></div>').join("")+'</div></details>':"")+
+      button("review/"+id,"Review saved work","outline","Eye"):"")+
       (t.people.length?'<h3>Individual observations</h3>'+t.people.map(k=>row(person(k).name,"",button("observe/"+k+"/"+id,"Add note")+button("folder/"+k,"Folder"))).join(""):"")+
       '<hr>'+button("delete/"+id,"Delete this assignment","danger"));
   }
@@ -13358,9 +13421,9 @@ const teacherRoom = (() => {
     const a=active;
     if(!a) return;
     clearTimeout(a.delay);
-    if(a.pending) await a.pending;
+    while(a.pending) await a.pending;
     if(!a.dirty&&!done) return;
-    if(holds.size || lesson.stroke || carried) {
+    if(holds.size || lesson.stroke || (carried&&carried.page===page())) {
       if(a.closing) throw Error("Finish moving the piece or drawing before saving.");
       return mark();
     }
@@ -13385,8 +13448,8 @@ const teacherRoom = (() => {
   }
   function quiz(o) {
     if (!active) return;
-    // Older quizzes use hidden completion art instead of the quizAnswer flag.
-    const right=page().items.find(a=>a.quizAnswer && a.actions);
+    // Track only explicit quiz answers. Arbitrary clicks are unscored.
+    const right=page().items.find(a=>a.quizAnswer && a.rules?.some(r=>r.state==="Disabled"));
     if (o.quizAnswer && right) record(o, o===right, "question");
   }
   function bind(task, pack, saved) {
@@ -13397,6 +13460,9 @@ const teacherRoom = (() => {
   async function run(id) {
     const t=taskOf(id), pack=await read("p/"+t.pack), s=await read("s/"+id);
     if(!pack||s?.done) throw Error("Reopen Classroom to load the latest record.");
+    if(!dialog.open||!$("#room"))return;
+    for(const [key,m] of Object.entries(pack.media)) if(m.kind==="font"&&!library.media[key])
+      loadFace(key,m).catch(()=>toast("Could not load a stored font."));
     bind(t,pack,s);
     dialog.close();
     startLesson();
@@ -13435,6 +13501,7 @@ const teacherRoom = (() => {
     if(!playing||live!==original) return;
     bind(t,design);
     active.previous.idx=idx;
+    render();mountLesson();
     await finish(false);
   }
   function backupScreen() {
@@ -13572,6 +13639,42 @@ const teacherRoom = (() => {
         case "track": return await run((await create(project,[[]],"")).id);
         case "run": return await run(id);
         case "detail": return await detail(id);
+        case "review": {
+          const t=taskOf(id), s=await read("s/"+id), pack=await read("p/"+t.pack);
+          modal("Work sample",'<div class="rmActions">'+button("detail/"+id,"Back")+'<select aria-label="Saved page" id="rmPage">'+
+            list(s.live.pages.map((p,i)=>[i,(i+1)+" · "+(p.pageName||"Page "+(i+1))]))+'</select></div><div id="rmSample"></div>');
+          const draw=()=>{
+            const i=+$("#rmPage").value, p=s.live.pages[i], w=Math.min(600,$("#rmSample").clientWidth-8);
+            for(const [j,o] of p.items.entries())flags().forEach((f,k)=>{if(s.flags[i][j][k]) f.add(o);});
+            previewPack=pack;
+            try{
+              const visible={...p,items:p.items.filter(a=>!a.hidden&&!a.zone).map(a=>{
+                if(changedPictures.has(a)) return {...a,asset:a.afterAsset};
+                if(a.step&&a.sequence?.[a.step-1])return {...a,asset:a.sequence[a.step-1]};
+                if(a.school==="memory"&&!a.up&&!a.matched)return {...a,text:"?",cardPicture:false};
+                return a;
+              })};
+              $("#rmSample").innerHTML=thumb(visible,w);
+              const root=$("#rmSample article"), canvas=document.createElement("canvas");
+              canvas.width=W(p); canvas.height=H(p);root.append(canvas);
+              const covers=document.createElement("div");root.append(covers);
+              drawMarks(canvas,covers,new Map(s.pages).get(i)||[],p);
+              covers.querySelectorAll("button").forEach(el=>el.remove());
+            }finally{previewPack=null;}
+          };
+          $("#rmPage").value=String(s.index);$("#rmPage").onchange=draw;draw();return;
+        }
+        case "day": {
+          const t={...taskOf(id),id:uid(),at:Date.now()}, s=await read("s/"+id), pack=await read("p/"+t.pack);
+          const keep=new Set(Array.from(dialog.querySelectorAll("[name=keepPage]:checked"),el=>+el.value));
+          for(const [i,p] of pack.project.pages.entries()) if(!keep.has(i)){
+            s.live.pages[i]=p;s.flags[i]=p.items.map(()=>[false,false,false]);
+          }
+          Object.assign(s,{at:t.at,rev:1,events:[],pages:s.pages.filter(([i])=>keep.has(i)),index:0,done:false,
+            clock:{length:60000,remaining:60000}});
+          await change(r=>r.tasks.push(t),[["s/"+t.id,s]]);
+          return await run(t.id);
+        }
         case "again": {
           const t={...taskOf(id),id:uid(),at:Date.now()};
           await change(r=>r.tasks.push(t));
@@ -13629,8 +13732,1013 @@ const teacherRoom = (() => {
     }
   });
   return {enabled,dispatch,controls,mark,record,quiz,
-    get active(){return active;}, get pack(){return active?.pack;}};
+    get active(){return active;}, get pack(){return active?.pack||previewPack;}};
 })();
+;
+// Play-time helpers. Only the working board is changed during a lesson.
+function boardControls(o) {
+  let html="";
+  if(canChangePicture(o)) {
+    const pictures=o.sequence||[];
+    html+='<p>Cycle through pictures in order. Start with the original, then add each step.</p>'+
+      pictures.map((k,i)=>'<div class="spread">'+img(src(k))+'<span>'+esc(labelFor(k))+'</span>'+btn("removeStep:"+i,"X","","","Remove step")+'</div>').join("")+
+      btn("face:sequence","Plus","Add picture step","outline")+
+      (pictures.length?options("stepOn",[["tap","Advance on tap"],["drop","On correct drop here"],["action","From a rule"]],o.stepOn||"tap","Advance picture"):"");
+  }
+  if(o.drag) html+='<label>Movement'+options("dragAxis",[["","Free"],["x","Horizontal"],["y","Vertical"]],o.dragAxis||"","Movement")+'</label>'+
+    '<label>Keep inside'+targets("boundary",o,"Whole page")+'</label>'+
+    (o.target?check("waitCheck","Wait for Check answers",o):"");
+  return '<details class="dropChoices"><summary>More interactions</summary><div class="stack">'+html+
+    '<label>Move with'+targets("follow",o,"No linked piece")+'</label>'+
+    '<label>Drop capacity<input type="number" min="0" max="60" value="'+(Number(o.capacity)||0)+'" data-field="capacity"></label>'+
+    '<p>0 allows unlimited drops. Set capacity for evenly spaced slots. Size pieces to fit each slot.</p>'+
+    check("arrange","Arrange drops in a grid",o)+
+    '<label>Page control'+options("boardAction",[["","None"],["check","Check answers"],["shuffle","Shuffle pieces"],["return","Return pieces"]],o.boardAction||"","Page control")+'</label>'+
+    '</div></details>';
+}
+function stepPicture(o) {
+  if (!o?.sequence?.length) return;
+  o.step=((o.step||0)+1)%(o.sequence.length+1);
+  redraw(o,{keepMotion:true});
+  teacherRoom.mark();
+}
+function limitMove(o,orig) {
+  if(o.dragAxis==="x") o.y=orig.y;
+  if(o.dragAxis==="y") o.x=orig.x;
+  const t=find(o.boundary);
+  if(t&&t!==o) {
+    const box=liveBox(t);
+    o.x=clamp(o.x,box.x,Math.max(box.x,box.x+box.w-o.w));
+    o.y=clamp(o.y,box.y,Math.max(box.y,box.y+box.h-o.h));
+  }
+}
+function moveFollowers(o,dx,dy) {
+  for(const t of page().items) if(t!==o&&t.follow===o.id) {
+    t.x=clamp(t.x+dx,0,W()-t.w); t.y=clamp(t.y+dy,0,H()-t.h);
+    if(node(t)) Object.assign(node(t).style,{left:t.x+"px",top:t.y+"px"});
+  }
+}
+function settle(o) {
+  const el=node(o);
+  if(!el) return;
+  el.style.cssText=pos(o)+(o.hidden?";display:none":"");
+  el.classList.toggle("grab",!!o.drag);
+  el.dataset.look=lookOf(o);
+}
+const occupants=(t,o)=>page().items.filter(a=>a!==o&&!a.hidden&&a.placed===t.id);
+function slotFor(t,o) {
+  const used=occupants(t,o);
+  const capacity=clamp(Math.floor(+t.capacity||0),0,60);
+  if(capacity&&used.length>=capacity) return null;
+  const box={...liveBox(t)};
+  let slot=0;
+  while(used.some(a=>a.slot===slot)) slot++;
+  if(t.arrange) {
+    const size=capacity||Math.max(1,Math.floor(box.w/o.w)*Math.floor(box.h/o.h));
+    const cols=Math.min(size,Math.max(1,Math.round(Math.sqrt(size*box.w/box.h))));
+    const rows=Math.ceil(size/cols);
+    if(slot>=cols*rows) return null;
+    box.w/=cols;box.h/=rows;
+    box.x+=box.w*(slot%cols);box.y+=box.h*Math.floor(slot/cols);
+  }
+  return {slot,box};
+}
+function placeBoardPiece(o,t,orig) {
+  const entry=slotFor(t,o);
+  if(!entry) {
+    if(o.spawn&&!orig.spawn) discardClone(o);
+    else {o.x=orig.x;o.y=orig.y;settle(o);}
+    toast("That space is full.");
+    return false;
+  }
+  o.placed=t.id; o.slot=entry.slot;
+  if(o.snap||t.arrange) {
+    const box=entry.box;
+    o.x=clamp(box.x+(box.w-o.w)/2,0,W()-o.w);
+    o.y=clamp(box.y+(box.h-o.h)/2,0,H()-o.h);
+  }
+  return true;
+}
+function pendingDrop(o,orig,e) {
+  const [x,y]=point(e);
+  const targets=new Set(page().items.filter(a=>a.waitCheck).flatMap(eligible));
+  const t=[...targets].find(t=>!t.hidden&&lookOf(t)!=="Disabled"&&gapToBox(liveBox(t),x,y)===0);
+  if(t&&!placeBoardPiece(o,t,orig)) return;
+  if(!t) delete o.placed;
+  o.look="Normal";o.checked=false;
+  settle(o);
+}
+function checkBoard() {
+  const list=page().items.filter(a=>a.waitCheck&&a.target&&!a.hidden&&!a.infinite);
+  if(!list.length) return toast("Add pieces set to wait for Check answers.");
+  let total=0;
+  for(const a of list) {
+    const ok=eligible(a).some(t=>t.id===a.placed);
+    if(ok) total++;
+    if(!a.checked&&a.placed) {
+      teacherRoom.record(a,ok);
+      if(ok) acceptPiece(a,find(a.placed));
+      else { fireRules(a,"Missed drop");show(find(a.missReveal)); }
+      a.checked=true;
+    }
+    a.look=ok?"Correct":a.placed?"Try again":"Normal"; settle(a);
+  }
+  if(total===list.length) celebrate();
+  toast(total+" of "+list.length+" correct"+(total===list.length?"!":" · Move a piece and check again."));
+}
+function allPlaced() {
+  const items=page().items.filter(a=>a.target&&!a.infinite);
+  if(!items.length||!items.every(a=>a.scored)||page().allDone) return;
+  page().allDone=true;
+  for(const o of page().items) fireRules(o,"All matched");
+}
+function acceptPiece(o,t) {
+  if(t.stepOn==="drop") stepPicture(t);
+  tryPictureChange(t,"drop");
+  fireRules(o,"Correct drop");
+  if(o.dropSound) playSound(o.dropSound);
+  else if(o.chime) ding();
+  show(find(o.reveal));
+  if(!o.scored) {
+    adjust(find(o.counter),"Add one");
+    o.scored=true;
+  }
+  if(o.freeze) o.drag=false;
+  allPlaced();
+  if(o.consume) {
+    show(o,true);
+    if(o.spawn) discardClone(o);
+  } else if(!o.path?.length) animate(o);
+}
+function mixList(items) {
+  const result=items.slice();
+  for(let i=result.length-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [result[i],result[j]]=[result[j],result[i]];
+  }
+  return result;
+}
+function boardAction(k) {
+  if(k==="check") return checkBoard();
+  if(!["return","shuffle"].includes(k)) return;
+  const design=(teacherRoom.pack?.project||project).pages[idx];
+  const source=design.items.filter(o=>o.drag);
+  const slots=k==="shuffle"?mixList(source):source;
+  page().items=page().items.filter(a=>!a.spawn);
+  source.forEach((a,i)=>{
+    const o=find(a.id);
+    if(!o) return;
+    const slot=slots[i], x=clamp(slot.x,0,W()-o.w),y=clamp(slot.y,0,H()-o.h);
+    moveFollowers(o,x-o.x,y-o.y);
+    Object.assign(o,{x,y,drag:true,hidden:a.hidden,look:a.look,checked:false});
+    delete o.placed; delete o.slot;
+  });
+  playPage(null,true);
+}
+let lastBoardTap;
+function boardTap(o) {
+  if(o.sequence?.length&&(!o.stepOn||o.stepOn==="tap")) stepPicture(o);
+  if(o.boardAction) boardAction(o.boardAction);
+  if(lastBoardTap?.o===o&&performance.now()-lastBoardTap.time<400) {
+    fireRules(o,"Double tap"); lastBoardTap=null;
+  } else lastBoardTap={o,time:performance.now()};
+}
+;
+// The workshop builds ordinary Studio objects. All batch operations use a
+// single history entry and leave the source project untouched on cancel.
+const workshop=(()=>{
+  let section="design", tool="", strokes=[], pageDraft=null;
+  const designs=[
+    ["palette","Theme & colors","Palette"],["gradient","Gradient fill","Sun"],["ink","Draw artwork","Pencil"],
+    ["shapes","Combine shapes","Shapes"],["vector","SVG colors","Paintbrush"],["grid","Arrange in a grid","Grid2X2"],
+    ["master","Master elements","Layers"],["bulk","Make copies from a list","Copy"],["text","Find & replace text","Type"],
+    ["swap","Replace a picture","Images"],["pages","Copy a page from…","FilePlus2"],["audit","Check lesson","Check"],["ppt","Import PowerPoint · beta","Upload"]
+  ];
+  const button=(k,name,i,style="outline")=>btn("make:"+k,i,name,style);
+  const choices=(id,title,values)=>'<label>'+esc(title)+'<select id="wk'+id+'">'+values.map(([k,v])=>'<option value="'+esc(k)+'">'+esc(v)+'</option>').join("")+'</select></label>';
+  const field=(k,title,v="",type="text")=>'<label>'+esc(title)+'<input id="wk'+k+'" type="'+type+'" value="'+esc(v)+'"></label>';
+  const val=id=>$("#wk"+id).value;
+  const num=(id,max)=>clamp(Math.floor(+val(id)||1),1,max);
+  const info=t=>'<p>'+esc(t)+'</p>';
+  function issue(t) {throw Error(t);}
+  const edit=fn=>{dialog.close();commit(fn);};
+  function layout(title,body,apply="Apply") {
+    const header='<div class="spread"><h2>'+esc(title)+'</h2>'+btn("dismiss","X","","","Close")+'</div>';
+    const tabs=[["design","Design"],["games","Activity builders"],["class","Classroom tools"]];
+    dialog.innerHTML='<div id="workshop">'+header+'<div class="wkTabs">'+tabs.map(([k,n])=>button(k,n,null,k===section?"active":"")).join("")+'</div>'+
+      '<div class="wkContent">'+body+'</div><div class="wkFoot"><span id="wkIssue" role="status"></span>'+
+      (apply?button("apply",apply,"Check","primary"):"")+'</div></div>';
+    if(!dialog.open) dialog.showModal();
+    dialog.scrollTop=0;
+  }
+  function menu(k) {
+    section=k; tool="";
+    const all=k==="design"?designs:lessonTools.catalog(k);
+    layout("Create",'<div class="wkTiles">'+all.map(([id,name,ico])=>button(id,name,ico,"wkTile")).join("")+'</div>',"");
+  }
+  const picks=()=>selection().filter(o=>!o.locked);
+  const color=(key,label,v)=>field(key,label,hex(v,"#5630ad"),"color");
+  const pictureList=()=>[...new Set([...uploadKeys().reverse(),...Object.keys(artwork),...Object.keys(collectionArt),...clipKeys])];
+  function inspector(k) {
+    tool=k;
+    const o=selected(), count=picks().length;
+    const title=designs.find(d=>d[0]===k)[1];
+    let html="",apply="Apply";
+    if(k==="palette") {
+      const colors=project.theme||["#f7f4ff","#392773","#a5dfce"];
+      html=info("Save three reusable colors to this project. Applying a theme changes unlocked text, shapes and solid page backgrounds.")+
+        '<div class="wkLine">'+colors.map((c,i)=>color(i,["Paper","Text","Shapes"][i],c)).join("")+'</div>'+
+        choices("Scope","Apply to",[["save","Palette only"],["page","This page"],["all","All pages"]]);
+    } else if(k==="gradient") {
+      html=info("Select one or more unlocked shapes. The first color is the shape fill.")+
+        '<div class="wkLine">'+color("First","Start",o?.color)+color("End","End",o?.gradient||"#13b5b0")+field("Angle","Angle in degrees",o?.gradientAngle??120,"number")+'</div>'+
+        '<div id="wkGradient"></div>'+choices("Kind","Fill",[["linear","Linear gradient"],["radial","Radial gradient"],["solid","Solid"]]);
+    } else if(k==="ink") {
+      strokes=[];
+      html='<div class="wkLine">'+color("Pen","Ink","#5934b7")+field("Stroke","Width",8,"number")+button("undoInk","Undo stroke","Undo2")+'</div><canvas width="1000" height="470" id="wkCanvas"></canvas>';
+      apply="Add drawing";
+    } else if(k==="shapes") {
+      html=info("Select at least two unlocked shapes. Creates a new transparent image from their silhouettes. The original shapes stay editable underneath.")+
+        choices("Kind","Operation",[["join","Union"],["cut","Cut the front from the back"],["keep","Intersection"]])+color("Fill","Result color",o?.color);
+    } else if(k==="vector") {
+      const palette=vectorColors(o);
+      html=palette.length?info("Recolor solid hexadecimal fills and strokes. The original stays in Uploads.")+
+        '<div class="wkLine">'+palette.map((c,i)=>color(i,c,c)).join("")+'</div>':info("Select an uploaded SVG with solid hexadecimal colors. Bitmap images cannot be recolored here.");
+      if(!palette.length) apply="";
+    } else if(k==="grid") {
+      html=info(count+" unlocked objects selected. Fit the selection into even rows and columns across this page.")+
+        field("Cols","Columns",Math.max(1,Math.ceil(Math.sqrt(count))),"number")+field("Gap","Spacing",16,"number");
+    } else if(k==="master") {
+      html=info("Repeat selected elements on every page. Edit a linked copy, then apply again to update its siblings. Positions scale with each page. Use for non-interactive headers, artwork and footers.")+
+        choices("Kind","Action",[["sync","Repeat or update on all pages"],["unlink","Detach this selection"]]);
+    } else if(k==="bulk"||k==="text") {
+      html=info(k==="bulk"?"Use a placeholder in text on the current page. Add one new page per value, keeping your original.":"Replace matching plain text across the project. Matching boxes adopt their base style.")+
+        field("Find",k==="bulk"?"Placeholder":"Find",k==="bulk"?"{word}":"")+
+        (k==="bulk"?'<label>One value per line, up to 80<textarea rows="5" id="wkValues"></textarea></label>':field("With","Replace with"))+
+        '<p id="wkCount"></p>';
+      apply=k==="bulk"?"Add pages":"Replace all";
+    } else if(k==="swap") {
+      html=info("Select an image first. Every use of that picture in this project will change, including backgrounds, flips and picture sequences.")+
+        '<div class="wkLine">'+(o?.asset?img(src(o.asset)):"")+choices("Picture","New picture",pictureList().map(a=>[a,labelFor(a)]))+'<span id="wkNew"></span></div>';
+    } else if(k==="pages") {
+      html=choices("Project","Copy from",library.projects.filter(p=>!library.desks[p.id]?.trashed).map(p=>[p.id,p.name]))+
+        '<div id="wkPages"></div><div id="wkPreview"></div>'+info("Links to pages outside this project need a new destination.");
+      apply="Copy into this lesson";
+    } else if(k==="audit") {
+      const issues=[];
+      project.pages.forEach((p,i)=>{
+        const ids=new Set(p.items.map(o=>o.id));
+        if(p.bg&&!src(p.bg)) issues.push("Page "+(i+1)+" · missing background");
+        for(const a of p.items) {
+          const prefix="Page "+(i+1)+" · "+describe(a)+" · ";
+          if(a.click==="Go to page"&&!project.pages.some(b=>b.linkId&&b.linkId===a.pageTarget)) issues.push(prefix+"missing page link");
+          if(a.click==="Open website"&&!websiteAddress(a.websiteUrl)) issues.push(prefix+"invalid website");
+          if([...refs.map(k=>a[k]),...(a.otherTargets||[]),...[...(a.actions||[]),...rulesOf(a)].map(r=>r.to)].some(id=>id&&!ids.has(id))) issues.push(prefix+"missing linked object");
+          if([a.asset,a.reverse,a.afterAsset,...(a.sequence||[])].some(x=>x&&!src(x))) issues.push(prefix+"missing image");
+          if(a.waitCheck&&!p.items.some(b=>b.boardAction==="check")) issues.push(prefix+"add a Check answers control");
+        }
+      });
+      html=info("Checks saved destinations, picture references and deferred answers. External sites still need a live test.")+
+        (issues.length?issues.map(info).join(""):info("No missing references found."));apply="";
+    }
+    layout(title,html,apply);
+    if(k==="ink") drawPad();
+    if(k==="swap") ($("#wkPicture").onchange=()=>$("#wkNew").innerHTML=img(src(val("Picture"))))();
+    if(k==="pages") ($("#wkProject").onchange=()=>{
+      const p=library.projects.find(a=>a.id===val("Project"));
+      $("#wkPages").innerHTML=choices("Page","Page",p.pages.map((a,i)=>[i,(i+1)+" · "+(a.pageName||"Untitled")]));
+      ($("#wkPage").onchange=()=>{
+        pageDraft=p.pages[+val("Page")];$("#wkPreview").innerHTML=thumb(pageDraft,290);
+      })();
+    })();
+    if(k==="gradient") ($(".wkContent").oninput=()=>$("#wkGradient").style.background=gradient({color:val("First"),gradient:val("End"),gradientAngle:+val("Angle"),radial:val("Kind")==="radial"}))();
+    if(k==="bulk"||k==="text") ($("#wkFind").oninput=()=>{
+      $("#wkCount").textContent=val("Find")?matching().length+" matching text boxes":"";
+    })();
+  }
+  function matching() {
+    return (tool==="bulk"?[page()]:project.pages).flatMap(p=>p.items.filter(a=>a.text?.includes(val("Find"))));
+  }
+  function gradient(o) {
+    const colors=hex(o.color,"#7041ca")+","+hex(o.gradient,"#ffffff")+")";
+    return (o.radial?"radial-gradient(circle,":"linear-gradient("+(Number(o.gradientAngle)||0)+"deg,")+colors;
+  }
+  function addArt(url,name,w,h,x,y) {
+    const id=uid();
+    library.assets[id]={url,name,ratio:w/h};
+    fileIn(id);
+    const a=piece(name,x,y,w,h,{asset:id});
+    page().items.push(a);selectMany([a]); right="Design";
+  }
+  function drawPad() {
+    const c=$("#wkCanvas"), ctx=c.getContext("2d");
+    const xy=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height];};
+    c.onpointerdown=e=>{
+      c.setPointerCapture(e.pointerId);
+      strokes.push({points:[xy(e)],color:val("Pen"),width:num("Stroke",100)});
+    };
+    c.onpointermove=e=>{
+      if(!c.hasPointerCapture(e.pointerId)||!strokes.length) return;
+      strokes.at(-1).points.push(xy(e));paint();
+    };
+    function paint(){
+      ctx.clearRect(0,0,c.width,c.height);
+      for(const line of strokes){
+        ctx.lineWidth=line.width;ctx.strokeStyle=line.color;ctx.lineCap=ctx.lineJoin="round";
+        ctx.beginPath();for(const pt of line.points) ctx.lineTo(...pt);ctx.stroke();
+      }
+    }
+    paint();
+  }
+  function vectorText(o) {
+    const url=library.assets[o?.asset]?.url||"";
+    if(!/^data:image\/svg\+xml;base64,/.test(url)) return "";
+    return new TextDecoder().decode(Uint8Array.from(atob(url.split(",")[1]),c=>c.charCodeAt(0)));
+  }
+  function vectorColors(o) {
+    return [...new Set(vectorText(o).match(/#[0-9a-f]{6}\b/gi)||[])].slice(0,32);
+  }
+  function assemble(items) {
+    if(items.length<2) issue("Select two or more shapes.");
+    const b=bounds(items), c=document.createElement("canvas"), g=c.getContext("2d");
+    const scale=Math.min(2,4096/Math.max(b.w,b.h));
+    c.width=Math.ceil(b.w*scale); c.height=Math.ceil(b.h*scale);
+    g.scale(scale,scale);g.translate(-b.x,-b.y);
+    g.fillStyle=val("Fill");
+    items.forEach((a,i)=>{
+      if(i)g.globalCompositeOperation={join:"source-over",cut:"destination-out",keep:"source-in"}[val("Kind")];
+      g.save();g.translate(a.x+a.w/2,a.y+a.h/2);g.rotate((a.angle||0)*Math.PI/180);g.scale(a.w/100,a.h/100);g.translate(-50,-50);
+      const p=new Path2D();
+      if(a.shape==="Circle") p.ellipse(50,50,50,50,0,0,Math.PI*2);
+      else if(polygons[a.shape]) for(const pair of polygons[a.shape].split(",")){
+        const [x,y]=pair.split(" ");p.lineTo(parseFloat(x),parseFloat(y));
+      }
+      else if(["Bubble","Heart"].includes(a.shape)) p.addPath(new Path2D(shapeArt(a).match(/ d="([^"]+)"/)[1]));
+      else p.roundRect(0,0,100,100,a.shape==="Rounded"?18:0);
+      g.fill(p);g.restore();
+    });
+    if(!g.getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v)) issue("That operation would be empty.");
+    edit(()=>addArt(c.toDataURL(),"Combined shape",b.w,b.h,b.x,b.y));
+  }
+  function apply() {
+    const items=picks(), o=selected();
+    if(tool==="palette") {
+      const theme=[0,1,2].map(val);
+      return edit(()=>{
+        project.theme=theme;
+        const pages=val("Scope")==="all"?project.pages:val("Scope")==="page"?[page()]:[];
+        for(const p of pages){
+          p.color=theme[0];
+          for(const a of p.items) if(!a.locked){
+            if(a.shape) a.color=theme[2]; else if(a.text!=null) a.color=theme[1];
+          }
+        }
+      });
+    }
+    if(tool==="gradient") {
+      const shapes=items.filter(a=>a.shape);
+      if(!shapes.length) issue("Select a shape, then open Gradient fill.");
+      return edit(()=>shapes.forEach(a=>Object.assign(a,{color:val("First"),gradient:val("Kind")==="solid"?"":val("End"),radial:val("Kind")==="radial",gradientAngle:+val("Angle")})));
+    }
+    if(tool==="ink") {
+      if(!strokes.some(s=>s.points.length>1)) issue("Draw a line first.");
+      const w=Math.min(W()*.65,H()),h=w*.47;
+      return edit(()=>addArt($("#wkCanvas").toDataURL(),"Drawing",w,h,(W()-w)/2,(H()-h)/2));
+    }
+    if(tool==="shapes") return assemble(items.filter(a=>a.shape));
+    if(tool==="vector"){
+      const colors=vectorColors(o);
+      const svg=vectorText(o).replace(/#[0-9a-f]{6}\b/gi,k=>colors.includes(k)?val(colors.indexOf(k)):k);
+      const url="data:image/svg+xml;base64,"+btoa(Array.from(new TextEncoder().encode(svg),n=>String.fromCharCode(n)).join(""));
+      return edit(()=>{
+        const id=uid();library.assets[id]={...library.assets[o.asset],url,name:"Recolored artwork"};fileIn(id);o.asset=id;
+      });
+    }
+    if(tool==="grid") {
+      if(!items.length) issue("Select objects first.");
+      const cols=Math.min(items.length,num("Cols",30)),rows=Math.ceil(items.length/cols);
+      const gap=Math.max(0,+val("Gap")||0), w=(W()-gap*(cols+1))/cols,h=(H()-gap*(rows+1))/rows;
+      if(Math.min(w,h)<24) issue("Reduce the spacing or select fewer items.");
+      return edit(()=>items.forEach((a,i)=>{
+        const scale=Math.min(w/a.w,h/a.h);a.w*=scale;a.h*=scale;
+        if(a.size) a.size*=scale;
+        a.x=gap+(i%cols)*(w+gap)+(w-a.w)/2;
+        a.y=gap+Math.floor(i/cols)*(h+gap)+(h-a.h)/2;
+      }));
+    }
+    if(tool==="master") {
+      if(!items.length) issue("Select objects to repeat.");
+      if(items.some(a=>a.drag||a.click||a.widget||a.site||a.zone||a.rules?.length||a.group)) issue("Choose ungrouped decoration or text without interactions.");
+      return edit(()=>items.forEach(a=>{
+        if(val("Kind")==="unlink"){delete a.master;return;}
+        a.master ||= uid();
+        for(const p of project.pages) if(p!==page()){
+          const t=p.items.find(x=>x.master===a.master);
+          const next=copy(a), sx=W(p)/W(),sy=H(p)/H();
+          next.id=t?.id||uid();next.x*=sx;next.w*=sx;next.y*=sy;next.h*=sy;
+          if(next.size)next.size*=Math.min(sx,sy);
+          if(t) p.items[p.items.indexOf(t)]=next;else p.items.push(next);
+        }
+      }));
+    }
+    if(tool==="text"||tool==="bulk"){
+      const search=val("Find");
+      if(!search||!matching().length) issue("Enter text that appears in the lesson.");
+      function replace(a,v) {
+        a.text=a.text.replaceAll(search,()=>v);delete a.runs;
+      }
+      if(tool==="text")return edit(()=>matching().forEach(a=>replace(a,val("With"))));
+      const rows=val("Values").split(/\n/).map(t=>t.trim()).filter(Boolean);
+      if(!rows.length||rows.length>80) issue("Enter 1 to 80 values.");
+      const source=page();
+      return edit(()=>rows.forEach(v=>{
+        const p=duplicatePage(source);
+        p.pageName=v.slice(0,72);
+        p.items.filter(a=>a.text?.includes(search)).forEach(a=>replace(a,v));project.pages.push(p);
+      }));
+    }
+    if(tool==="swap"){
+      if(!o?.asset||!src(o.asset)) issue("Select a picture first.");
+      const old=o.asset, key=val("Picture");
+      if(old===key) issue("Choose a different picture.");
+      return edit(()=>project.pages.forEach(p=>{
+        if(p.bg===old)p.bg=key;
+        for(const a of p.items) {
+          for(const f of ["asset","afterAsset","reverse"]) if(a[f]===old) a[f]=key;
+          if(a.sequence) a.sequence=a.sequence.map(v=>v===old?key:v);
+        }
+      }));
+    }
+    if(tool==="pages")return edit(()=>{
+      const p=duplicatePage(pageDraft);
+      for(const a of p.items) delete a.master;
+      project.pages.splice(++idx,0,p);selectMany([]);
+    });
+  }
+  function route(k) {
+    try{
+      if(["design","games","class"].includes(k)) return menu(k);
+      if(k==="ppt")return deckPanel(layout);
+      if(k==="undoInk"){strokes.pop();return drawPad();}
+      if(k==="apply")return section==="design"?apply():lessonTools.apply(tool);
+      if(designs.some(d=>d[0]===k))return inspector(k);
+      tool=k;lessonTools.setup(k,layout);
+    }catch(e){if($("#wkIssue"))$("#wkIssue").textContent=e.message;else toast(e.message);}
+  }
+  return {route,gradient};
+})();
+;
+// Teacher-authored activities use the editor's regular objects, so layouts,
+// photos, text, events and audio can be changed after inserting a page.
+const lessonTools=(()=>{
+  const games=[
+    ["sort","Sorting","Layers","Where does it go?","Fruit | Apple, Pear, Peach\nVegetables | Pea, Corn, Carrot","Use 2–3 rows. Type a category, a vertical bar and up to four comma-separated cards."],
+    ["order","Sequencing","ArrowRight","Put these in order","Seed\nSprout\nFlower","Enter 2–6 steps in the correct order."],
+    ["memory","Memory pairs","Copy","Find the pairs","Sun\nMoon\nStar\nCloud","Enter 2–8 pairs. Use one label or two matching labels separated by |."],
+    ["puzzle","Picture puzzle","Images","Put the picture together","", "Choose an image to split into six movable pieces."],
+    ["paint","Tap to color","Paintbrush","Color the shapes","Star\nHeart\nCircle\nDiamond\nTriangle\nSquare","One shape per line. Tap to cycle colors."],
+    ["trace","Tracing","Pencil","Trace with the pen","Aa","One letter or short word per page. Use the pen in Present."],
+    ["frame","Ten-frame","Grid2X2","Fill the ten-frame","", "Drag counters onto the spaces."],
+    ["count","Counting mat","Plus","Count the stars","5","Enter a number from 1 to 10."],
+    ["pattern","Patterns","Shapes","What comes next?","A\nB\nA\nB\nA\nB","Enter 3–6 symbols. Children complete the last two spaces."],
+    ["spell","Build a word","Type","Build the word","APPLE","One word per line, up to eight letters."],
+    ["letters","Letter matching","Type","Match each letter","A | a\nB | b\nC | c","Use 2–5 rows with labels separated by |."],
+    ["phonics","Sound matching","Volume2","Match the beginning sound","B | Ball\nF | Fish\nS | Sun","Use 2–5 sound and word pairs. Select a card in Studio to add a tap sound."],
+    ["story","Interactive book","BookText","Our story","A tiny seed slept.\nThe rain fell.\nA flower bloomed.","One sentence per page. Add your pictures in the open space."],
+    ["mystery","Mystery picture","Eye","What is hiding?","","Choose a picture, then tap the tiles to uncover it."],
+    ["bingo","Bingo","Grid2X2","Picture words","Cat\nDog\nFish\nSun\nHat\nBee\nBus\nFox\nCup","Enter 4, 9 or 16 different words. Tap to mark each one."],
+    ["choice","Choice board","MousePointerClick","What would you choose?","Books\nBlocks\nArt\nMusic","Tap to select. Tap again to clear a choice."],
+    ["graph","Interactive graph","Layers","Which is your favorite?","Apple\nBanana\nPear","Use 2–5 options. Tap a column to vote."]
+  ];
+  const classroom=[
+    ["calendar","Calendar","Grid2X2","Our calendar","","Shows the current month when the page opens. Tap dates to mark them."],
+    ["days","Days of the week","Sun","What day is it?","","Highlights today automatically. Tap another day to explore."],
+    ["weather","Weather","Cloud","How is the weather?","Sunny\nCloudy\nRainy\nSnowy\nWindy","Tap the weather to select it."],
+    ["attendance","Attendance","Home","Who is here?","A\nB\nC\nD","Use classroom symbols or aliases. Tap to mark present."],
+    ["schedule","Visual schedule","Check","Our day","Arrival\nBreakfast\nCircle time\nCenters\nOutside\nLunch","Tap an activity to mark it done."],
+    ["jobs","Class jobs","Smile","Our helpers","Line leader\nDoor holder\nHelper\nLibrarian","Use one job per line. Edit the movable labels after inserting."],
+    ["feelings","Feelings","Heart","How are you feeling?","Happy\nSad\nExcited\nWorried\nCalm","Tap a feeling to choose it."],
+    ["vote","Question of the day","MessageCircle","Do you like snow?","Yes\nNo","Tap each answer to add a vote."],
+    ["centers","Center rotations","RotateCcw","Center time","Blocks\nArt\nLibrary\nScience","One center per line. Tap Rotate to move groups."],
+    ["first","First / Then","ArrowRight","Our plan","Clean up\nPlay outside","Two lines. Tap to mark each step complete."],
+    ["jar","Reward jar","Star","Our star jar","10","Enter a goal from 1 to 30. Tap to add stars."],
+    ["pick","Student picker","Sparkles","Whose turn is it?","Red\nBlue\nGreen","One public alias per line. Tap to pick at random."],
+    ["time","Classroom clock","Timer","What time is it?","","Uses the Mac clock while presenting."],
+    ["countdown","Countdown","Timer","Days until our celebration","","Choose a date. The number of days updates in Present."]
+  ];
+  const catalog=k=>k==="games"?games:classroom;
+  const entry=k=>[...games,...classroom].find(a=>a[0]===k);
+  const colors=["#e0d7ff","#c6f1e3","#ffdfb4","#cfe9ff","#ffd4de","#f5eca4"];
+  const invalid=t=>{throw Error(t);};
+  let draft;
+  function setup(k,layout){
+    const [,name,,title,sample,hint]=entry(k);
+    const image=["mystery","puzzle"].includes(k);
+    const iconOptions=[...uploadKeys().reverse(),...Object.keys(artwork),...Object.keys(collectionArt),...clipKeys];
+    const date=new Date();date.setDate(date.getDate()+7);
+    const body='<div class="wkBuilder"><div class="wkFields"><label>Title<input id="lsTitle" maxlength="58" value="'+esc(title)+'"></label>'+
+      (sample?'<label>Content<textarea id="lsRows" maxlength="2500" rows="6">'+esc(sample)+'</textarea></label>':"")+
+      (image?'<label>Picture<select id="lsPicture">'+iconOptions.map(key=>'<option value="'+esc(key)+'">'+esc(labelFor(key))+'</option>').join("")+'</select></label>':"")+
+      (k==="countdown"?'<label>Event date<input id="lsDate" type="date" value="'+date.toLocaleDateString("sv-SE")+'"></label>':"")+
+      info(hint)+(k==="attendance"||k==="pick"?info("Text here is part of the exported lesson. Keep student records in Classroom."):"")+
+      '<div class="wkLine"><label>Background<input id="lsBg" type="color" value="#f7f4ff"></label><label>Accent<input id="lsAccent" type="color" value="#5434a3"></label></div>'+
+      (["order","sort","spell","pattern","letters","phonics","puzzle"].includes(k)?'<label class="wkCheck"><input id="lsCheck" type="checkbox"> Wait for Check answers</label>':"")+
+      '</div><div class="wkPreview"></div></div>';
+    layout(name,body,"Add to lesson");
+    ($(".wkFields").oninput=()=>{
+      draft=null;
+      try{
+        draft=build(k);
+        $(".wkPreview").innerHTML=thumb(draft[0],Math.min(383,innerWidth*.42))+info(draft.length+" page"+(draft.length===1?"":"s")+" · Edit each piece after adding.");
+        $("#wkIssue").textContent="";
+      }catch(e){$(".wkPreview").innerHTML="";$("#wkIssue").textContent=e.message;}
+    })();
+  }
+  function info(t){return "<p>"+esc(t)+"</p>";}
+  function build(k){
+    const title=$("#lsTitle").value.trim()||entry(k)[3], accent=$("#lsAccent").value;
+    const rows=($("#lsRows")?.value||"").split("\n").map(t=>t.trim()).filter(Boolean);
+    const check=!!$("#lsCheck")?.checked;
+    const pages=[];
+    let p;
+    function start(){
+      p=gamePage(title);p.color=$("#lsBg").value;pages.push(p);
+      put(gameText(title,26,14,908,62,Math.min(43,Math.floor(1310/title.length)),{color:accent}));
+    }
+    function put(o){p.items.push(o);return o;}
+    function card(text,x,y,w,h,i=0,props={}){
+      const size=Math.max(12,Math.min(40,h*.45,w*1.55/Math.max(2,text.length)));
+      return put(gameNotice(text,x,y,w,h,size,i<0?accent:colors[i%colors.length],i<0?"#ffffff":gamePalette.ink,props));
+    }
+    function range(min,max,values=rows){
+      if(values.length<min||values.length>max) invalid("Use "+(min===max?min:min+"–"+max)+" entries.");
+    }
+    function slots(n,fn,cols=Math.min(4,Math.ceil(Math.sqrt(n*1.5))),top=95,height=410){
+      const w=900/cols,h=height/Math.ceil(n/cols);
+      for(let i=0;i<n;i++)fn(i,38+i%cols*w,top+Math.floor(i/cols)*h,w-16,h-14);
+    }
+    const drop=target=>({drag:true,snap:true,freeze:true,back:true,target:target.id,waitCheck:check,dropSound:"cue-ping"});
+    const zone=(x,y,w,h,props={})=>put(piece("Answer space",x,y,w,h,{asset:"",zone:"drop",capacity:1,...props}));
+    function controls(){
+      card("Shuffle",42,465,165,53,0,{boardAction:"shuffle"});
+      card("Start over",220,465,190,53,1,{boardAction:"return"});
+      if(check)card("Check answers",645,465,275,53,-1,{boardAction:"check"});
+    }
+    if(!rows.length&&entry(k)[4])invalid("Enter at least one item.");
+    if(rows.length>30)invalid("Use at most 30 lines.");
+    if(rows.some(r=>r.length>130))invalid("Shorten each line to 130 characters.");
+    if(["story","trace","spell"].includes(k)){
+      for(const row of rows){
+        start();
+        if(k==="story"){
+          card(row,55,344,850,92,0);
+          if(pages.length>1)card("‹ Back",48,458,145,56,1,{school:"back"});
+          if(pages.length<rows.length)card("Next ›",760,458,145,56,-1,{click:"Next page"});
+        } else if(k==="trace"){
+          if(row.length>12)invalid("Use 12 characters or fewer per line.");
+          put(gameText(row,60,96,840,370,Math.min(210,1100/row.length),{color:"#b2a7d3",letterEffect:"trace"}));
+        } else ordered(Array.from(row));
+      }
+      return pages;
+    }
+    function ordered(steps){
+      range(2,8,steps);
+      const w=880/steps.length;
+      const targets=steps.map((text,i)=>{
+        const x=43+w*i;
+        card(String(i+1),x,105,w-8,108,i);
+        return zone(x,105,w-8,108);
+      });
+      const deck=steps.map((text,i)=>({text,i}));
+      const visible=k==="pattern"?deck.slice(0,-2):[];
+      for(const {text,i} of visible)card(text,43+w*i,105,w-8,108,i);
+      mixList(deck.slice(visible.length)).forEach(({text,i},j)=>{
+        const a=card(text,47+w*j,284,w-16,100,1,drop(targets[i]));
+        a.otherTargets=targets.filter((t,n)=>n!==i&&n>=visible.length&&steps[n]===text).map(t=>t.id);
+      });
+      controls();
+    }
+    start();
+    if(k==="order"||k==="pattern"){
+      range(k==="order"?2:3,6);ordered(rows);
+    }else if(k==="sort"){
+      range(2,3);
+      const deck=[];
+      rows.forEach((line,i)=>{
+        const [title,words]=line.split("|").map(s=>s.trim());
+        const list=words?.split(",").map(t=>t.trim()).filter(Boolean)||[];
+        if(!title||!list.length||list.length>4)invalid("Use a category and 1–4 cards in each row.");
+        const x=40+890/rows.length*i,w=880/rows.length-14;
+        card(title,x,85,w,50,i);
+        const target=card("",x,140,w,155,i,{capacity:4,arrange:true,alt:title});
+        for(const text of list)deck.push({text,target});
+      });
+      const mixed=mixList(deck);
+      slots(deck.length,(i,x,y,w,h)=>card(mixed[i].text,x,y,Math.min(125,w),Math.min(63,h),-1,drop(mixed[i].target)),Math.min(6,deck.length),311,145);
+      controls();
+    }else if(k==="letters"||k==="phonics"){
+      range(2,5);
+      const pairs=rows.map(r=>r.split("|").map(x=>x.trim()));
+      if(pairs.some(r=>r.length!==2||!r[0]||!r[1]))invalid("Separate two matching labels with |.");
+      const h=354/rows.length;
+      const targets=pairs.map((a,i)=>{
+        card(a[1],477,90+h*i,218,h-8,i);
+        card("",707,90+h*i,183,h-8,i);
+        return zone(707,90+h*i,183,h-8);
+      });
+      mixList(pairs).forEach((a,i)=>card(a[0],122,94+h*i,175,h-16,-1,drop(targets[pairs.indexOf(a)])));
+      controls();
+    }else if(k==="memory"){
+      range(2,8);
+      const deck=mixList(rows.flatMap((r,i)=>{
+        const [a,b]=r.split("|");return [a,b||a].map(text=>({text:text.trim(),pair:i}));
+      }));
+      slots(deck.length,(i,x,y,w,h)=>card(deck[i].text,x,y,w,h,0,{school:"memory",pair:deck[i].pair,backColor:accent}));
+    }else if(k==="mystery"){
+      put(gamePicture($("#lsPicture").value,150,86,660,420));
+      for(let i=0;i<12;i++)card(String(i+1),150+(i%4)*165,86+Math.floor(i/4)*140,165,140,i,{school:"hide",radius:0});
+    }else if(k==="puzzle"){
+      const ids=mixList([0,1,2,3,4,5]);
+      put(gameTile("Puzzle board",32,101,408,298,"#ded6f8"));
+      const slots=ids.map((_,i)=>zone(41+i%3*130,110+Math.floor(i/3)*140,130,140));
+      ids.forEach((n,i)=>put(gamePicture($("#lsPicture").value,488+i%3*149,100+Math.floor(i/3)*165,130,140,{...drop(slots[n]),slice:n})));
+      controls();
+    }else if(k==="paint"){
+      range(1,12);
+      if(rows.some(key=>!Object.hasOwn(shapes,key)))invalid("Use Circle, Square, Rounded, Bubble, Triangle, Star, Heart, Arrow or Diamond.");
+      slots(rows.length,(i,x,y,w,h)=>put(piece(rows[i],x,y,w,h,{asset:"",shape:rows[i],color:"#d6d2e2",school:"paint"})));
+    }else if(k==="count"||k==="frame"){
+      const count=k==="frame"?10:+rows[0];
+      if(!Number.isInteger(count)||count<1||count>10)invalid("Use a whole number from 1 to 10.");
+      const targets=[];
+      for(let i=0;i<count;i++) {
+        const x=45+i%5*137,y=132+Math.floor(i/5)*143;
+        card(String(i+1),x,y,129,135,i);
+        targets.push(zone(x,y,129,135));
+      }
+      put(gamePicture("Gold star",765,170,138,138,{...drop(targets[0]),infinite:true,otherTargets:targets.slice(1).map(o=>o.id)}));
+      put(gameText("Drag a star",720,328,225,62,27));
+    }else if(k==="graph"||k==="vote"){
+      range(2,5);
+      slots(rows.length,(i,x,y,w,h)=>card(rows[i],x,y,w,h,i,{school:"vote",votes:0}),rows.length);
+    }else if(k==="time"||k==="countdown"){
+      if(k==="countdown"&&!$("#lsDate").value)invalid("Choose an event date.");
+      card(k==="time"?"Clock":"Days left",110,139,740,285,-1,{school:k,until:$("#lsDate")?.value});
+    }else if(k==="calendar"){
+      put(gameText("Month",90,76,780,43,30,{school:"month"}));
+      const days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+      for(let i=0;i<7;i++)put(gameText(days[i],49+i*124,121,118,36,22));
+      slots(42,(i,x,y,w,h)=>card("",x,y,w,h,i%7,{school:"date",cell:i,radius:9}),7,163,366);
+    }else if(k==="days"){
+      slots(7,(i,x,y,w,h)=>card(["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][i],x,y,w,h,i,{school:"day",weekday:i}),4);
+    }else if(k==="pick"){
+      put(piece("Random picker",116,180,728,170,{asset:"",widget:"picker",choices:rows.join("\n")}));
+    }else if(k==="jar"){
+      const goal=+rows[0];
+      if(!Number.isInteger(goal)||goal<1||goal>30)invalid("Choose a goal from 1 to 30.");
+      card("Stars",129,108,702,371,0,{school:"jar",goal});
+    }else if(k==="centers"||k==="jobs"){
+      range(2,6);
+      slots(rows.length,(i,x,y,w,h)=>{
+        card(rows[i],x,y,w,h*.45,i);
+        card((k==="centers"?"Group ":"Helper ")+(i+1),x,y+h*.5,w,h*.46,-1,{school:k==="centers"?"group":"",drag:k==="jobs"});
+      },Math.min(3,rows.length),100,335);
+      if(k==="centers")card("Rotate",362,456,236,62,-1,{school:"rotate"});
+    }else{
+      range(k==="first"?2:1,k==="first"?2:16);
+      if(k==="bingo"&&(![4,9,16].includes(rows.length)||new Set(rows).size!==rows.length))invalid("Use 4, 9 or 16 unique entries.");
+      const list=k==="bingo"?mixList(rows):rows;
+      slots(rows.length,(i,x,y,w,h)=>card((k==="first"?(i?"Then · ":"First · "):"")+list[i],x,y,w,h,i,{school:["feelings","choice","weather"].includes(k)?"choice":"toggle"}),k==="bingo"?Math.sqrt(rows.length):undefined);
+    }
+    return pages;
+  }
+  function apply(){
+    if(!draft?.length)invalid("Check the settings above.");
+    const pages=draft, current=page();
+    for(const p of pages)fitGamePage(p,W(),H());
+    const replace=project.pages.length===1&&!current.items.length&&!current.bg&&!current.pageName&&!current.linkId&&current.color==="#ffffff";
+    dialog.close();
+    commit(()=>{
+      idx=replace?0:project.pages.length;
+      project.pages.splice(idx,replace?1:0,...pages);
+      selectMany([]);left="Activities";right="";
+    });
+    draft=null;
+    toast("Added to the lesson. Select any piece to edit it.");
+  }
+  const dateInfo=(o,now=new Date())=>{
+    const first=new Date(now.getFullYear(),now.getMonth(),1).getDay();
+    const day=o.cell-first+1;
+    const end=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+    return {day:day>0&&day<=end?day:0, key:now.getFullYear()+"-"+now.getMonth()};
+  };
+  function art(o) {
+    if(Number.isInteger(o.slice)&&o.slice>=0&&o.slice<6){
+      return '<div class="art" style="position:relative;width:100%;height:100%;overflow:hidden"><img draggable="false" alt="" style="position:absolute;object-fit:cover;width:300%;height:200%;max-width:none;left:-'+100*(o.slice%3)+'%;top:-'+100*Math.floor(o.slice/3)+'%" src="'+esc(src(o.asset))+'"></div>';
+    }
+    if(o.cardPicture && src(o.asset) && !(o.school==="memory" && playing&&!o.up&&!o.matched)){
+      const selected=o.matched||o.marked;
+      return '<div class="art lessonPic" style="border-radius:'+Number(o.radius||12)+'px;background:'+hex(o.labelColor,"#ffffff")+';box-shadow:'+(selected?"inset 0 0 0 5px #188764":"none")+'">'+img(src(o.asset),"")+
+        '<strong style="color:'+hex(o.color,"#24183a")+';font-size:'+Math.min(o.size,o.h*.24)+'px">'+(selected?"✓ ":"")+esc(o.text)+'</strong></div>';
+    }
+    const now=new Date();
+    const label=(text,extra={})=>textArt({...o,text,...extra});
+    const selected={labelColor:"#226858",color:"#ffffff"};
+    switch(o.school){
+      case "date":{
+        const {day,key}=dateInfo(o,now);
+        if(!day)return '<div class="art"></div>';
+        const marked=o.marked===key;
+        return label(String(day),{size:o.h*.57,...(marked?selected:day===now.getDate()?{labelColor:"#6339aa",color:"#ffffff"}:{})});
+      }
+      case "month":return label(now.toLocaleDateString([],{month:"long",year:"numeric"}));
+      case "day":return o.marked??(o.weekday===now.getDay()) ?label(o.text,selected):null;
+      case "choice":case "toggle":return o.marked?label("✓ "+o.text,selected):null;
+      case "memory":return playing&&!o.up&&!o.matched?label("?",{color:"#fff",labelColor:hex(o.backColor,"#5831a7"),size:o.h*.44}):o.matched?label(o.text,selected):null;
+      case "vote":{
+        const max=Math.max(1,...pageVotes(o));
+        const amount=Number(o.votes)||0;
+        return '<div class="art voteBox" style="background:'+hex(o.labelColor,"#d8f1e4")+';font-size:'+o.h*.065+'px"><span>'+esc(o.text)+'</span><div><i style="height:'+amount/max*100+'%"></i></div><b>'+amount+'</b></div>';
+      }
+      case "jar":return label("★".repeat(clamp(o.stars||0,0,30))+"☆".repeat(clamp(o.goal-(o.stars||0),0,30))+"\n"+(o.stars||0)+" / "+o.goal,{size:Math.min(o.w*.072,o.h*.136),color:"#764509",labelColor:"#fff1bb"});
+      case "time":return label(now.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}),{size:o.w*.15});
+      case "countdown":{
+        const days=Math.max(0,Math.round((Date.parse(o.until)-Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()))/86400000));
+        return label(days===0?"Today or earlier":days+" day"+(days===1?"":"s"),{size:o.w*.115});
+      }
+    }
+    return null;
+  }
+  function pageVotes(o){
+    if(!playing||!live?.pages[idx]?.items.includes(o))return [Number(o.votes)||0];
+    return page().items.filter(x=>x.school==="vote").map(x=>x.votes||0);
+  }
+  function tap(o) {
+    const same=()=>page().items.filter(a=>a.school===o.school);
+    switch(o.school){
+      case "back":act("prev");return true;
+      case "hide":show(o,true);break;
+      case "jar":
+        if((o.stars||0)<o.goal){
+          o.stars=(o.stars||0)+1;redraw(o);
+          if(o.stars===o.goal)celebrate();
+        }
+        break;
+      case "date":{
+        const {day,key}=dateInfo(o);
+        if(day){o.marked=o.marked===key?"":key;redraw(o);}
+        break;
+      }
+      case "day":case "choice":{
+        const next=!o.marked;
+        for(const a of same()){a.marked=a===o&&next;redraw(a);}break;
+      }
+      case "toggle":o.marked=!o.marked;redraw(o);break;
+      case "paint":o.paintIndex=((o.paintIndex??-1)+1)%colors.length;o.color=colors[o.paintIndex];redraw(o);break;
+      case "vote":o.votes=(o.votes||0)+1;same().forEach(a=>redraw(a));break;
+      case "rotate":{
+        const labels=page().items.filter(a=>a.school==="group");
+        const text=labels.map(a=>a.text);text.unshift(text.pop());
+        labels.forEach((a,i)=>{a.text=text[i];redraw(a);});break;
+      }
+      case "memory":{
+        if(o.matched)break;
+        const cards=same(), open=cards.filter(a=>a.up&&!a.matched);
+        if(open.length>1){for(const a of open){a.up=false;redraw(a);}open.length=0;}
+        if(o.up)break;
+        o.up=true;redraw(o);
+        if(open.length){
+          const first=open[0],ok=first.pair===o.pair;
+          teacherRoom.record(first,ok,"pair-"+first.pair);
+          if(ok) {
+            first.matched=o.matched=true;redraw(first);redraw(o);ding();
+            if(cards.every(a=>a.matched))celebrate();
+          } else toast("Try another pair");
+        }
+        break;
+      }
+    }
+    return false;
+  }
+  function tick(){
+    if(!playing||!live?.pages[idx])return;
+    for(const o of page().items) if(["time","date","month","countdown","day"].includes(o.school))redraw(o);
+  }
+  setInterval(tick,30000);
+  return {catalog,setup,apply,art,tap};
+})();
+;
+// Local-only reader for common PowerPoint and Canva PPTX exports. No macro,
+// HTML, font, remote image or media execution. Never extract paths to disk.
+async function readSlides(file) {
+  const invalid=()=>{throw Error("Choose an unencrypted .pptx up to 40 MB with 1–100 slides.");};
+  if(!file || file.size>40*1024*1024) invalid();
+  const bytes=new Uint8Array(await file.arrayBuffer()), view=new DataView(bytes.buffer);
+  const u16=i=>view.getUint16(i,true), u32=i=>view.getUint32(i,true);
+  const files=new Map(), decoder=new TextDecoder();
+  let end=bytes.length-22;
+  while(end>=0&&end>=bytes.length-65557&&u32(end)!==0x06054b50)end--;
+  if(end<0||u32(end)!==0x06054b50||u16(end+10)>6000)invalid();
+  let cursor=u32(end+16), budget=96*1024*1024;
+  for(let n=0;n<u16(end+10);n++) {
+    if(u32(cursor)!==0x02014b50||u16(cursor+8)&1)invalid();
+    const length=u16(cursor+28), offset=u32(cursor+42), size=u32(cursor+24), compressed=u32(cursor+20);
+    const name=decoder.decode(bytes.subarray(cursor+46,cursor+46+length));
+    const start=offset+30+u16(offset+26)+u16(offset+28);
+    if(u32(offset)!==0x04034b50||start+compressed>end||files.has(name))invalid();
+    files.set(name,{start,size,compressed,method:u16(cursor+10)});
+    cursor+=46+length+u16(cursor+30)+u16(cursor+32);
+  }
+  async function read(path) {
+    const entry=files.get(path);
+    if(!entry)invalid();
+    const {start,size,compressed,method}=entry;
+    if((budget-=size)<0||size>25*1024*1024||![0,8].includes(method))invalid();
+    const source=bytes.subarray(start,start+compressed);
+    if(!method){if(size!==compressed)invalid();return source;}
+    const out=new Uint8Array(size);
+    const reader=new Blob([source]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+    let i=0;
+    for(;;) {
+      const {value,done}=await reader.read();
+      if(done)break;
+      if(i+value.length>size){await reader.cancel();invalid();}
+      out.set(value,i);i+=value.length;
+    }
+    if(i!==size) invalid();
+    return out;
+  }
+  async function xml(path){
+    if(files.get(path)?.size>6*1024*1024)invalid();
+    const text=decoder.decode(await read(path));
+    if(/<!DOCTYPE/i.test(text))invalid();
+    const doc=new DOMParser().parseFromString(text,"application/xml");
+    if(doc.querySelector("parsererror"))invalid();
+    return doc;
+  }
+  const tags=(el,key)=>Array.from(el?.getElementsByTagNameNS("*",key)||[]);
+  const first=(el,key)=>el?.getElementsByTagNameNS("*",key)[0];
+  const direct=(el,key)=>Array.from(el?.children||[]).find(n=>n.localName===key);
+  const attr=(el,k)=>el?.getAttribute(k)||"";
+  const number=(el,k)=>Number(attr(el,k))||0;
+  const rgb=(el,fallback)=>hex("#"+attr(first(el,"srgbClr"),"val"),fallback);
+  async function relations(path){
+    const name=path.replace(/([^/]+)$/,"_rels/$1.rels");
+    const map=new Map();
+    if(files.has(name))for(const el of tags(await xml(name),"Relationship")){
+      const target=attr(el,"Target");
+      if(attr(el,"TargetMode")==="External"){
+        const url=websiteAddress(target);
+        if(url)map.set(attr(el,"Id"),url.href);
+      }else{
+        const url=new URL(target,"https://local.invalid/"+path);
+        if(url.origin==="https://local.invalid")map.set(attr(el,"Id"),decodeURIComponent(url.pathname.slice(1)));
+      }
+    }
+    return map;
+  }
+  const source="ppt/presentation.xml", pres=await xml(source), rels=await relations(source);
+  const slides=tags(pres,"sldId").map(el=>rels.get(attr(el,"r:id")));
+  if(!slides.length||slides.length>100||slides.some(p=>!files.has(p)))invalid();
+  const ids=slides.map(()=>uid()), dim=first(pres,"sldSz");
+  const cx=number(dim,"cx"),cy=number(dim,"cy");
+  if(!(cx>0&&cy>0))invalid();
+  const scale=1280/Math.max(cx,cy),width=Math.round(cx*scale),height=Math.round(cy*scale);
+  if(Math.min(width,height)<320)invalid();
+  const assets={}, cached=new Map(), pages=[], skipped=[];
+  let total=0;
+  async function imageKey(path){
+    if(cached.has(path))return cached.get(path);
+    const ext=path?.split(".").pop().toLowerCase();
+    const type={png:"png",jpeg:"jpeg",jpg:"jpeg",gif:"gif",webp:"webp"}[ext];
+    if(!type||!files.has(path))return null;
+    const url=await dataURL(new Blob([await read(path)],{type:"image/"+type}));
+    const im=new Image(); im.src=url;
+    try{await im.decode();}catch{return null;}
+    const id=uid();
+    assets[id]={url,name:path.split("/").pop(),ratio:im.naturalWidth/im.naturalHeight};
+    cached.set(path,id);return id;
+  }
+  for(const [i,path] of slides.entries()) {
+    const doc=await xml(path), links=await relations(path);
+    const bg=first(doc,"bg");
+    const p={...blank(),linkId:ids[i],width,height,color:rgb(bg,"#ffffff"),pageName:"Slide "+(i+1)};
+    if(first(bg,"blip"))p.bg=await imageKey(links.get(attr(first(bg,"blip"),"r:embed")))||"";
+    pages.push(p);
+    async function walk(parent,ox=0,oy=0,sx=scale,sy=scale,depth=0){
+      if(depth>16)invalid();
+      for(const el of parent?.children||[]){
+        if(!["pic","sp","grpSp","cxnSp","graphicFrame"].includes(el.localName))continue;
+        if(++total>5000)invalid();
+        const props=direct(el,"spPr")||direct(el,"grpSpPr"), xf=direct(props,"xfrm");
+        const off=direct(xf,"off"),ext=direct(xf,"ext");
+        if(!xf){skipped.push(i+1);continue;}
+        const x=ox+number(off,"x")*sx,y=oy+number(off,"y")*sy;
+        const w=Math.max(1,number(ext,"cx")*sx),h=Math.max(1,number(ext,"cy")*sy);
+        if(![x,y,w,h].every(n=>Number.isFinite(n)&&Math.abs(n)<=16000)){skipped.push(i+1);continue;}
+        if(el.localName==="grpSp"){
+          const origin=direct(xf,"chOff"), size=direct(xf,"chExt");
+          const ax=w/number(size,"cx"), ay=h/number(size,"cy");
+          if(!Number.isFinite(ax+ay)){skipped.push(i+1);continue;}
+          await walk(el,x-number(origin,"x")*ax,y-number(origin,"y")*ay,ax,ay,depth+1);continue;
+        }
+        const title=attr(first(el,"cNvPr"),"name")||"Slide element";
+        const dest=links.get(attr(first(el,"hlinkClick"),"r:id"));
+        const action=slides.includes(dest)?{click:"Go to page",pageTarget:ids[slides.indexOf(dest)]}:
+          websiteAddress(dest)?{click:"Open website",websiteUrl:dest}:{};
+        const base={asset:"",angle:number(xf,"rot")/60000,...action};
+        const pic=first(el,"blip"), textBox=direct(el,"txBody");
+        const text=tags(textBox,"p").map(a=>tags(a,"t").map(n=>n.textContent).join("")).join("\n").trimEnd();
+        const fill=rgb(direct(props,"solidFill"),null);
+        let added=false;
+        if(pic) {
+          const key=await imageKey(links.get(attr(pic,"r:embed")));
+          if(key) {
+            const crop=first(el,"srcRect")||first(el,"fillRect");
+            const inset=["l","t","r","b"].map(k=>number(crop,k)/100000);
+            p.items.push(piece(title,x,y,w,h,{...base,asset:key,stretch:true,flip:attr(xf,"flipH")==="1",inset}));
+            added=true;
+          }
+        } else if(first(props,"pathLst")&&(fill||first(props,"ln"))){
+          // Recreate freeforms from numeric points only. Source XML never
+          // enters the page. Preserve separate vector objects for editing.
+          const line=direct(props,"ln"), stroke=rgb(line,"none");
+          const pen=Math.max(0.4,number(line,"w")*scale);
+          const paths=[];
+          for(const shape of tags(props,"path")){
+            const dx=w/number(shape,"w"),dy=h/number(shape,"h");
+            if(!Number.isFinite(dx+dy))continue;
+            let d="";
+            for(const op of shape.children) {
+              const cmd=({moveTo:"M",lnTo:"L",cubicBezTo:"C",quadBezTo:"Q",close:"Z"})[op.localName];
+              if(!cmd)continue;
+              d+=cmd+tags(op,"pt").map(pt=>(number(pt,"x")*dx).toFixed(3)+" "+(number(pt,"y")*dy).toFixed(3)).join(" ");
+            }
+            if(d)paths.push('<path d="'+d+'" fill="'+(fill||"none")+'" stroke="'+stroke+'" stroke-width="'+pen+'" stroke-linejoin="round"/>');
+          }
+          if(paths.length&&(fill||stroke!=="none")){
+            const id=uid();
+            const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none">'+paths.join("")+'</svg>';
+            assets[id]={url:"data:image/svg+xml;base64,"+btoa(svg),ratio:w/h,name:title};
+            p.items.push(piece(title,x,y,w,h,{...base,asset:id,stretch:true}));
+            added=true;
+          }
+        } else if(fill){
+          const shape=({ellipse:"Circle",roundRect:"Rounded",triangle:"Triangle",star5:"Star",heart:"Heart"})[attr(first(props,"prstGeom"),"prst")]||"Square";
+          p.items.push(piece(title,x,y,w,h,{...base,color:fill,shape}));added=true;
+        }
+        if(text){
+          const run=first(textBox,"rPr")||first(textBox,"defRPr");
+          const font=attr(first(run,"latin"),"typeface");
+          p.items.push(piece(title,x,y,w,h,{...base,text,font:fonts.includes(font)?font:"Arial",
+            size:clamp(number(run,"sz")*127*scale||Math.min(32,h*.75),8,220),
+            bold:["true","1"].includes(attr(run,"b")),italic:["true","1"].includes(attr(run,"i")),
+            align:({ctr:"center",r:"right"})[attr(first(textBox,"pPr"),"algn")]||"left",
+            color:rgb(run,"#28253e")}));
+          added=true;
+        }
+        if(!added&&base.click){p.items.push(piece(title,x,y,w,h,{...base,zone:"hot"}));added=true;}
+        if(!added)skipped.push(i+1);
+      }
+    }
+    await walk(first(doc,"spTree"));
+  }
+  if(!pages.some(p=>p.items.length||p.bg))throw Error("No supported objects were found in these slides.");
+  return {project:{name:file.name.replace(/\.pptx$/i,""),pages,id:uid()},assets,skipped};
+}
+function deckPanel(layout){
+  layout("Import PowerPoint · beta",'<p>Choose a .pptx file, including a PowerPoint export from Canva. Studio opens a new project and leaves the original file alone.</p>'+
+    '<p>Basic text, pictures, shapes and supported links are editable. Fonts, crops, layouts and grouping may differ. Masters, animations, charts, audio and video are not imported.</p>'+
+    '<input type="file" id="deckFile" accept=".pptx"><div id="deckSummary" role="status"></div><div id="deckPreview"></div>'+
+    btn("make:openDeck","FilePlus2","Open a new project","primary","",true),"");
+  const el=$("#deckFile"), button=$('[data-act="make:openDeck"]');
+  let deck;
+  el.onchange=async()=>{
+    const file=el.files[0];
+    if(!file)return;
+    el.disabled=true;button.disabled=true;
+    $("#deckSummary").textContent="Reading slides on this Mac…";
+    $("#deckPreview").replaceChildren();
+    try{
+      deck=await readSlides(file);
+      if(!el.isConnected||!dialog.open)return;
+      const pages=deck.project.pages;
+      $("#deckSummary").textContent=pages.length+" pages · "+pages.reduce((n,p)=>n+p.items.length,0)+" editable objects · "+deck.skipped.length+" skipped objects";
+      const prior=library;
+      try {
+        library={...prior,assets:{...prior.assets,...deck.assets}};
+        $("#deckPreview").innerHTML=pages.slice(0,12).map(p=>thumb(p,195)).join("");
+      }finally{library=prior;}
+      button.disabled=false;
+    }catch(e){
+      if(el.isConnected)$("#deckSummary").textContent="Could not read this file. "+e.message;
+    }finally{el.disabled=false;}
+  };
+  button.onclick=e=>{
+    e.stopPropagation();
+    try{importData(deck);}catch{toast("Import failed. Check the source file.");}
+  };
+}
 ;
 // Activity builders turn a short teacher setup into ordinary editable slides.
 // They reuse the editor's existing drag rules, page links and save/export paths.
@@ -14308,8 +15416,10 @@ function shortUrl(k, url) {
 }
 function art(o, mini = false) {
   if (o.site) return siteArt(o, mini);
+  if(o.school || o.slice!=null || o.cardPicture) { const special=lessonTools.art(o); if(special)return special; }
   let special = widgetArt(o);
   if (special) return special;
+  if (playing && o.step && o.sequence?.[o.step-1]) return photoArt({...o,asset:o.sequence[o.step-1]});
   if (playing && changedPictures.has(o) && src(o.afterAsset))
     return photoArt({ ...o, asset: o.afterAsset });
   if (o.text != null) return textArt(o);
@@ -14340,10 +15450,11 @@ function resizeHandles(o) {
 const describe = (o) =>
   String(o.alt || o.layerName || o.text || o.name || "Piece") +
   (o.widget === "unlock" && playing ? (openedLocks.has(o) ? ", open" : ", closed") : "");
+const boardHot = o => (o.school&&!["time","month","countdown","group"].includes(o.school)) || o.boardAction || o.sequence?.length || hasEvent(o,"Double tap") || hasEvent(o,"Long press");
 const usable = (o) =>
   lookOf(o) !== "Disabled" &&
   !!(
-    o.drag ||
+    o.drag || boardHot(o) ||
     pictureChangeCanTap(o) ||
     hasEvent(o, "Click") ||
     o.click ||
@@ -14368,7 +15479,7 @@ function scene(p, zoom = 1, mini = false) {
       let chosen = !mini && !playing && (o === s || extra.includes(o.id));
       const quizStyle = o.quizAnswer === "dim" ? 'data-quiz-answer="dim"'
         : o.quizAnswer === "plain" ? 'data-quiz-answer="plain"' : "";
-      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} ${quizStyle} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${pictureChangeCanTap(o) || hasEvent(o, "Click") || o.tapPlay || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
+      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} ${quizStyle} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${boardHot(o) || pictureChangeCanTap(o) || hasEvent(o, "Click") || o.tapPlay || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
     })
     .join(
       "",
@@ -14378,7 +15489,7 @@ const thumb = (p, w) =>
   `<div class="frame" style="height:${Math.min(w * 0.7, (w * H(p)) / W(p))}px;width:${Math.min(w, (w * 0.7 * W(p)) / H(p))}px">${scene(p, Math.min(w / W(p), (w * 0.7) / H(p)), true)}</div>`;
 const tabs = {
   Projects: "FolderOpen",
-  ...(teacherRoom.enabled() ? { Classroom:"Home" } : {}),
+  ...(teacherRoom.enabled() ? { Classroom:"Home", Create:"WandSparkles" } : {}),
   Images: "Images",
   Elements: "Shapes",
   Graphics: "Palette",
@@ -14544,6 +15655,7 @@ function inspector(o) {
       if (o.click && !navigationAction(o.click))
         body += btn("addAction", "Plus", "Add action", "outline");
     }
+    body += boardControls(o);
     if (o.zone !== "drop") body += hoverControls(o);
     if (!o.widget && !o.zone && !o.scratch) body += widgetControls(o);
     body +=
@@ -14612,6 +15724,9 @@ function inspector(o) {
           btn("bg", "Images", "Set as background", "outline")
         : "");
   }
+  if(right==="Design" && o.text!=null && !o.locked) body +=
+    btn("face:cardPicture","Images",o.cardPicture?"Change card picture":"Add card picture","outline")+
+    (o.cardPicture?btn("removeCardPicture","X","Remove card picture","outline"):"");
   if (right === "Design" && !o.locked) body += "<hr>" + alignPanel();
   return panel(right, body, "right");
 }
@@ -14935,6 +16050,7 @@ function act(key) {
     if (k === "cancelConnect") finishConnection();
     return;
   }
+  if(!playing && (k==="Create"||k==="make"))return workshop.route(k==="Create"?"design":v);
   if (k === "Classroom" && !playing) return teacherRoom.dispatch("open");
   if (k === "room") return teacherRoom.dispatch(v);
   if (k === "exit" && teacherRoom.active) return teacherRoom.dispatch("exit");
@@ -15478,7 +16594,9 @@ function show(o, hide = false, chain = []) {
   if (!hide && o.anim && (!o.tapPlay || o.auto)) animate(o, false, false, chain);
 }
 function interact(o) {
+  if(o.school && lessonTools.tap(o))return;
   teacherRoom.quiz(o);
+  boardTap(o);
   if (o.widget === "unlock") return unlockPiece(o);
   tryPictureChange(o, "tap");
   if (o.tapPlay && tracks(o).length) animate(o);
@@ -15512,6 +16630,9 @@ function runAction(o, chain = []) {
   let t = find(o.to) || find(o.id);
   if (!t) return;
   switch (o.click) {
+    case "Next picture":
+      stepPicture(t);
+      break;
     case "Flip":
       turn(t);
       break;
@@ -15633,6 +16754,7 @@ function press(e) {
   if (
     playing &&
     !o.drag &&
+    !boardHot(o) &&
     !pictureChangeCanTap(o) &&
     !hasEvent(o, "Click") &&
     !o.click &&
@@ -15672,6 +16794,7 @@ function press(e) {
     o,
     x,
     y,
+    started: performance.now(),
     orig: copy(o),
     resize,
     ...(!playing ? { set: copy(selection()), box: bounds(selection()) } : {}),
@@ -15766,6 +16889,7 @@ function dragMove(e) {
     o.x = clamp(orig.x + dx, 0, W() - o.w);
     o.y = clamp(orig.y + dy, 0, H() - o.h);
   }
+  if(playing) limitMove(o,orig);
   let n = node(o);
   n.style.cssText = pos(o) + ";z-index:50";
   if (playing && hold.touch && o.target) markLanding(hold, landing(o, e));
@@ -15796,7 +16920,7 @@ function release(e) {
     render();
     return;
   }
-  let { o, moved, orig, route } = hold;
+  let { o, moved, orig, route, started } = hold;
   markLanding(hold, null);
   hold = null;
   if (route) {
@@ -15821,6 +16945,7 @@ function release(e) {
     return;
   }
   if (!moved) {
+    if(hasEvent(o,"Long press") && performance.now()-started>=550) return fireRules(o,"Long press");
     interact(o);
     if (hovered && !node(o)?.matches(":hover")) hoverEnd();
     return;
@@ -16094,6 +17219,7 @@ function pieceKeys(e) {
       const by = e.shiftKey ? 5 : 25;
       piece.x = clamp(piece.x + step[0] * by, 0, W() - piece.w);
       piece.y = clamp(piece.y + step[1] * by, 0, H() - piece.h);
+      limitMove(piece,orig);
       n.style.cssText = pos(piece) + ";z-index:50";
       carried.moved = true;
       n.focus();
@@ -16123,7 +17249,7 @@ function pieceKeys(e) {
       const right = landing(piece, center);
       finishDrop(piece, orig, center);
       say(
-        right
+        piece.waitCheck ? "Placed. Use Check answers." : right
           ? describe(piece) + ": correct"
           : goals.length
             ? describe(piece) + ": not there, try again"
@@ -16284,7 +17410,7 @@ function projectMediaKeys(project, versions = [], keys = { assets: new Set(), me
   for (const p of [project, ...(Array.isArray(versions) ? versions.map((v) => v?.p) : [])])
     for (const page of Array.isArray(p?.pages) ? p.pages : []) {
       if (!page || !Array.isArray(page.items)) continue;
-      for (const key of [page.bg, ...page.items.flatMap((o) => o ? [o.asset, o.reverse, o.afterAsset] : [])])
+      for (const key of [page.bg, ...page.items.flatMap((o) => o ? [o.asset, o.reverse, o.afterAsset,...(Array.isArray(o.sequence)?o.sequence:[])] : [])])
         if (typeof key === "string" && key) keys.assets.add(key);
       for (const o of page.items) {
         if (!o) continue;
@@ -17649,6 +18775,11 @@ function validateItem(o, remap, mediaKeys) {
   delete o.spawn;
   delete o.flipped;
   delete o.scored;
+  if(o.sequence) {
+    if(!Array.isArray(o.sequence)||o.sequence.some(k=>typeof k!=="string")) throw Error();
+    o.sequence=o.sequence.map(k=>remap.get(k)||k);
+  }
+  delete o.step; delete o.placed; delete o.checked;
   if (o.reverse) o.reverse = remap.get(o.reverse) || o.reverse;
   if (typeof o.afterAsset === "string") o.afterAsset = remap.get(o.afterAsset) || o.afterAsset;
   else delete o.afterAsset;

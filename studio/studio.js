@@ -256,8 +256,10 @@ function shortUrl(k, url) {
 }
 function art(o, mini = false) {
   if (o.site) return siteArt(o, mini);
+  if(o.school || o.slice!=null || o.cardPicture) { const special=lessonTools.art(o); if(special)return special; }
   let special = widgetArt(o);
   if (special) return special;
+  if (playing && o.step && o.sequence?.[o.step-1]) return photoArt({...o,asset:o.sequence[o.step-1]});
   if (playing && changedPictures.has(o) && src(o.afterAsset))
     return photoArt({ ...o, asset: o.afterAsset });
   if (o.text != null) return textArt(o);
@@ -288,10 +290,11 @@ function resizeHandles(o) {
 const describe = (o) =>
   String(o.alt || o.layerName || o.text || o.name || "Piece") +
   (o.widget === "unlock" && playing ? (openedLocks.has(o) ? ", open" : ", closed") : "");
+const boardHot = o => (o.school&&!["time","month","countdown","group"].includes(o.school)) || o.boardAction || o.sequence?.length || hasEvent(o,"Double tap") || hasEvent(o,"Long press");
 const usable = (o) =>
   lookOf(o) !== "Disabled" &&
   !!(
-    o.drag ||
+    o.drag || boardHot(o) ||
     pictureChangeCanTap(o) ||
     hasEvent(o, "Click") ||
     o.click ||
@@ -316,7 +319,7 @@ function scene(p, zoom = 1, mini = false) {
       let chosen = !mini && !playing && (o === s || extra.includes(o.id));
       const quizStyle = o.quizAnswer === "dim" ? 'data-quiz-answer="dim"'
         : o.quizAnswer === "plain" ? 'data-quiz-answer="plain"' : "";
-      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} ${quizStyle} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${pictureChangeCanTap(o) || hasEvent(o, "Click") || o.tapPlay || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
+      return `<div ${mini ? "" : 'data-id="' + o.id + '" ' + spoken(o)} ${quizStyle} data-look="${lookOf(o)}" class="obj ${o.hover && o.hand ? "hand" : ""} ${o.zone === "drop" ? "dropOnly" : ""} ${chosen ? "chosen" : ""} ${o.locked ? "locked" : ""} ${o.drag ? "grab" : ""} ${boardHot(o) || pictureChangeCanTap(o) || hasEvent(o, "Click") || o.tapPlay || o.click || o.clickSound || o.scratch || o.widget ? "hot" : ""}" style="${pos(o)};${o.editHidden && !playing && !mini ? "display:none;" : ""}${o.hidden ? (playing ? "display:none" : "opacity:.36") : ""}">${playing ? '<div class="overLayer"><div class="tapLayer">' : ""}<div class="baseMotion" style="width:100%;height:100%;filter:${effects(o)};transform:rotate(${o.angle || 0}deg) scaleX(${o.flip ? -1 : 1});opacity:${o.opacity ?? 1}">${art(o, mini)}</div>${playing ? "</div></div>" : ""}${chosen && !extra.length && !o.locked ? resizeHandles(o) : ""}</div>`;
     })
     .join(
       "",
@@ -326,7 +329,7 @@ const thumb = (p, w) =>
   `<div class="frame" style="height:${Math.min(w * 0.7, (w * H(p)) / W(p))}px;width:${Math.min(w, (w * 0.7 * W(p)) / H(p))}px">${scene(p, Math.min(w / W(p), (w * 0.7) / H(p)), true)}</div>`;
 const tabs = {
   Projects: "FolderOpen",
-  ...(teacherRoom.enabled() ? { Classroom:"Home" } : {}),
+  ...(teacherRoom.enabled() ? { Classroom:"Home", Create:"WandSparkles" } : {}),
   Images: "Images",
   Elements: "Shapes",
   Graphics: "Palette",
@@ -492,6 +495,7 @@ function inspector(o) {
       if (o.click && !navigationAction(o.click))
         body += btn("addAction", "Plus", "Add action", "outline");
     }
+    body += boardControls(o);
     if (o.zone !== "drop") body += hoverControls(o);
     if (!o.widget && !o.zone && !o.scratch) body += widgetControls(o);
     body +=
@@ -560,6 +564,9 @@ function inspector(o) {
           btn("bg", "Images", "Set as background", "outline")
         : "");
   }
+  if(right==="Design" && o.text!=null && !o.locked) body +=
+    btn("face:cardPicture","Images",o.cardPicture?"Change card picture":"Add card picture","outline")+
+    (o.cardPicture?btn("removeCardPicture","X","Remove card picture","outline"):"");
   if (right === "Design" && !o.locked) body += "<hr>" + alignPanel();
   return panel(right, body, "right");
 }
@@ -883,6 +890,7 @@ function act(key) {
     if (k === "cancelConnect") finishConnection();
     return;
   }
+  if(!playing && (k==="Create"||k==="make"))return workshop.route(k==="Create"?"design":v);
   if (k === "Classroom" && !playing) return teacherRoom.dispatch("open");
   if (k === "room") return teacherRoom.dispatch(v);
   if (k === "exit" && teacherRoom.active) return teacherRoom.dispatch("exit");
@@ -1426,7 +1434,9 @@ function show(o, hide = false, chain = []) {
   if (!hide && o.anim && (!o.tapPlay || o.auto)) animate(o, false, false, chain);
 }
 function interact(o) {
+  if(o.school && lessonTools.tap(o))return;
   teacherRoom.quiz(o);
+  boardTap(o);
   if (o.widget === "unlock") return unlockPiece(o);
   tryPictureChange(o, "tap");
   if (o.tapPlay && tracks(o).length) animate(o);
@@ -1460,6 +1470,9 @@ function runAction(o, chain = []) {
   let t = find(o.to) || find(o.id);
   if (!t) return;
   switch (o.click) {
+    case "Next picture":
+      stepPicture(t);
+      break;
     case "Flip":
       turn(t);
       break;
@@ -1581,6 +1594,7 @@ function press(e) {
   if (
     playing &&
     !o.drag &&
+    !boardHot(o) &&
     !pictureChangeCanTap(o) &&
     !hasEvent(o, "Click") &&
     !o.click &&
@@ -1620,6 +1634,7 @@ function press(e) {
     o,
     x,
     y,
+    started: performance.now(),
     orig: copy(o),
     resize,
     ...(!playing ? { set: copy(selection()), box: bounds(selection()) } : {}),
@@ -1714,6 +1729,7 @@ function dragMove(e) {
     o.x = clamp(orig.x + dx, 0, W() - o.w);
     o.y = clamp(orig.y + dy, 0, H() - o.h);
   }
+  if(playing) limitMove(o,orig);
   let n = node(o);
   n.style.cssText = pos(o) + ";z-index:50";
   if (playing && hold.touch && o.target) markLanding(hold, landing(o, e));
@@ -1744,7 +1760,7 @@ function release(e) {
     render();
     return;
   }
-  let { o, moved, orig, route } = hold;
+  let { o, moved, orig, route, started } = hold;
   markLanding(hold, null);
   hold = null;
   if (route) {
@@ -1769,6 +1785,7 @@ function release(e) {
     return;
   }
   if (!moved) {
+    if(hasEvent(o,"Long press") && performance.now()-started>=550) return fireRules(o,"Long press");
     interact(o);
     if (hovered && !node(o)?.matches(":hover")) hoverEnd();
     return;
@@ -2042,6 +2059,7 @@ function pieceKeys(e) {
       const by = e.shiftKey ? 5 : 25;
       piece.x = clamp(piece.x + step[0] * by, 0, W() - piece.w);
       piece.y = clamp(piece.y + step[1] * by, 0, H() - piece.h);
+      limitMove(piece,orig);
       n.style.cssText = pos(piece) + ";z-index:50";
       carried.moved = true;
       n.focus();
@@ -2071,7 +2089,7 @@ function pieceKeys(e) {
       const right = landing(piece, center);
       finishDrop(piece, orig, center);
       say(
-        right
+        piece.waitCheck ? "Placed. Use Check answers." : right
           ? describe(piece) + ": correct"
           : goals.length
             ? describe(piece) + ": not there, try again"
@@ -2232,7 +2250,7 @@ function projectMediaKeys(project, versions = [], keys = { assets: new Set(), me
   for (const p of [project, ...(Array.isArray(versions) ? versions.map((v) => v?.p) : [])])
     for (const page of Array.isArray(p?.pages) ? p.pages : []) {
       if (!page || !Array.isArray(page.items)) continue;
-      for (const key of [page.bg, ...page.items.flatMap((o) => o ? [o.asset, o.reverse, o.afterAsset] : [])])
+      for (const key of [page.bg, ...page.items.flatMap((o) => o ? [o.asset, o.reverse, o.afterAsset,...(Array.isArray(o.sequence)?o.sequence:[])] : [])])
         if (typeof key === "string" && key) keys.assets.add(key);
       for (const o of page.items) {
         if (!o) continue;
@@ -3597,6 +3615,11 @@ function validateItem(o, remap, mediaKeys) {
   delete o.spawn;
   delete o.flipped;
   delete o.scored;
+  if(o.sequence) {
+    if(!Array.isArray(o.sequence)||o.sequence.some(k=>typeof k!=="string")) throw Error();
+    o.sequence=o.sequence.map(k=>remap.get(k)||k);
+  }
+  delete o.step; delete o.placed; delete o.checked;
   if (o.reverse) o.reverse = remap.get(o.reverse) || o.reverse;
   if (typeof o.afterAsset === "string") o.afterAsset = remap.get(o.afterAsset) || o.afterAsset;
   else delete o.afterAsset;

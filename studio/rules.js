@@ -14,6 +14,7 @@ const eventsForRule = [
   "Correct drop",
   "Missed drop",
   "Animation ends",
+  "Double tap", "Long press", "All matched", "Timer ends",
 ];
 const reactions = [
   "Change state",
@@ -23,7 +24,7 @@ const reactions = [
   "Toggle",
   "Animate",
   ...playbackActions,
-  "Flip",
+  "Flip", "Next picture",
   "Add one",
   "Subtract one",
   "Reset count",

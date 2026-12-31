@@ -2,7 +2,7 @@
 // A pack freezes a design and its dependencies once per assignment. Separate
 // attempts share that pack but never share a working page or score.
 const teacherRoom = (() => {
-  let connection, roster, active, busy = false, view = "home", folder = "", filter = "";
+  let previewPack, connection, roster, active, busy = false, view = "home", folder = "", filter = "";
   const enabled = () => !sharedActivity && !document.querySelector('meta[name="magic-kit-preview"]');
   const empty = () => ({ rev: 0, people: [], groups: [], tasks: [], notes: [] });
   const getDB = () => connection ||= new Promise((resolve, reject) => {
@@ -26,6 +26,12 @@ const teacherRoom = (() => {
     return new Promise((resolve, reject) => {
       const tx = db.transaction("records", "readwrite"), store = tx.objectStore("records");
       const r = store.get(key);
+      if(key.startsWith("s/")){
+        const owner=store.get("roster");
+        owner.onsuccess=()=>{
+          if(!owner.result?.tasks.some(t=>"s/"+t.id===key)){stale=true;tx.abort();}
+        };
+      }
       let stale = false;
       r.onsuccess = () => {
         if ((r.result?.rev || 0) !== record.rev) {
@@ -150,10 +156,13 @@ const teacherRoom = (() => {
     const t=taskOf(id), s=await read("s/"+id);
     const actions=(s?.done?"":button("run/"+id,s?"Resume":"Start","primary","Play"))+
       (s?button("again/"+id,"New attempt"):"")+(s&&!s.done?button("complete/"+id,"Mark finished"):"");
-    modal(t.name,hint(attempts(t)+(t.skill?" · "+t.skill:""))+'<div class="rmActions">'+actions+'</div>'+
+    const reset=s?'<details><summary>Start a new day</summary>'+hint("Check pages to keep. All other pages reset. The old board and scores stay in history.")+
+      s.live.pages.map((p,i)=>'<label class="rmKeep"><input type="checkbox" name="keepPage" value="'+i+'">'+esc((i+1)+" · "+(p.pageName||"Page "+(i+1)))+'</label>').join("")+
+      button("day/"+id,"Start new day","primary")+'</details>':"";
+    modal(t.name,hint(attempts(t)+(t.skill?" · "+t.skill:""))+'<div class="rmActions">'+actions+'</div>'+reset+
       (s?'<h3>'+esc(scoreText(s))+'</h3>'+hint("First tries count only items attempted. Resets and retries stay in this attempt.")+
       (s.events.length?'<details><summary>Response history</summary>'+s.events.map(e=>row(e.label,(e.ok?"Correct":"Try again")+" · Page "+(e.page+1)+" · "+date(e.at),"")).join("")+'</details>':"")+
-      '<details><summary>Saved work · '+s.live.pages.length+' pages</summary><div class="rmSamples">'+s.live.pages.map((p,i)=>'<div>'+thumb(p,210)+'<small>Page '+(i+1)+'</small></div>').join("")+'</div></details>':"")+
+      button("review/"+id,"Review saved work","outline","Eye"):"")+
       (t.people.length?'<h3>Individual observations</h3>'+t.people.map(k=>row(person(k).name,"",button("observe/"+k+"/"+id,"Add note")+button("folder/"+k,"Folder"))).join(""):"")+
       '<hr>'+button("delete/"+id,"Delete this assignment","danger"));
   }
@@ -220,9 +229,9 @@ const teacherRoom = (() => {
     const a=active;
     if(!a) return;
     clearTimeout(a.delay);
-    if(a.pending) await a.pending;
+    while(a.pending) await a.pending;
     if(!a.dirty&&!done) return;
-    if(holds.size || lesson.stroke || carried) {
+    if(holds.size || lesson.stroke || (carried&&carried.page===page())) {
       if(a.closing) throw Error("Finish moving the piece or drawing before saving.");
       return mark();
     }
@@ -247,8 +256,8 @@ const teacherRoom = (() => {
   }
   function quiz(o) {
     if (!active) return;
-    // Older quizzes use hidden completion art instead of the quizAnswer flag.
-    const right=page().items.find(a=>a.quizAnswer && a.actions);
+    // Track only explicit quiz answers. Arbitrary clicks are unscored.
+    const right=page().items.find(a=>a.quizAnswer && a.rules?.some(r=>r.state==="Disabled"));
     if (o.quizAnswer && right) record(o, o===right, "question");
   }
   function bind(task, pack, saved) {
@@ -259,6 +268,9 @@ const teacherRoom = (() => {
   async function run(id) {
     const t=taskOf(id), pack=await read("p/"+t.pack), s=await read("s/"+id);
     if(!pack||s?.done) throw Error("Reopen Classroom to load the latest record.");
+    if(!dialog.open||!$("#room"))return;
+    for(const [key,m] of Object.entries(pack.media)) if(m.kind==="font"&&!library.media[key])
+      loadFace(key,m).catch(()=>toast("Could not load a stored font."));
     bind(t,pack,s);
     dialog.close();
     startLesson();
@@ -297,6 +309,7 @@ const teacherRoom = (() => {
     if(!playing||live!==original) return;
     bind(t,design);
     active.previous.idx=idx;
+    render();mountLesson();
     await finish(false);
   }
   function backupScreen() {
@@ -434,6 +447,42 @@ const teacherRoom = (() => {
         case "track": return await run((await create(project,[[]],"")).id);
         case "run": return await run(id);
         case "detail": return await detail(id);
+        case "review": {
+          const t=taskOf(id), s=await read("s/"+id), pack=await read("p/"+t.pack);
+          modal("Work sample",'<div class="rmActions">'+button("detail/"+id,"Back")+'<select aria-label="Saved page" id="rmPage">'+
+            list(s.live.pages.map((p,i)=>[i,(i+1)+" · "+(p.pageName||"Page "+(i+1))]))+'</select></div><div id="rmSample"></div>');
+          const draw=()=>{
+            const i=+$("#rmPage").value, p=s.live.pages[i], w=Math.min(600,$("#rmSample").clientWidth-8);
+            for(const [j,o] of p.items.entries())flags().forEach((f,k)=>{if(s.flags[i][j][k]) f.add(o);});
+            previewPack=pack;
+            try{
+              const visible={...p,items:p.items.filter(a=>!a.hidden&&!a.zone).map(a=>{
+                if(changedPictures.has(a)) return {...a,asset:a.afterAsset};
+                if(a.step&&a.sequence?.[a.step-1])return {...a,asset:a.sequence[a.step-1]};
+                if(a.school==="memory"&&!a.up&&!a.matched)return {...a,text:"?",cardPicture:false};
+                return a;
+              })};
+              $("#rmSample").innerHTML=thumb(visible,w);
+              const root=$("#rmSample article"), canvas=document.createElement("canvas");
+              canvas.width=W(p); canvas.height=H(p);root.append(canvas);
+              const covers=document.createElement("div");root.append(covers);
+              drawMarks(canvas,covers,new Map(s.pages).get(i)||[],p);
+              covers.querySelectorAll("button").forEach(el=>el.remove());
+            }finally{previewPack=null;}
+          };
+          $("#rmPage").value=String(s.index);$("#rmPage").onchange=draw;draw();return;
+        }
+        case "day": {
+          const t={...taskOf(id),id:uid(),at:Date.now()}, s=await read("s/"+id), pack=await read("p/"+t.pack);
+          const keep=new Set(Array.from(dialog.querySelectorAll("[name=keepPage]:checked"),el=>+el.value));
+          for(const [i,p] of pack.project.pages.entries()) if(!keep.has(i)){
+            s.live.pages[i]=p;s.flags[i]=p.items.map(()=>[false,false,false]);
+          }
+          Object.assign(s,{at:t.at,rev:1,events:[],pages:s.pages.filter(([i])=>keep.has(i)),index:0,done:false,
+            clock:{length:60000,remaining:60000}});
+          await change(r=>r.tasks.push(t),[["s/"+t.id,s]]);
+          return await run(t.id);
+        }
         case "again": {
           const t={...taskOf(id),id:uid(),at:Date.now()};
           await change(r=>r.tasks.push(t));
@@ -491,5 +540,5 @@ const teacherRoom = (() => {
     }
   });
   return {enabled,dispatch,controls,mark,record,quiz,
-    get active(){return active;}, get pack(){return active?.pack;}};
+    get active(){return active;}, get pack(){return active?.pack||previewPack;}};
 })();

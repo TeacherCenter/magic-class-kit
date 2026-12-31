@@ -65,6 +65,7 @@ function copySet(list) {
   let clones = copy(list);
   for (let a of clones) {
     a.id = ids.get(a.id);
+    delete a.master;
     a.locked = false;
     if (a.group) {
       if (!groups.has(a.group)) groups.set(a.group, uid());
@@ -165,6 +166,7 @@ function shapeArt(o) {
       o.shape === "Heart"
         ? "M50 94 Q-18 42 8 14 Q29 -6 50 20 Q71 -6 92 14 Q118 42 50 94"
         : "M16 4H84Q99 4 99 19V61Q99 76 84 76H51L19 98L25 76H16Q1 76 1 61V19Q1 4 16 4";
+    if(o.gradient) return '<div class="art" style="background:'+workshop.gradient(o)+';mask:url('+svgURI('<path d="'+path+'"/>')+') center / 100% 100%"></div>';
     return (
       '<svg class="art" viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="' +
       o.color +
@@ -175,7 +177,7 @@ function shapeArt(o) {
   }
   return (
     '<div class="art shape" style="background:' +
-    o.color +
+    (o.gradient ? workshop.gradient(o) : o.color) +
     ";" +
     style +
     '"></div>'
