@@ -77,7 +77,7 @@ function startLesson() {
     sizes: { pen: 5, highlight: 23, erase: 28, spot: 110, lens: 94 },
     clock: { length: 60000, remaining: 60000 },
     toolbar: null,
-    fold: false,
+    fold: simpleStudio,
   };
 }
 function endLesson() {
@@ -132,6 +132,7 @@ function toolPanel() {
     }[mode] || "";
   let controls = palette + size + (hint ? "<span>" + hint + "</span>" : "");
   let bar = $("#teacherBar");
+  bar.hidden=simpleStudio && lesson.fold;
   bar.innerHTML =
     '<div class="toolRow"><button class="grip" data-grip="toolbar" title="Drag tools">' +
     icon("GripVertical") +
@@ -334,6 +335,7 @@ function focusTool() {
 function toolMode(k) {
   hoverEnd(false);
   clearHolds();
+  if(simpleStudio && k!=="fold")lesson.fold=false;
   if (k === "fold") {
     lesson.fold = !lesson.fold;
     k = "select";
@@ -348,7 +350,7 @@ function toolMode(k) {
 function resetPiece(el) {
   let o = find(el?.dataset.id);
   if (!o) return;
-  let orig = (savedLessons.pack?.project || project).pages[idx].items.find((t) => t.id === o.id);
+  let orig = (lessonTools.trial || savedLessons.pack?.project || project).pages[idx].items.find((t) => t.id === o.id);
   if (orig) page().items[page().items.indexOf(o)] = copy(orig);
   else if (o.spawn) page().items = page().items.filter((t) => t !== o);
   lesson.mode = "select";

@@ -143,7 +143,7 @@ function mixList(items) {
 function boardAction(k) {
   if(k==="check") return checkBoard();
   if(!["return","shuffle"].includes(k)) return;
-  const design=(savedLessons.pack?.project||project).pages[idx];
+  const design=(lessonTools.trial||savedLessons.pack?.project||project).pages[idx];
   const source=design.items.filter(o=>o.drag);
   const slots=k==="shuffle"?mixList(source):source;
   page().items=page().items.filter(a=>!a.spawn);

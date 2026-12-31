@@ -36,8 +36,19 @@ const savedLessons = (() => {
           stale = true;
           return tx.abort();
         }
-        for (const [id, value] of additions) store.add(value, id);
-        for (const id of remove) store.delete(id);
+        // List views need only the page and date. Keep the lightweight index
+        // in the same transaction as each board, including imports and copies.
+        function summarize(id, board) {
+          if(!id.startsWith("s/"))return;
+          const {index,at,done}=board;
+          store.put({index,at,done,id:id.slice(2)},"summary/"+id.slice(2));
+        }
+        summarize(key,record);
+        for (const [id,value] of additions) {store.add(value,id);summarize(id,value);}
+        for (const id of remove) {
+          store.delete(id);
+          if(id.startsWith("s/"))store.delete("summary/"+id.slice(2));
+        }
         store.put({...record, rev:record.rev + 1}, key);
       };
       tx.oncomplete = () => { record.rev++; resolve(); };
@@ -72,12 +83,19 @@ const savedLessons = (() => {
     else toast(message);
   }
   async function sessions(tasks) {
-    return Promise.all(tasks.map(async t => ({t, s:await read("s/"+t.id)})));
+    if(!tasks.length)return [];
+    const db=await getDB();
+    const summaries=await new Promise((resolve,reject)=>{
+      const req=db.transaction("records").objectStore("records").getAll(IDBKeyRange.bound("summary/","summary0",false,true));
+      req.onerror=()=>reject(req.error);
+      req.onsuccess=()=>resolve(new Map(req.result.map(s=>[s.id,s])));
+    });
+    return tasks.map(t=>({t,s:summaries.get(t.id)}));
   }
   function taskRow({t,s}) {
     const state = s?.done ? "Finished" : s ? "Continue · page "+(s.index+1) : "Ready";
     return row(t.name, state+" · "+date(s?.at || t.at),
-      (!s?.done ? button("run/"+t.id,s?"Resume":"Start","primary","Play"):"")+button("detail/"+t.id,"Details"));
+      (!s?.done ? button((s&&simpleStudio?"resume/":"run/")+t.id,s?"Resume":"Start","primary","Play"):"")+button("detail/"+t.id,"Details"));
   }
   async function home() {
     const all = await sessions(catalog.tasks);
@@ -130,6 +148,53 @@ const savedLessons = (() => {
     const t={id:uid(),pack:uid(),at:Date.now(),name:p.name};
     await change(c=>c.tasks.push(t),[["p/"+t.pack,portable(p)]]);
     return t;
+  }
+  function sample(container,pack,s,i,w) {
+    const p=s.live.pages[i];
+    for(const [j,o] of p.items.entries())flags().forEach((f,k)=>{if(s.flags[i][j][k]) f.add(o);});
+    previewPack=pack;
+    try{
+      const visible={...p,items:p.items.filter(a=>!a.hidden&&!a.zone).map(a=>{
+        if(changedPictures.has(a)) return {...a,asset:a.afterAsset};
+        if(a.step&&a.sequence?.[a.step-1])return {...a,asset:a.sequence[a.step-1]};
+        if(a.school==="memory"&&!a.up&&!a.matched)return {...a,text:"?",cardPicture:false};
+        return a;
+      })};
+      container.innerHTML=thumb(visible,w);
+      const root=container.querySelector("article"), canvas=document.createElement("canvas");
+      canvas.width=W(p); canvas.height=H(p);root.append(canvas);
+      const covers=document.createElement("div");root.append(covers);
+      drawMarks(canvas,covers,new Map(s.pages).get(i)||[],p);
+      covers.querySelectorAll("button").forEach(el=>el.remove());
+    }finally{previewPack=null;}
+
+  }
+  async function latest(slot){
+    if(!enabled())return;
+    try {
+      const c=await read("catalog");
+      if(!c)return;
+      const [entry]= (await sessions(c.tasks)).filter(x=>x.s&&!x.s.done).sort((a,b)=>b.s.at-a.s.at);
+      if(!entry || !slot.isConnected)return;
+      const {t}=entry, [s,pack]=await Promise.all([read("s/"+t.id),read("p/"+t.pack)]);
+      if(!slot.isConnected||!pack||!s||s.done)return;
+      slot.innerHTML='<div class="continueCard"><div class="lessonPreview"></div><div><b>Continue teaching</b><h2>'+esc(t.name)+'</h2>'+
+        '<progress value="'+(s.index+1)+'" max="'+s.live.pages.length+'"></progress><p>Page '+(s.index+1)+' of '+s.live.pages.length+' · '+esc(date(s.at))+'</p></div>'+
+        button("resume/"+t.id,"Resume","primary","Play")+'</div>';
+      sample(slot.querySelector(".lessonPreview"),pack,s,s.index,Math.min(300,innerWidth*.22));
+    }catch{if(slot.isConnected)slot.textContent="Open Saved lessons to review your boards.";}
+  }
+  async function resume(id){
+    const t=taskOf(id),s=await read("s/"+id),pack=await read("p/"+t.pack);
+    if(!dialog.open)return;
+    if(!s||s.done||!pack)return home();
+    const original=library.projects.find(p=>p.id===pack.project.id&&!library.desks[p.id]?.trashed);
+    modal(t.name,hint("Page "+(s.index+1)+" of "+s.live.pages.length+" · "+date(s.at))+
+      '<div class="lessonPreview"></div><div class="rmActions">'+
+      (original?btn("open:"+original.id,"Pencil","Edit original"):"")+
+      button("detail/"+id,"More options")+button("again/"+id,"Start fresh","outline","RotateCcw")+
+      button("run/"+id,"Resume","primary","Play")+'</div>'+hint("Starting fresh keeps this board in your history."));
+    sample($("#room .lessonPreview"),pack,s,s.index,Math.min(645,innerWidth*.75,innerHeight*.79));
   }
   async function detail(id) {
     const t=taskOf(id), s=await read("s/"+id);
@@ -266,13 +331,14 @@ const savedLessons = (() => {
         return await finish(false);
       }
       if(playing) return;
-      if(k==="open") {
+      if(k==="open"||k==="resume") {
         finishSaving();
         if(diskQueued) saveToDisk(0);
         catalog=await read("catalog")||empty();
         let warning="";
         try {await importBoards();} catch {warning="Earlier boards could not be copied. Originals are safe. Reopen Lessons to retry.";}
         askForStorage();
+        if(k==="resume"&&taskOf(id))return await resume(id);
         await home();
         if(warning)warn(warning);
         return;
@@ -295,22 +361,7 @@ const savedLessons = (() => {
             list(s.live.pages.map((p,i)=>[i,(i+1)+" · "+(p.pageName||"Page "+(i+1))]))+'</select></div><div id="rmSample"></div>');
           const draw=()=>{
             const i=+$("#rmPage").value, p=s.live.pages[i], w=Math.min(600,$("#rmSample").clientWidth-8);
-            for(const [j,o] of p.items.entries())flags().forEach((f,k)=>{if(s.flags[i][j][k]) f.add(o);});
-            previewPack=pack;
-            try{
-              const visible={...p,items:p.items.filter(a=>!a.hidden&&!a.zone).map(a=>{
-                if(changedPictures.has(a)) return {...a,asset:a.afterAsset};
-                if(a.step&&a.sequence?.[a.step-1])return {...a,asset:a.sequence[a.step-1]};
-                if(a.school==="memory"&&!a.up&&!a.matched)return {...a,text:"?",cardPicture:false};
-                return a;
-              })};
-              $("#rmSample").innerHTML=thumb(visible,w);
-              const root=$("#rmSample article"), canvas=document.createElement("canvas");
-              canvas.width=W(p); canvas.height=H(p);root.append(canvas);
-              const covers=document.createElement("div");root.append(covers);
-              drawMarks(canvas,covers,new Map(s.pages).get(i)||[],p);
-              covers.querySelectorAll("button").forEach(el=>el.remove());
-            }finally{previewPack=null;}
+            sample($("#rmSample"),pack,s,i,w);
           };
           $("#rmPage").value=String(s.index);$("#rmPage").onchange=draw;draw();return;
         }
@@ -362,6 +413,6 @@ const savedLessons = (() => {
       e.preventDefault(); e.returnValue=true;
     }
   });
-  return {enabled,dispatch,controls,mark,
+  return {latest,enabled,dispatch,controls,mark,
     get active(){return active;}, get pack(){return active?.pack||previewPack;}};
 })();

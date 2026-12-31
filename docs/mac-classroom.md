@@ -1,4 +1,28 @@
-# Saved lessons on Mac
+# Magic Class Kit on Mac
+
+The Mac app opens in **My projects**. Select a thumbnail to edit, use **Present** to start with a clean copy, or choose **Continue teaching → Resume** to review a saved board and pick up where you left off. **Quick starts** includes a blank page, a picture activity, a flip card and a scene. Use the three dots by a project for duplicate, rename, move, template, history and trash.
+
+## Where the creative tools live
+
+| Choose | Find |
+| --- | --- |
+| Projects | Folders, favorites, saved lessons, templates, import and backups |
+| Design | Backgrounds, page settings, themes, gradients, drawing, shape combining, grids and reusable layouts. Choose **All design tools** for bulk pages, replacements, lesson checks and PowerPoint import. |
+| Elements | Graphics, frames, shapes, recently used pictures and illustrated collections |
+| Text | Headings and text boxes. Double-click text on the canvas to edit. |
+| Media | Images, uploads, sounds, fonts, YouTube and embeds |
+| Activities | Picture games, movable pieces, saved activities and **More activities** for the 17 builders |
+| Class tools | Calendar, weather, schedules, attendance, centers and other classroom pages |
+
+Select an object for **Design**, **Animate** and **Interact**. In Interact, expand **Rules, picture changes & connections** for advanced actions. The canvas strip includes guides, zoom, focus and timeline. **Layers** and **Pages** are below it. Press **/** on the canvas to find a tool.
+
+In **Activities → More activities → Sorting**, choose pictures or words. Click a picture to replace it, search your library or remove it. The plus button adds a piece. Try the board with **Try it** before adding it. **Back to builder** keeps the draft and discards practice moves.
+
+In a presentation, use **Tools** for the timer, highlighter, spotlight, eraser and other teaching controls. **Save & exit** keeps the board. **Edit** leaves an ordinary presentation without saving the board.
+
+To switch layouts, use **… → Use expanded workspace** in the editor or the layout button at the bottom of Projects. The standalone HTML starts in the expanded layout. The Mac launcher starts in the simplified layout. Each browser profile remembers its own choice.
+
+## Saved lessons on Mac
 
 Open **Lessons → Start & save** to teach on a separate board. Changes to the board save automatically. Use **Save & exit**, then **Lessons → Resume** to pick up where you left off. Wait for **Saved** before closing. The board uses the design and media from when you started.
 

@@ -3264,6 +3264,125 @@ dialog:has(#workshop){width:min(840px,94vw);padding:0}
 #rmSample article {pointer-events:none}
 #deckPreview {display:flex;gap:10px;flex-wrap:wrap}
 #deckPreview .frame {overflow:hidden;position:relative;box-shadow:0 1px 6px #27252c2a}
+
+/* Mac Studio. Keep the canvas and exported artwork independent of the chrome. */
+body.studio{--p:#6742d9;background:#f1f1f7;color:#282541}
+.studio header,.studio #desk>.spread{background:white;border-bottom:1px solid #e7e5f0;color:#282541;padding-inline:22px;gap:10px}
+.studio header{height:68px}
+.studio header strong,.studio #desk h2{color:#282541;font-size:20px;letter-spacing:-.65px}
+.studio header strong svg,.studio #desk>.spread h2 svg{background:var(--p);color:white;padding:7px;border-radius:11px;width:35px;height:35px}
+.studio header #title{flex:1;min-width:80px;border:1px solid transparent;border-radius:9px}
+.studio header #title:is(:hover,:focus){background:#f5f3ff;border-color:#dfd9f6}
+.studio header #status{color:#615d76;white-space:normal}
+.studio header button:hover,.studio #desk>.spread button:hover{background:#f1edff;color:#5934bd}
+.studio header button.white,.studio .primary,.studio #desk>.spread button.primary{background:#6742da;color:white}
+.studio header button.white:hover,.studio .primary:hover{background:#5231bc;color:white}
+.studio #mode{background:#f3f1fa;border:1px solid #e2deee}
+.studio #mode button{color:#514a6c}
+.studio #mode:before{background:white;box-shadow:0 1px 4px #3722711c}
+.studio main:not(.player){height:calc(100dvh - 68px)}
+.studio main:not(.player) nav{width:96px;gap:5px;background:white;padding:12px 8px}
+.studio nav button{font-size:13px;padding:clamp(7px,1.7vh,16px) 0;gap:7px;border-radius:12px}
+.studio nav button svg{width:24px;height:24px}
+.studio button.active,.studio .deskNav .active{background:#efebff;color:#5f36cc}
+.studio main:not(.player)>aside.stack:is(.left,.right){width:clamp(272px,22vw,323px);order:1;border-right:1px solid #e5e3ed;box-shadow:none;padding-inline:17px}
+.studio main>section{order:2}
+.studio .bar{padding:5px 9px;border:1px solid #e3e0ed;box-shadow:0 3px 10px #2520420a;margin-top:14px}
+.studio .bar button{font-size:14px}
+.studio .workspaceTools{padding-bottom:9px}
+.studio section footer{background:white;border-top:1px solid #e6e4ef;min-height:91px;gap:12px}
+.studio section footer [data-act=pageOverview]{order:2}
+.studio section footer .pageStrip{gap:12px}
+.studio .studioLinks{display:grid;gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.studio .studioLinks button{min-height:78px;white-space:normal;text-align:center;flex-direction:column;gap:9px;background:#f7f6fb;font-size:13px;line-height:1.25}
+.studio .studioLinks button:hover{background:#eee9ff}
+.studio .studioLinks svg{width:25px;height:25px;color:#6440c7}
+.studio .player,.studio .player footer{background:#222039}
+.studio .player footer{min-height:66px;flex-wrap:wrap;flex:none;gap:7px;max-height:32vh}
+.studio .player footer button{padding:10px 12px}
+.studio .player footer button:is([data-act="saved:save"],[data-act=exit]:has(svg)){background:#ffffff19}
+.studio #teacherBar[hidden]{display:none}
+.studio #rmSaved{color:white}
+.studio dialog:has(#desk){width:100vw;max-width:100vw;max-height:100dvh;height:100dvh;border-radius:0}
+.studio #desk>.spread{height:72px}
+.studio #desk>.spread h2{margin-right:auto;white-space:nowrap}
+.studio #desk #homeSearch{max-width:min(350px,36vw)}
+.studio #desk .deskLayout{height:calc(100dvh - 72px);grid-template-columns:clamp(200px,18vw,260px) minmax(0,1fr)}
+.studio .deskNav{background:#fbfafd;border-right:1px solid #e7e5ef;gap:6px}
+.studio .deskNav button{font-size:15px;min-height:42px;gap:12px}
+.studio .deskNav h3{text-transform:uppercase;font-size:12px;color:#76718d;letter-spacing:1px;margin:9px}
+.studio .deskNav button:nth-of-type(4n+6) svg{color:#008574}
+.studio .deskNav button:nth-of-type(4n+7) svg{color:#cd7634}
+.studio .deskNav button:nth-of-type(4n+8) svg{color:#9061d3}
+.studio #desk .deskBody{padding:30px clamp(22px,3vw,52px)}
+.studio #desk .deskBody h2{font-size:30px;margin-right:auto;overflow-wrap:anywhere}
+.studio #projectSection{margin:20px 0 8px;font-size:21px;letter-spacing:-.4px}
+.studio #homeGrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:25px 20px}
+.studio .deskCard{border:none;box-shadow:none;padding:0}
+.studio .deskCard .project{height:auto;aspect-ratio:16/9;border-radius:14px;overflow:hidden;padding:0}
+.studio .deskCard strong{font-size:16px;margin-right:auto}
+.studio .deskCard .spread{gap:1px;padding:0}
+.studio .deskCard .spread button{padding:6px}
+.studio .deskCard .spread small+button{color:var(--p)}
+.studio .deskBody details{margin:18px 0;color:#615b78}
+.studio summary{cursor:pointer}
+.studio .continueCard{margin-top:24px;padding:18px;display:flex;align-items:center;gap:24px;background:#f7f5ff;border:1px solid #e4ddfc;border-radius:20px;flex-wrap:wrap}
+.studio .continueCard>div:nth-child(2){flex:1;min-width:160px;overflow-wrap:anywhere}
+.studio .continueCard b{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#6543bf}
+.studio #desk .continueCard h2{margin:7px 0;font-size:24px}
+.studio progress{max-width:100%;width:220px;accent-color:var(--p)}
+.studio .lessonPreview .frame{position:relative;overflow:hidden;border-radius:12px;margin:auto}
+.studio .lessonPreview canvas{position:absolute;inset:0}
+.studio .lessonPreview article{pointer-events:none}
+.studio #room .lessonPreview{padding:8px;background:#f2f1f7;border-radius:12px}
+.studio .rmActions{justify-content:flex-end}
+.studio #room{max-height:90dvh}
+.studio dialog:has(#workshop){width:min(1000px,94vw)}
+.studio .wkPreview{border-radius:14px;padding:15px 8px;background:#f5f4fb;gap:16px;overflow:hidden}
+.studio .wkPreview .frame{position:relative;overflow:hidden}
+.studio .wkTiles button{background:#f7f6fb;border-color:#efecf8}
+.studio .wkTiles button:hover{background:#efebff}
+@media(max-width:1120px){
+ .studio header strong.center span{display:none}
+ .studio main:not(.player) nav{width:82px;padding-inline:5px}
+ .studio main:not(.player)>aside.stack:is(.left,.right){width:264px;padding-inline:12px}
+ .studio .player footer button{padding:7px}
+ .studio .continueCard{gap:14px;padding:14px}
+}
+@media(max-height:745px){
+ .studio section footer{min-height:74px}
+ .studio .bar{margin-top:6px}
+ .studio nav button{padding-block:7px}
+}
+@media(max-width:840px){
+ .studio header {padding-inline:8px;gap:4px}
+ .studio header strong.center{display:none}
+ .studio header #status{font-size:11px}
+ .studio #desk .deskLayout{grid-template-columns:165px minmax(0,1fr)}
+ .studio #desk .deskNav{padding:10px}
+ .studio #desk>.spread h2{font-size:0}
+ .studio #desk .deskBody{padding:15px}
+ .studio .deskBody>.spread{flex-wrap:wrap}
+ .studio .continueCard .lessonPreview{display:none}
+}
+@media(max-width:720px){
+ .studio header{height:98px;flex-wrap:wrap}
+ .studio main:not(.player){height:calc(100dvh - 98px)}
+}
+.studio .wkFields [hidden]{display:none!important}
+.studio .wkPreview>.spread{width:100%;padding:0 12px}
+.studio .wkPreview .outline{background:white}
+.studio .sortGroup,.studio #sortPicker{background:#f7f6fb;border-radius:14px;padding:10px;margin:10px 0}
+.studio .sortGroup .row input{flex:1;min-width:70px}
+.studio .sortGroup .row+.row{margin-top:9px}
+.studio .sortGroup button,.studio .sortArt button{background:white;min-width:40px;min-height:40px;padding:4px}
+.studio .sortGroup button:hover,.studio .sortArt button:hover{box-shadow:0 0 0 2px var(--p)}
+.studio .sortArt{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:6px;max-height:180px;overflow:auto;padding:6px}
+.studio :is(.sortArt,.sortGroup) img{width:44px;height:44px;object-fit:contain}
+.studio .recentStudio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.studio .recentStudio button{background:#f7f6fb;padding:8px}
+.studio .recentStudio img{width:43px;height:43px;object-fit:contain}
+.studio .recentStudio button:hover{background:#eee9ff}
 </style>
 <body><header></header><main></main><dialog></dialog><div id="toast" role="status"></div>
 <input hidden type=file id="upload" accept="image/*" multiple><input hidden type=file id="importer" accept=".json">
@@ -8379,7 +8498,7 @@ function startLesson() {
     sizes: { pen: 5, highlight: 23, erase: 28, spot: 110, lens: 94 },
     clock: { length: 60000, remaining: 60000 },
     toolbar: null,
-    fold: false,
+    fold: simpleStudio,
   };
 }
 function endLesson() {
@@ -8434,6 +8553,7 @@ function toolPanel() {
     }[mode] || "";
   let controls = palette + size + (hint ? "<span>" + hint + "</span>" : "");
   let bar = $("#teacherBar");
+  bar.hidden=simpleStudio && lesson.fold;
   bar.innerHTML =
     '<div class="toolRow"><button class="grip" data-grip="toolbar" title="Drag tools">' +
     icon("GripVertical") +
@@ -8636,6 +8756,7 @@ function focusTool() {
 function toolMode(k) {
   hoverEnd(false);
   clearHolds();
+  if(simpleStudio && k!=="fold")lesson.fold=false;
   if (k === "fold") {
     lesson.fold = !lesson.fold;
     k = "select";
@@ -8650,7 +8771,7 @@ function toolMode(k) {
 function resetPiece(el) {
   let o = find(el?.dataset.id);
   if (!o) return;
-  let orig = (savedLessons.pack?.project || project).pages[idx].items.find((t) => t.id === o.id);
+  let orig = (lessonTools.trial || savedLessons.pack?.project || project).pages[idx].items.find((t) => t.id === o.id);
   if (orig) page().items[page().items.indexOf(o)] = copy(orig);
   else if (o.spawn) page().items = page().items.filter((t) => t !== o);
   lesson.mode = "select";
@@ -8965,6 +9086,9 @@ function safeThumb(p, w) {
 function homeCard(p) {
   let m = library.desks[p.id],
     folder = library.projectFolders.find((f) => f.id === m.folder);
+  if(simpleStudio)return '<div class="deskCard"><button class="project" data-act="open:'+esc(p.id)+'" aria-label="Open '+esc(p.name)+'">'+safeThumb(p,clamp(Math.floor((innerWidth-360)/3),172,310))+'</button>'+
+    '<div class="spread"><strong>'+esc(p.name)+'</strong>'+btn("starProject:"+p.id,"Star","",m.star?"starred":"","Favorite")+btn("deskMore:"+p.id,"Ellipsis","","","Project options")+'</div>'+
+    '<div class="spread"><small>'+esc(folder?.name||"My projects")+" · "+(p.pages?.length||0)+" page"+(p.pages?.length===1?"":"s")+'</small>'+btn("presentDesk:"+p.id,"Play","Present")+'</div></div>';
   return `<div class="deskCard">
  <button class="project" aria-label="Open ${esc(p.name)}" data-act="open:${esc(p.id)}">${safeThumb(p, 204)}</button>
  <div class="spread"><strong>${esc(p.name)}</strong>${btn("starProject:" + p.id, "Star", "", m.star ? "starred" : "", m.star ? "Unfavorite" : "Favorite")}</div>
@@ -8987,13 +9111,18 @@ function homeResults() {
           homeView === "recent" ||
           m[homeView] === true ||
           m.folder === homeView) &&
-        p.name.toLowerCase().includes(homeQuery.toLowerCase().trim())
+        (p.name+" "+(library.projectFolders.find(f=>f.id===m.folder)?.name||"")).toLowerCase().includes(homeQuery.toLowerCase().trim())
       );
     })
     .sort(
       (a, b) =>
         (library.desks[b.id].used || 0) - (library.desks[a.id].used || 0),
     );
+  if(simpleStudio) {
+    const hide=!!homeQuery.trim() || homeView!=="recent";
+    $("#continueSlot").hidden=hide;
+    $("#startShelf").parentElement.hidden=hide;
+  }
   $("#startShelf").hidden = !!homeQuery.trim() || homeView !== "recent";
   $("#projectSection").textContent = homeQuery.trim() ? "Search results" :
     ({ recent: "Recent projects", star: "Favorites", template: "Templates", trash: "Trash" })[homeView]
@@ -9024,6 +9153,26 @@ function projects() {
  <details class="deskStorage" ${diskState === "failed" || diskRecoveryNotice ? "open" : ""}><summary>Where your work is saved</summary><p id="storageNote">${esc(storageNote())}</p><p>Use Import backup to bring in a Magic Class Kit file.</p></details></div></div></div>`;
   const again = dialog.open && document.activeElement?.dataset.act;
   dialog.innerHTML = html;
+  const desk=$("#desk"), nav=desk.querySelector(".deskNav");
+  nav.insertAdjacentHTML("beforeend",btn("layoutSwitch","PanelLeft",simpleStudio?"Expanded workspace":"Simplified workspace"));
+  if(simpleStudio){
+    const top=desk.firstElementChild, body=desk.querySelector(".deskBody");
+    $("#homeSearch").placeholder="Search projects and folders";
+    top.insertBefore($("#homeSearch"),top.lastElementChild);
+    top.insertBefore(nav.querySelector('[data-act=new]'),top.lastElementChild);
+    const recent=nav.querySelector('[data-act="deskView:recent"]');
+    recent.innerHTML=icon("Grid2X2")+"My projects";
+    recent.insertAdjacentHTML("afterend",btn("Lessons","History","Saved lessons"));
+    const heading=body.firstElementChild;
+    heading.prepend(nav.querySelector('[data-act=import]'));
+    heading.insertAdjacentHTML("afterbegin","<h2>My projects</h2>");
+    heading.insertAdjacentHTML("afterend",'<div id="continueSlot"></div>');
+    const starters=$("#startShelf");
+    const more=document.createElement("details");
+    more.innerHTML="<summary>Quick starts</summary>";
+    starters.before(more);more.append(starters);
+    savedLessons.latest($("#continueSlot"));
+  }
   dialog.showModal();
   if (again)
     dialog.querySelector('[data-act="' + CSS.escape(again) + '"]')?.focus();
@@ -12568,6 +12717,9 @@ function toolFinder() {
       }[k] || "",
     ]),
     ["Upload images", "upload", "finder files photos"],
+    ...workshop.designs.map(([id,name])=>[name,"make:"+id,"design"]),
+    ...["games","class"].flatMap(group=>lessonTools.catalog(group).map(([id,name])=>
+      [name,"make:"+id,group==="class"?"classroom tools":"activity builder"])),
   ];
   if (single)
     list.push(["Design", "tab:Design", "format color opacity position"]);
@@ -12643,7 +12795,7 @@ function toolFinder() {
     e.stopPropagation();
     let key = list[+b.dataset.act.split(":")[1]][1];
     dialog.close();
-    if (key in tabs && key !== "Projects") openShelf(key, true);
+    if (key in tabs && !["Projects","Create","Lessons"].includes(key)) openShelf(key, true);
     else act(key);
   };
   refresh();
@@ -12741,7 +12893,7 @@ function showSide(side) {
 function workspaceLayout() {
   const shelf = $(".left"), settings = $(".right");
   const focus = focusCanvas && !bgDraft && !cropping;
-  const single = narrowKit.matches && shelf && settings;
+  const single = (simpleStudio || narrowKit.matches) && shelf && settings;
   main.dataset.layout = focus ? "focus" : single ? panelSide : "both";
   for (const [el, side] of [[shelf, "left"], [settings, "right"]]) {
     if (!el) continue;
@@ -13199,8 +13351,19 @@ const savedLessons = (() => {
           stale = true;
           return tx.abort();
         }
-        for (const [id, value] of additions) store.add(value, id);
-        for (const id of remove) store.delete(id);
+        // List views need only the page and date. Keep the lightweight index
+        // in the same transaction as each board, including imports and copies.
+        function summarize(id, board) {
+          if(!id.startsWith("s/"))return;
+          const {index,at,done}=board;
+          store.put({index,at,done,id:id.slice(2)},"summary/"+id.slice(2));
+        }
+        summarize(key,record);
+        for (const [id,value] of additions) {store.add(value,id);summarize(id,value);}
+        for (const id of remove) {
+          store.delete(id);
+          if(id.startsWith("s/"))store.delete("summary/"+id.slice(2));
+        }
         store.put({...record, rev:record.rev + 1}, key);
       };
       tx.oncomplete = () => { record.rev++; resolve(); };
@@ -13235,12 +13398,19 @@ const savedLessons = (() => {
     else toast(message);
   }
   async function sessions(tasks) {
-    return Promise.all(tasks.map(async t => ({t, s:await read("s/"+t.id)})));
+    if(!tasks.length)return [];
+    const db=await getDB();
+    const summaries=await new Promise((resolve,reject)=>{
+      const req=db.transaction("records").objectStore("records").getAll(IDBKeyRange.bound("summary/","summary0",false,true));
+      req.onerror=()=>reject(req.error);
+      req.onsuccess=()=>resolve(new Map(req.result.map(s=>[s.id,s])));
+    });
+    return tasks.map(t=>({t,s:summaries.get(t.id)}));
   }
   function taskRow({t,s}) {
     const state = s?.done ? "Finished" : s ? "Continue · page "+(s.index+1) : "Ready";
     return row(t.name, state+" · "+date(s?.at || t.at),
-      (!s?.done ? button("run/"+t.id,s?"Resume":"Start","primary","Play"):"")+button("detail/"+t.id,"Details"));
+      (!s?.done ? button((s&&simpleStudio?"resume/":"run/")+t.id,s?"Resume":"Start","primary","Play"):"")+button("detail/"+t.id,"Details"));
   }
   async function home() {
     const all = await sessions(catalog.tasks);
@@ -13293,6 +13463,53 @@ const savedLessons = (() => {
     const t={id:uid(),pack:uid(),at:Date.now(),name:p.name};
     await change(c=>c.tasks.push(t),[["p/"+t.pack,portable(p)]]);
     return t;
+  }
+  function sample(container,pack,s,i,w) {
+    const p=s.live.pages[i];
+    for(const [j,o] of p.items.entries())flags().forEach((f,k)=>{if(s.flags[i][j][k]) f.add(o);});
+    previewPack=pack;
+    try{
+      const visible={...p,items:p.items.filter(a=>!a.hidden&&!a.zone).map(a=>{
+        if(changedPictures.has(a)) return {...a,asset:a.afterAsset};
+        if(a.step&&a.sequence?.[a.step-1])return {...a,asset:a.sequence[a.step-1]};
+        if(a.school==="memory"&&!a.up&&!a.matched)return {...a,text:"?",cardPicture:false};
+        return a;
+      })};
+      container.innerHTML=thumb(visible,w);
+      const root=container.querySelector("article"), canvas=document.createElement("canvas");
+      canvas.width=W(p); canvas.height=H(p);root.append(canvas);
+      const covers=document.createElement("div");root.append(covers);
+      drawMarks(canvas,covers,new Map(s.pages).get(i)||[],p);
+      covers.querySelectorAll("button").forEach(el=>el.remove());
+    }finally{previewPack=null;}
+
+  }
+  async function latest(slot){
+    if(!enabled())return;
+    try {
+      const c=await read("catalog");
+      if(!c)return;
+      const [entry]= (await sessions(c.tasks)).filter(x=>x.s&&!x.s.done).sort((a,b)=>b.s.at-a.s.at);
+      if(!entry || !slot.isConnected)return;
+      const {t}=entry, [s,pack]=await Promise.all([read("s/"+t.id),read("p/"+t.pack)]);
+      if(!slot.isConnected||!pack||!s||s.done)return;
+      slot.innerHTML='<div class="continueCard"><div class="lessonPreview"></div><div><b>Continue teaching</b><h2>'+esc(t.name)+'</h2>'+
+        '<progress value="'+(s.index+1)+'" max="'+s.live.pages.length+'"></progress><p>Page '+(s.index+1)+' of '+s.live.pages.length+' · '+esc(date(s.at))+'</p></div>'+
+        button("resume/"+t.id,"Resume","primary","Play")+'</div>';
+      sample(slot.querySelector(".lessonPreview"),pack,s,s.index,Math.min(300,innerWidth*.22));
+    }catch{if(slot.isConnected)slot.textContent="Open Saved lessons to review your boards.";}
+  }
+  async function resume(id){
+    const t=taskOf(id),s=await read("s/"+id),pack=await read("p/"+t.pack);
+    if(!dialog.open)return;
+    if(!s||s.done||!pack)return home();
+    const original=library.projects.find(p=>p.id===pack.project.id&&!library.desks[p.id]?.trashed);
+    modal(t.name,hint("Page "+(s.index+1)+" of "+s.live.pages.length+" · "+date(s.at))+
+      '<div class="lessonPreview"></div><div class="rmActions">'+
+      (original?btn("open:"+original.id,"Pencil","Edit original"):"")+
+      button("detail/"+id,"More options")+button("again/"+id,"Start fresh","outline","RotateCcw")+
+      button("run/"+id,"Resume","primary","Play")+'</div>'+hint("Starting fresh keeps this board in your history."));
+    sample($("#room .lessonPreview"),pack,s,s.index,Math.min(645,innerWidth*.75,innerHeight*.79));
   }
   async function detail(id) {
     const t=taskOf(id), s=await read("s/"+id);
@@ -13429,13 +13646,14 @@ const savedLessons = (() => {
         return await finish(false);
       }
       if(playing) return;
-      if(k==="open") {
+      if(k==="open"||k==="resume") {
         finishSaving();
         if(diskQueued) saveToDisk(0);
         catalog=await read("catalog")||empty();
         let warning="";
         try {await importBoards();} catch {warning="Earlier boards could not be copied. Originals are safe. Reopen Lessons to retry.";}
         askForStorage();
+        if(k==="resume"&&taskOf(id))return await resume(id);
         await home();
         if(warning)warn(warning);
         return;
@@ -13458,22 +13676,7 @@ const savedLessons = (() => {
             list(s.live.pages.map((p,i)=>[i,(i+1)+" · "+(p.pageName||"Page "+(i+1))]))+'</select></div><div id="rmSample"></div>');
           const draw=()=>{
             const i=+$("#rmPage").value, p=s.live.pages[i], w=Math.min(600,$("#rmSample").clientWidth-8);
-            for(const [j,o] of p.items.entries())flags().forEach((f,k)=>{if(s.flags[i][j][k]) f.add(o);});
-            previewPack=pack;
-            try{
-              const visible={...p,items:p.items.filter(a=>!a.hidden&&!a.zone).map(a=>{
-                if(changedPictures.has(a)) return {...a,asset:a.afterAsset};
-                if(a.step&&a.sequence?.[a.step-1])return {...a,asset:a.sequence[a.step-1]};
-                if(a.school==="memory"&&!a.up&&!a.matched)return {...a,text:"?",cardPicture:false};
-                return a;
-              })};
-              $("#rmSample").innerHTML=thumb(visible,w);
-              const root=$("#rmSample article"), canvas=document.createElement("canvas");
-              canvas.width=W(p); canvas.height=H(p);root.append(canvas);
-              const covers=document.createElement("div");root.append(covers);
-              drawMarks(canvas,covers,new Map(s.pages).get(i)||[],p);
-              covers.querySelectorAll("button").forEach(el=>el.remove());
-            }finally{previewPack=null;}
+            sample($("#rmSample"),pack,s,i,w);
           };
           $("#rmPage").value=String(s.index);$("#rmPage").onchange=draw;draw();return;
         }
@@ -13525,7 +13728,7 @@ const savedLessons = (() => {
       e.preventDefault(); e.returnValue=true;
     }
   });
-  return {enabled,dispatch,controls,mark,
+  return {latest,enabled,dispatch,controls,mark,
     get active(){return active;}, get pack(){return active?.pack||previewPack;}};
 })();
 ;
@@ -13674,7 +13877,7 @@ function mixList(items) {
 function boardAction(k) {
   if(k==="check") return checkBoard();
   if(!["return","shuffle"].includes(k)) return;
-  const design=(savedLessons.pack?.project||project).pages[idx];
+  const design=(lessonTools.trial||savedLessons.pack?.project||project).pages[idx];
   const source=design.items.filter(o=>o.drag);
   const slots=k==="shuffle"?mixList(source):source;
   page().items=page().items.filter(a=>!a.spawn);
@@ -13971,6 +14174,9 @@ const workshop=(()=>{
   function route(k) {
     try{
       if(["design","games","class"].includes(k)) return menu(k);
+      if(designs.some(d=>d[0]===k)) section="design";
+      else if(lessonTools.catalog("class").some(d=>d[0]===k)) section="class";
+      else if(lessonTools.catalog("games").some(d=>d[0]===k)) section="games";
       if(k==="ppt")return deckPanel(layout);
       if(k==="undoInk"){strokes.pop();return drawPad();}
       if(k==="apply")return section==="design"?apply():lessonTools.apply(tool);
@@ -13978,7 +14184,7 @@ const workshop=(()=>{
       tool=k;lessonTools.setup(k,layout);
     }catch(e){if($("#wkIssue"))$("#wkIssue").textContent=e.message;else toast(e.message);}
   }
-  return {route,gradient};
+  return {route,gradient,designs};
 })();
 ;
 // Teacher-authored activities use the editor's regular objects, so layouts,
@@ -14023,6 +14229,105 @@ const lessonTools=(()=>{
   const entry=k=>[...games,...classroom].find(a=>a[0]===k);
   const colors=["#e0d7ff","#c6f1e3","#ffdfb4","#cfe9ff","#ffd4de","#f5eca4"];
   const invalid=t=>{throw Error(t);};
+  // The builder keeps the original list editor alongside visual picture groups.
+  // Only the chosen mode is materialized into ordinary editable page objects.
+  let groups, trial=null;
+  function setupGroups(keys) {
+    groups=["Red","Green"].map(name=>({name,items:Array(3).fill(name+" apple")}));
+    const fields=$(".wkFields"), rows=$("#lsRows").closest("label");
+    const hint=fields.querySelector("p");
+    const box=document.createElement("div");
+    rows.before(box);
+    box.innerHTML='<div class="wkLine"><label>Sort by<select id="sortBy"><option>Pictures</option><option>Words</option></select></label><label id="sortStyleLabel">Layout<select id="sortStyle"><option>Baskets</option><option>Boxes</option></select></label></div><div id="groupList"></div><div id="sortPicker" hidden></div>';
+    const list=$("#groupList"), picker=$("#sortPicker"),mode=$("#sortBy");
+    const refresh=()=>fields.oninput();
+    function show(){
+      rows.hidden=hint.hidden=mode.value==="Pictures";
+      list.hidden=$("#sortStyleLabel").hidden=!rows.hidden;picker.hidden=true;
+      list.innerHTML=groups.map((g,i)=>'<div class="sortGroup"><div class="row"><input aria-label="Group '+(i+1)+'" maxlength="32" value="'+esc(g.name)+'">'+
+        (groups.length>2?'<button title="Remove group" data-remove="'+i+'">'+icon("Trash2")+'</button>':'')+'</div><div class="row">'+
+        g.items.map((k,j)=>'<button data-pick="'+i+','+j+'" title="Change '+esc(labelFor(k))+'">'+img(src(k))+'</button>').join("")+
+        (g.items.length<4?'<button data-pick="'+i+','+g.items.length+'" title="Add picture">'+icon("Plus")+'</button>':'')+'</div></div>').join("")+
+        (groups.length<3?'<button class="outline" data-group>Add group</button>':'');
+      list.querySelectorAll("input").forEach((el,i)=>el.oninput=()=>groups[i].name=el.value);
+    }
+    mode.onchange=()=>{show();refresh();};
+    list.onclick=e=>{
+      const b=e.target.closest("button");
+      if(!b)return;
+      if(b.hasAttribute("data-group"))groups.push({name:"Group 3",items:[]});
+      else if(b.hasAttribute("data-remove"))groups.splice(+b.dataset.remove,1);
+      else if(b.dataset.pick){
+        const [i,j]=b.dataset.pick.split(",").map(Number), items=groups[i].items;
+        picker.innerHTML='<div class="spread"><b>Choose a picture</b><button title="Close pictures">'+icon("X")+'</button></div><input type="search" aria-label="Find picture" placeholder="Search pictures"><div class="sortArt"></div>'+
+          (items[j]?'<button data-delete>Remove picture</button>':'');
+        const search=picker.querySelector("input"),grid=picker.querySelector(".sortArt");
+        const results=()=>{
+          const term=search.value.toLowerCase().trim();
+          const matches=keys.filter(k=>labelFor(k).toLowerCase().includes(term));
+          grid.innerHTML=matches.slice(0,80).map(k=>'<button title="'+esc(labelFor(k))+'" data-picture="'+esc(k)+'">'+img(src(k))+'</button>').join("")||
+            "<small>No matches</small>";
+          if(matches.length>80)grid.insertAdjacentHTML("beforeend","<small>Search to narrow the results</small>");
+        };
+        search.oninput=e=>{e.stopPropagation();results();};
+        picker.onclick=ev=>{
+          const choice=ev.target.closest("button");
+          if(!choice)return;
+          if(choice.dataset.picture)items[j]=choice.dataset.picture;
+          else if(choice.hasAttribute("data-delete"))items.splice(j,1);
+          else{picker.hidden=true;return;}
+          show();refresh();
+        };
+        picker.hidden=false;results();search.focus();picker.scrollIntoView({block:"nearest"});
+        return;
+      }
+      show();refresh();
+    };
+    $("#lsTitle").value="Sort the apples";
+    $("#lsBg").value="#e6f7ff";$("#lsAccent").value="#26496a";
+    show();
+  }
+  function pictureSort(put,card,slots,drop,controls){
+    const deck=[], baskets=$("#sortStyle").value==="Baskets";
+    if(baskets)put(gameText("Drag each picture to its basket.",120,70,720,36,25,{color:"#524777"}));
+    groups.forEach((g,i)=>{
+      const title=g.name.trim();
+      if(!title||!g.items.length)invalid("Give each group a name and at least one picture.");
+      const w=880/groups.length-14,x=40+890/groups.length*i;
+      let target;
+      const props={capacity:4,arrange:true,alt:title};
+      if(baskets){
+        const mid=x+w/2;
+        target=put(gamePicture("Basket",mid-111,203,222,222,{...props,name:title+" basket"}));
+        card(title,mid-95,400,190,49,i);
+      }else{
+        card(title,x,82,w,48,i);
+        target=card("",x,135,w,155,i,props);
+      }
+      for(const key of g.items)deck.push({key,target});
+    });
+    const pieces=mixList(deck);
+    slots(pieces.length,(i,x,y,w,h)=>{
+      const {key,target}=pieces[i],size=Math.min(w,h,76);
+      put(gamePicture(key,x+(w-size)/2,y+(h-size)/2,size,size,drop(target)));
+    },baskets?pieces.length:Math.min(6,pieces.length),baskets?111:304,baskets?95:154);
+    controls();
+  }
+  function tryDraft(){
+    if(!draft?.length || trial || playing)return;
+    trial={pages:draft,idx,sel,extra,form:$("#workshop")};
+    dialog.close();trial.form.remove();
+    startLesson();
+    live={...project,pages:copy(trial.pages)};
+    idx=0;sel=null;extra=[];playing=true;playPage();
+  }
+  function endTrial(){
+    const t=trial; trial=null;
+    ({idx,sel,extra}=t);
+    live=null;playing=false;
+    if(document.fullscreenElement)document.exitFullscreen();
+    render();dialog.replaceChildren(t.form);dialog.showModal();
+  }
   let draft;
   function setup(k,layout){
     const [,name,,title,sample,hint]=entry(k);
@@ -14038,11 +14343,12 @@ const lessonTools=(()=>{
       (["order","sort","spell","pattern","letters","phonics","puzzle"].includes(k)?'<label class="wkCheck"><input id="lsCheck" type="checkbox"> Wait for Check answers</label>':"")+
       '</div><div class="wkPreview"></div></div>';
     layout(name,body,"Add to lesson");
+    if(simpleStudio&&k==="sort")setupGroups(iconOptions);
     ($(".wkFields").oninput=()=>{
       draft=null;
       try{
         draft=build(k);
-        $(".wkPreview").innerHTML=thumb(draft[0],Math.min(383,innerWidth*.42))+info(draft.length+" page"+(draft.length===1?"":"s")+" · Edit each piece after adding.");
+        $(".wkPreview").innerHTML=(simpleStudio?'<div class="spread"><b>Live preview</b>'+btn("tryDraft","Play","Try it","outline")+'</div>':"")+thumb(draft[0],Math.max(120,Math.min(simpleStudio?495:383,$(".wkPreview").clientWidth-24)))+info(draft.length+" page"+(draft.length===1?"":"s")+" · Edit each piece after adding.");
         $("#wkIssue").textContent="";
       }catch(e){$(".wkPreview").innerHTML="";$("#wkIssue").textContent=e.message;}
     })();
@@ -14050,7 +14356,7 @@ const lessonTools=(()=>{
   function info(t){return "<p>"+esc(t)+"</p>";}
   function build(k){
     const title=$("#lsTitle").value.trim()||entry(k)[3], accent=$("#lsAccent").value;
-    const rows=($("#lsRows")?.value||"").split("\n").map(t=>t.trim()).filter(Boolean);
+    const rows=($("#sortBy")?.value==="Pictures"?"pictures":$("#lsRows")?.value||"").split("\n").map(t=>t.trim()).filter(Boolean);
     const check=!!$("#lsCheck")?.checked;
     const pages=[];
     let p;
@@ -14114,6 +14420,8 @@ const lessonTools=(()=>{
     start();
     if(k==="order"||k==="pattern"){
       range(k==="order"?2:3,6);ordered(rows);
+    }else if(k==="sort" && $("#sortBy")?.value==="Pictures"){
+      pictureSort(put,card,slots,drop,controls);
     }else if(k==="sort"){
       range(2,3);
       const deck=[];
@@ -14317,7 +14625,7 @@ const lessonTools=(()=>{
     for(const o of page().items) if(["time","date","month","countdown","day"].includes(o.school))redraw(o);
   }
   setInterval(tick,30000);
-  return {catalog,setup,apply,art,tap};
+  return {catalog,setup,apply,art,tap,tryDraft,endTrial,get trial(){return trial;}};
 })();
 ;
 // Local-only reader for common PowerPoint and Canva PPTX exports. No macro,
@@ -14950,6 +15258,70 @@ function makeQuizPage(d,title,ids,i) {
   return p;
 }
 ;
+// The Mac launcher uses the streamlined workspace. Keep the layout preference
+// in this browser, separate from projects, exports and undo history.
+let simpleStudio = ["127.0.0.1","localhost"].includes(location.hostname);
+try {
+  const pref=localStorage.getItem("mck.layout");
+  if(pref) simpleStudio=pref==="studio";
+} catch {}
+const studioRail=[
+  ["Projects","FolderOpen","Projects"],["designShelf","WandSparkles","Design"],
+  ["Elements","Shapes","Elements"],["Text","Type","Text"],
+  ["mediaShelf","Images","Media"],["Activities","MousePointerClick","Activities"],
+  ["classShelf","Sun","Class tools"]
+];
+const mediaShelves=[["Images","Images","Image library"],["Uploads","Upload","Uploads"],["Media","Music","Audio & fonts"],["YouTube","MonitorPlay","YouTube"],["Embed","CodeXml","Embed"]];
+const hasMediaShelf=()=>mediaShelves.some(([k])=>k===left);
+function studioNav(){
+  const key=hasMediaShelf()?"mediaShelf":["Graphics","Frames"].includes(left)?"Elements":left;
+  return studioRail.map(([id,i,label])=>btn(id,i,label,key===id?"active":"")).join("");
+}
+const studioLinks=entries=>'<div class="studioLinks">'+entries.map(([k,i,t])=>btn(k,i,t)).join("")+'</div>';
+function studioShelf(){
+  if(left==="designShelf")return panel("Design",
+    studioLinks([["scenes","Images","Backgrounds"],["settings","Settings2","Page settings"],["make:palette","Palette","Theme & colors"],["make:gradient","Sun","Gradient fill"]])+
+    '<h3>Artwork & layout</h3>'+studioLinks([["make:ink","Pencil","Draw artwork"],["make:shapes","Shapes","Combine shapes"],["make:vector","Paintbrush","SVG colors"],["make:grid","Grid2X2","Arrange in grid"],["make:master","Layers","Master elements"],["make:pages","Copy","Copy a page"]])+
+    btn("Create","WandSparkles","All design tools","outline"));
+  if(left==="mediaShelf")return panel("Media",studioLinks(mediaShelves));
+  if(left==="classShelf")return panel("Class tools",studioLinks(lessonTools.catalog("class").map(([k,n,i])=>["make:"+k,i,n])));
+}
+function studioBack(){
+  if(left==="Elements"){
+    const recent=library.recent.filter(k=>!library.trash[k]&&src(k)).slice(0,3);
+    return studioLinks([["Graphics","Palette","Graphics"],["Frames","Scaling","Frames"],["Images","Images","Pictures"],["make:ink","Pencil","Drawing"]])+
+      (recent.length?'<h3>Recently used</h3><div class="recentStudio">'+recent.map(k=>'<button data-act="asset:'+esc(k)+'" title="'+esc(labelFor(k))+'">'+img(src(k))+'</button>').join("")+'</div>':"");
+  }
+  if(["Frames","Graphics"].includes(left))return btn("Elements","ArrowLeft","All elements");
+  if(hasMediaShelf())return btn("mediaShelf","ArrowLeft","All media");
+  return "";
+}
+function studioActions(k,v){
+  if(k==="layoutSwitch"){
+    simpleStudio=!simpleStudio;
+    try {localStorage.setItem("mck.layout",simpleStudio?"studio":"expanded");} catch {}
+    left=simpleStudio?"":"Images"; right=simpleStudio?"":"Design";
+    showSide("right");dialog.close();render();return true;
+  }
+  if(!simpleStudio)return false;
+  if(["designShelf","mediaShelf","classShelf"].includes(k)){openShelf(k);return true;}
+  if(k==="moreStudio"){
+    dialog.innerHTML='<div class="stack"><div class="spread"><h2>More tools</h2>'+btn("dismiss","X","","","Close")+'</div>'+
+      [["findTools","Search","Find a tool"],["Create","WandSparkles","All design tools"],["Lessons","History","Saved lessons"],["sendLesson","Upload","Send lesson"],["make:ppt","FilePlus2","Import PowerPoint · beta"],["layoutSwitch","PanelLeft","Use expanded workspace"]]
+        .map(([key,i,n])=>btn("studioGo:"+key.replace(":","/"),i,n,"outline")).join("")+'</div>';
+    dialog.showModal();return true;
+  }
+  if(k==="studioGo"){dialog.close();act(v.replace("/",":"));return true;}
+  if(k==="deskMore"){
+    const p=library.projects.find(t=>t.id===v);
+    if(p)deskForm(p.name,btn("copyDesk:"+v,"Copy",library.desks[v].template?"Use template":"Duplicate","outline")+
+      btn("manageDesk:"+v,"Pencil","Rename, move or mark as template","outline")+
+      btn("versions:"+v,"History","Version history","outline")+btn("trashProject:"+v,"Trash2","Delete project","danger"));
+    return true;
+  }
+  return false;
+}
+;
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   head = $("header"),
@@ -14986,8 +15358,8 @@ let drawing = false,
   project,
   idx = 0,
   sel,
-  left = "Images",
-  right = "Interact",
+  left = simpleStudio?"":"Images",
+  right = simpleStudio?"":"Interact",
   previewOrigin = null,
   playing = false,
   live,
@@ -15162,9 +15534,9 @@ function openProject(p) {
   limit = 16;
   extra = [];
   magnification = 1;
-  left = "Images";
+  left = simpleStudio?"":"Images";
   search = "";
-  right = "Interact";
+  right = simpleStudio?"":"Interact";
   if (!library.projects.includes(p)) library.projects.push(p);
   project = p;
   library.desks[p.id] ??= {
@@ -15295,9 +15667,10 @@ const tabs = {
   Layers: "Layers",
 };
 function panel(title, content, side = "left") {
-  return `<aside class="stack ${side}"><div class="spread"><h2>${title}</h2>${btn("close" + side, "X", "", "", "Close panel")}</div>${content}</aside>`;
+  return `<aside class="stack ${side}"><div class="spread"><h2>${title}</h2>${btn("close" + side, "X", "", "", "Close panel")}</div>${simpleStudio&&side==="left"?studioBack():""}${content}</aside>`;
 }
 function sidebar() {
+  if(simpleStudio && ["designShelf","mediaShelf","classShelf"].includes(left))return studioShelf();
   if (left === "Graphics") return graphicsPanel();
   if (left === "Frames") return framesPanel();
   if (left === "Embed" || left === "YouTube") return linkPanel();
@@ -15373,6 +15746,8 @@ function inspector(o) {
     );
   let body = `<div class="row">${src(o.asset) ? img(src(o.asset)) : icon(o.mask ? "Scaling" : shapes[o.shape] || "Type")}<strong>${esc(o.layerName || o.name)}</strong></div><hr>`;
   if (right === "Interact") {
+    if(simpleStudio) body+=btn("previewMode","Play","Try it","primary");
+    const advancedStart=body.length;
     body += btn("linkMap", "MousePointerClick", "Page connections", "outline");
     if (o.widget === "unlock")
       return panel(
@@ -15381,10 +15756,12 @@ function inspector(o) {
     if (canChangePicture(o)) body += changePictureControls(o);
     if (o.zone !== "drop" && !o.scratch && !o.site) body += rulePanel(o);
     if (o.widget || o.zone || o.scratch) body += widgetControls(o);
-    if (!o.zone && !o.scratch) body += check("drag", "Draggable", o);
+    const advanced = simpleStudio && !o.widget && !o.zone && !o.scratch && !o.site ? body.slice(advancedStart) : "";
+    if(advanced)body=body.slice(0,advancedStart);
+    if (!o.zone && !o.scratch) body += check("drag", simpleStudio?"Drag this piece":"Draggable", o);
     if (o.drag) {
       body +=
-        "<h3>Drop target</h3>" +
+        (simpleStudio?"<h3>Drop it on</h3>":"<h3>Drop target</h3>") +
         targets("target", o, "Anywhere • free movement") +
         btn(
           "choose",
@@ -15408,6 +15785,7 @@ function inspector(o) {
           check("missShake", "Shake on miss", o) +
           targets("missReveal", o, "Reveal a hint…") + "</div></details>";
     }
+    if(advanced)body+='<details class="dropChoices"><summary>Rules, picture changes & connections</summary><div class="stack">'+advanced+'</div></details>';
     if (!o.scratch && o.zone !== "drop") {
       body +=
         "<hr><h3>When clicked</h3>" +
@@ -15569,6 +15947,7 @@ function render() {
   el?.focus({ preventScroll: true });
 }
 function draw() {
+  document.body.classList.toggle("studio",simpleStudio);
   clearSequencePreview();
   if (writing) finishWriting();
   if (!playing && !selected()) extra = [];
@@ -15589,7 +15968,7 @@ function draw() {
     $(".workspaceTools").inert = true;
     document
       .querySelectorAll(
-        "nav,aside,header > :not(#mode),section footer [data-act=addPage],section footer [data-act=pageOverview]",
+        "nav,aside,header > :not(#mode),section footer [data-act=Layers],section footer [data-act=addPage],section footer [data-act=pageOverview]",
       )
       .forEach((n) => (n.inert = true));
     $(".area .frame").innerHTML = scene(page());
@@ -15614,7 +15993,11 @@ function draw() {
     head.querySelectorAll("[inert]").forEach((n) => (n.inert = false));
   } else {
     head.innerHTML = `<strong class="center">${icon("Sparkles")}<span>Magic Class Kit</span></strong>${btn("Projects", "FolderOpen", "File")}${btn("findTools", "Search", "", "", "Find a tool (/)")}${btn("undo", "Undo2", "", "", "Undo", !historyStack.length)}${btn("redo", "Redo2", "", "", "Redo", !future.length)}<input id="title" value="${esc(project.name)}" aria-label="Project name"><small id="status" role="status">${saveLabel}</small>${btn("exportOptions", "Download", "Export")}${btn("sendLesson", "Upload", "Send lesson", "", "Send an editable lesson copy")}${btn("play", "Play", "Present", "white")}`;
-    head.insertBefore(toggle, head.querySelector("[data-act=exportOptions]"));
+    if(simpleStudio){
+      head.querySelector('[data-act="Projects"]').remove();
+      head.querySelector('[data-act="sendLesson"]').outerHTML=btn("moreStudio","Ellipsis","","","More tools");
+      head.insertBefore(toggle,head.querySelector('[data-act="play"]'));
+    }else head.insertBefore(toggle, head.querySelector("[data-act=exportOptions]"));
   }
   let area =
     '<div class="area"><div class="frame">' + scene(page()) + "</div></div>";
@@ -15635,9 +16018,10 @@ function draw() {
         "Next page",
         idx === live.pages.length - 1,
       ) +
-      btn("reset", "RotateCcw", "Reset page") +
-      btn("full", "Maximize", "Full screen") + soundMuteButton() + savedLessons.controls() +
-      (sharedActivity ? "" : btn("exit", "X", savedLessons.active ? "Save & exit" : fromProjects ? "Projects" : "Edit")) +
+      (simpleStudio && lesson && !sharedActivity ? btn("tool:pen","PenLine","Pen")+btn("tool:cover","SquareDashed","Cover")+btn("tool:fold","Ellipsis","Tools") : "")+
+      btn("reset", "RotateCcw", simpleStudio?"Reset":"Reset page") +
+      btn("full", "Maximize", "Full screen") + soundMuteButton() + (lessonTools.trial?"":savedLessons.controls()) +
+      (sharedActivity ? "" : btn("exit", "X", lessonTools.trial?"Back to builder":savedLessons.active ? "Save & exit" : fromProjects ? "Projects" : "Edit")) +
       "</footer>";
   } else {
     let bar = o
@@ -15663,7 +16047,7 @@ function draw() {
       : btn("settings", "Settings2", "Page settings") +
         btn("text", "Type", "Add text") +
         btn("dupPage", "Copy", "Duplicate page");
-    if (extra.length && o) bar = groupTools();
+    if (extra.length && o) bar = (simpleStudio?btn("tab:Design","Settings2","Selection"):"")+groupTools();
     if (cropping)
       bar =
         btn("cancelCrop", null, "Cancel", "outline") +
@@ -15672,9 +16056,9 @@ function draw() {
     const strip = [...document.querySelectorAll(".pageStrip .page")];
     main.innerHTML =
       "<nav>" +
-      Object.entries(tabs)
+      (simpleStudio ? studioNav() : Object.entries(tabs)
         .map(([k, i]) => btn(k, i, k, left === k ? "active" : ""))
-        .join("") +
+        .join("")) +
       "</nav>" +
       sidebar() +
       '<section><div class="bar">' +
@@ -15683,6 +16067,7 @@ function draw() {
       area +
       tools() +
       "<footer>" +
+      (simpleStudio?btn("Layers","Layers","Layers","outline"):"")+
       btn(
         "pageOverview",
         "Grid2X2",
@@ -15842,6 +16227,8 @@ function act(key) {
     if (k === "cancelConnect") finishConnection();
     return;
   }
+  if(!playing && k==="tryDraft")return lessonTools.tryDraft();
+  if(!playing && studioActions(k,v))return;
   if(!playing && (k==="Create"||k==="make"))return workshop.route(k==="Create"?"design":v);
   if (k === "Lessons" && !playing) return savedLessons.dispatch("open");
   if (k === "saved") return savedLessons.dispatch(v);
@@ -15969,10 +16356,12 @@ function act(key) {
       );
       break;
     case "closeleft":
+      if(simpleStudio)right="";
       openShelf("");
       break;
     case "closeright":
       showSide("left");
+      if(simpleStudio) left="";
       right = "";
       render();
       break;
@@ -16012,7 +16401,8 @@ function act(key) {
       );
       break;
     case "tab":
-      right = v;
+      if(simpleStudio && right===v && $(".right:not([hidden])")) {right="";left="";}
+      else right = v;
       render();
       break;
     case "pick":
@@ -16105,6 +16495,7 @@ function act(key) {
       hoverEnd(false);
       clearHolds();
       stopKitSounds();
+      if (lessonTools.trial)return lessonTools.endTrial();
       if (previewOrigin) {
         switchMode(false);
         break;
@@ -16125,7 +16516,7 @@ function act(key) {
         lesson.mode = "select";
       }
       stopKitSounds();
-      live.pages[idx] = copy((savedLessons.pack?.project || project).pages[idx]);
+      live.pages[idx] = copy((lessonTools.trial || savedLessons.pack?.project || project).pages[idx]);
       playPage();
       break;
     case "prev":
