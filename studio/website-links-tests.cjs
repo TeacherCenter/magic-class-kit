@@ -87,8 +87,20 @@ const { pathToFileURL } = require("node:url");
     await exportedPage.goto(pathToFileURL(player).href);
     await opens(() => exportedPage.locator(".area .obj").nth(1).click(), second);
     assert.equal(await exportedPage.evaluate("page().pageName"), "Menu");
+
+    await obj(0).click();
+    await c("tab:Interact");
+    await c("copyRules");
+    await obj(1).click();
+    await c("pasteRules");
+    assert.equal(await v("selected().click"), "Open website");
+    assert.equal(await p.getByLabel("Website address").inputValue(), first);
+    await c("previewMode");
+    await opens(() => obj(1).click(), first);
+    await c("editMode");
+
     assert.deepEqual(errors, []);
-    console.log("Two distinct HTTPS links, no automatic website loads, invalid-address handling, mouse/touch/keyboard, editable import, and playable export passed.");
+    console.log("Two distinct HTTPS links, no automatic website loads, invalid-address handling, mouse/touch/keyboard, editable import, playable export, and copy/paste passed.");
   } finally {
     await b.close();
     rmSync(dir, {recursive:true, force:true});

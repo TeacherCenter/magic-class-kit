@@ -69,7 +69,22 @@ const tmp = fs.mkdtempSync(
         await download
       ).saveAs(path.join(process.env.KIT_SHOTS, "Apple-picking.play.html"));
     }
+    for (const width of [390, 480, 600, 768]) {
+      await p.setViewportSize({ width, height: 720 });
+      await p.waitForFunction(() => {
+        const header = document.querySelector("header");
+        const tools = document.querySelector(".workspaceTools");
+        const canvas = document.querySelector(".area article").getBoundingClientRect();
+        const panel = document.querySelector(".right").getBoundingClientRect();
+        return header.scrollWidth <= innerWidth && tools.scrollWidth <= tools.clientWidth &&
+          canvas.width > 200 && (canvas.bottom <= panel.top || canvas.right <= panel.left + 1);
+      });
+      for (const key of ["play", "exportOptions", "focusCanvas"]) {
+        await q('[data-act="' + key + '"]').first().click({ trial: true });
+      }
+    }
     await p.setViewportSize({ width: 1024, height: 720 });
+    await p.waitForFunction(() => Math.round(document.querySelector(".area article").getBoundingClientRect().width) >= 665);
     assert((await size()) >= 665);
     console.log("Laptop canvas", await size());
     await shot("compact");

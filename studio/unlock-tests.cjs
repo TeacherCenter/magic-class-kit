@@ -95,6 +95,34 @@ const { pathToFileURL } = require("node:url");
     assert(await v('page().items.length===1 && !page().items[0].unlockReveal'));
     await c("previewMode"); await lock().tap();
     await lock().locator('[data-lock-state="open"]').waitFor();
+
+    // Finishing the small shackle animation must leave the SVG and its
+    // longer tap-to-play Path in place, at their current position.
+    await c("editMode");
+    await v(`Object.assign(page().items[0], {
+      tapPlay: true, path: [[0, 0], [105, 0]],
+      tracks: [{ name: "Path", duration: 2000 }]
+    })`);
+    await c("previewMode");
+    await lock().click();
+    await v(`
+      window.pathArt = document.querySelector(".area .unlockArt");
+      window.pathMotion = pathArt.getAnimations().find(a => a.id === "kit");
+      pathMotion.pause();
+      pathMotion.currentTime = 900;
+      window.pathTransform = getComputedStyle(pathArt).transform;
+      ${helper}.getAnimations()[0].finish();
+    `);
+    await lock().locator('[data-lock-state="open"]').waitFor();
+    assert(await v('document.querySelector(".area .unlockArt") === pathArt'),
+      "opening the lock must not replace the animated SVG");
+    assert(await v("pathArt.getAnimations().includes(pathMotion) && pathMotion.currentTime === 900"));
+    assert.notEqual(await v("pathTransform"), "none");
+    assert.equal(await v("getComputedStyle(pathArt).transform"), await v("pathTransform"));
+    assert.equal(await v(`${helper}.getAnimations().length`), 0);
+    await v("pathMotion.finish()");
+    assert.equal(await v("pathMotion.currentTime"), 2000);
+
     assert.deepEqual(errors, []);
     console.log("Unlock motion, one-shot reveal, reset during motion, touch/keyboard, save/import, offline playback, reduced motion and removed target passed.");
   } finally {

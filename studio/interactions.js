@@ -44,6 +44,7 @@ const settings = [
   "unlockSound",
   "changeSound",
   "click",
+  "websiteUrl",
   "actions",
   "rules",
   "look",
@@ -69,6 +70,8 @@ const settings = [
   ...refs,
 ];
 const presets = [
+  ["pictureMatch", "Picture Match", "Red apple"],
+  ["pictureQuiz", "Picture Quiz", "Gold star"],
   ["flip", "Flip card", "clip-butterfly"],
   ["clone", "Infinite cloner", "Red apple"],
   ["zone", "Drop zone", ""],
@@ -121,7 +124,7 @@ function readable(o) {
 function playShelf() {
   return panel(
     "Activities",
-    '<p>Add a piece, then customize it in Interact.</p><div class="grid activityGrid">' +
+    '<p>Start with a picture game, or add a piece and customize it in Interact.</p><div class="grid activityGrid">' +
       presets
         .map(
           ([id, name, key]) =>
@@ -219,24 +222,28 @@ function unlockPiece(o) {
   if (!shackle || openingLocks.get(o) === root) return;
   openingLocks.set(o, root);
   if (o.tapPlay && tracks(o).length) animate(o);
+  let shackleMotion;
   const finish = () => {
     if (openingLocks.get(o) !== root) return;
     openingLocks.delete(o);
     if (!playing || !root.isConnected || node(o) !== root || find(o.id) !== o || o.hidden)
       return;
     openedLocks.add(o);
-    redraw(o);
+    // Preserve the SVG and any longer tap motion targeting it.
+    root.querySelector(".unlockArt")?.setAttribute("data-lock-state", "open");
+    shackleMotion?.cancel();
     root.setAttribute("aria-label", describe(o));
     if (o.unlockSound) playSound(o.unlockSound);
     const reward = find(o.unlockReveal);
     if (reward && reward !== o && reward.hidden) show(reward);
   };
   if (calm()) return finish();
-  shackle.animate(
+  shackleMotion = shackle.animate(
     [{ transform: "rotate(0deg)" }, { transform: "rotate(-38deg)", offset: 0.78 },
      { transform: "rotate(-34deg)" }],
     { duration: 420, easing: "ease-out", fill: "forwards" },
-  ).finished.then(finish, () => {
+  );
+  shackleMotion.finished.then(finish, () => {
     if (openingLocks.get(o) === root) openingLocks.delete(o);
   });
 }
@@ -301,7 +308,7 @@ function tryPictureChange(o, trigger) {
   }
   if ((pictureChangesOnDrop(o) ? "drop" : "tap") !== trigger || !src(o.afterAsset)) return;
   changedPictures.add(o);
-  redraw(o);
+  redraw(o, { keepMotion: true });
   if (o.changeSound) playSound(o.changeSound);
   if (o.changeRevealWhen !== "next") revealPictureSurprise(o);
 }
@@ -497,6 +504,7 @@ function saveKit() {
   dialog.showModal();
 }
 function activityCommand(k, v, o) {
+  if (pictureGameCommand(k, v)) return true;
   switch (k) {
     case "preset":
       addPreset(v);
@@ -594,11 +602,17 @@ function activityCommand(k, v, o) {
   }
   return true;
 }
-function redraw(o) {
-  let n = node(o);
-  if (!n) return;
-  let artEl = n.querySelector(".art");
+function redraw(o, { keepMotion = false } = {}) {
+  const n = node(o), artEl = n?.querySelector(".art");
+  if (!artEl) return;
+  // Retarget the existing effects so playback time, pause state, and finish
+  // handlers survive the picture swap. Motion on wrapper layers is untouched.
+  const motions = keepMotion ? artEl.getAnimations().filter((a) => a.id === "kit") : [];
   artEl.outerHTML = art(o);
+  if (motions.length) {
+    const next = n.querySelector(".art");
+    for (const motion of motions) motion.effect.target = next;
+  }
 }
 function celebrate() {
   if (calm()) return toast("Well done!");
