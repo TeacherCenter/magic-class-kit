@@ -1,3 +1,5 @@
+[Mac classroom guide](../docs/mac-classroom.md) covers assignments, saved boards, student folders and separate classroom backups.
+
 Open ../Magic Class Kit.html in Chrome. It is self-contained and works offline. Use File > New project to start fresh. Export → Editable project downloads a portable JSON copy including the images used by this activity. File > Import backup opens a new copy. Use one editing tab at a time. Browser data clearing, changing profiles and private windows can cause loss of autosaves.
 
 The standalone file is generated. Edit studio.js, studio.css and index.html, then run node build.cjs here. The bundled Lucide icons are covered by LICENSE.

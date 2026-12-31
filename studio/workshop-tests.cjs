@@ -68,6 +68,16 @@ const path=require("node:path");
     await c("Create");await make("text");await q("#wkFind").fill("Seed");await q("#wkWith").fill("Tiny seed");
     await make("apply");assert(await v('page().items.some(a=>a.text==="Tiny seed")'));
     await c("undo");assert(await v('page().items.some(a=>a.text==="Seed")'));
+    await v('commit(()=>{page().items.push({id:uid(),shape:"Circle",color:"#117733",x:0,y:0,w:64,h:64});sel=page().items.at(-1).id;extra=[];project.pages.push({items:[]})})');
+    await c("Create");await make("gradient");await q("#wkKind").selectOption("radial");await make("apply");
+    assert(await v('selected().radial&&!!selected().gradient'));
+    for(let i=0;i<2;i++){
+      await c("Create");await make("master");await make("apply");
+      assert(await v('project.pages.every(p=>p.items.filter(o=>o.master===selected().master).length===1)'));
+    }
+    await c("Create");await make("grid");await make("apply");
+    assert(await v('selected().x>0&&selected().y>0&&selected().w<=W()'));
+    await c("undo");assert(await v('selected().x===0'));
     assert.deepEqual(errors,[]);
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

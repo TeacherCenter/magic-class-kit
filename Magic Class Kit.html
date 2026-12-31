@@ -12141,6 +12141,7 @@ function fireRules(o, event, chain = []) {
     let t = r.to ? find(r.to) : o;
     if (!t) continue;
     if (r.action === "Change state" || r.action === "Toggle selection") {
+      teacherRoom.mark();
       t.look =
         r.action === "Change state"
           ? r.state
@@ -13358,11 +13359,17 @@ const teacherRoom = (() => {
       (t.people.length?'<h3>Individual observations</h3>'+t.people.map(k=>row(person(k).name,"",button("observe/"+k+"/"+id,"Add note")+button("folder/"+k,"Folder"))).join(""):"")+
       '<hr>'+button("delete/"+id,"Delete this assignment","danger"));
   }
-  function observe(id,task) {
+  function observe(id,task,note) {
     modal("Observation · "+person(id).name,input("Skill","Skill",taskOf(task)?.skill)+
       '<label>Level of support<select id="rmLevel">'+list(levels.map(k=>[k,k]))+'</select></label>'+
       '<label>What did you notice?<textarea id="rmNote" rows="4" maxlength="1800"></textarea></label>'+
-      button("saveNote/"+id+"/"+(task||""),"Save observation","primary","Check"),"people");
+      button((note?"updateNote/"+note.id:"saveNote/"+id+"/"+(task||"")),"Save observation","primary","Check")+
+      (note?button("removeNote/"+note.id,"Delete observation","danger"):""),"people");
+    if(note){
+      $("#rmSkill").value=note.skill;
+      $("#rmLevel").value=note.level;
+      $("#rmNote").value=note.note;
+    }
   }
   async function report(id,skill="") {
     folder=id||""; filter=skill; view=folder?"people":"reports";
@@ -13381,7 +13388,7 @@ const teacherRoom = (() => {
       hint((skill||"All skills")+" · "+individual.length+" individual attempts · "+observations.length+" observations")+
       '<h3>First try · individual responses only</h3>'+(graph||hint("Scored picture questions and targeted drops will appear here."))+
       '<h3>Observations</h3>'+observations.map(n=>row((folder?"":person(n.person).name+" · ")+n.skill+" · "+n.level,
-        date(n.at)+(taskOf(n.task)?" · "+taskOf(n.task).name:"")+"\n"+n.note,"")).join("")+'</div>';
+        date(n.at)+(taskOf(n.task)?" · "+taskOf(n.task).name:"")+"\n"+n.note,button("editNote/"+n.id,"Edit"))).join("")+'</div>';
     modal(folder?"Student folder":"Progress",'<div class="rmActions"><select id="rmFilter" aria-label="Filter by skill">'+
       list([["","All skills"],...goals.map(g=>[g,g])],skill)+'</select>'+
       (folder?button("observe/"+folder,"Add note","primary","Plus")+button("assignOne/"+folder,"Assign"):"")+
@@ -13569,6 +13576,8 @@ const teacherRoom = (() => {
       if(k==="save") return await saveOrdinary();
       if(k==="fork"&&active) {
         const old=active;
+        if(old.pending) await old.pending.catch(()=>{});
+        clearTimeout(old.delay);
         const task={...old.task,id:uid(),at:Date.now()};
         roster=await read("roster");
         if(!await read("p/"+task.pack)) throw Error("The original assignment was removed.");
@@ -13578,6 +13587,8 @@ const teacherRoom = (() => {
       }
       if(playing) return;
       if(k==="open") {
+        finishSaving();
+        if(diskQueued) saveToDisk(0);
         roster=await read("roster")||empty();
         askForStorage();
         return await home();
@@ -13632,6 +13643,7 @@ const teacherRoom = (() => {
         case "create": {
           const ids=checked();
           if(!ids.length) throw Error("Select one or more students.");
+          if(value("Mode")==="shared"&&ids.length<2) throw Error("Choose at least two students for a shared board, or select Individual.");
           const p=library.projects.find(p=>p.id===value("Project"));
           await create(p,value("Mode")==="each"?ids.map(id=>[id]):[ids],value("Skill"));
           return await home();
@@ -13696,6 +13708,19 @@ const teacherRoom = (() => {
         case "folder": return await report(id);
         case "filter": return await report(folder,arg);
         case "observe": return observe(id,extraId);
+        case "editNote": case "updateNote": case "removeNote": {
+          const n=roster.notes.find(n=>n.id===id);
+          if(k==="editNote")return observe(n.person,n.task,n);
+          if(k==="removeNote"){
+            if(!confirm("Delete this observation permanently?"))return;
+            await change(r=>r.notes=r.notes.filter(item=>item.id!==id));
+          }else{
+            const fields={skill:value("Skill"),level:value("Level"),note:value("Note")};
+            if(!fields.skill)throw Error("Add the skill to track.");
+            await change(r=>Object.assign(r.notes.find(item=>item.id===id),fields));
+          }
+          return await report(n.person);
+        }
         case "saveNote": {
           const n={id:uid(),person:id,task:extraId,at:Date.now(),skill:value("Skill"),level:value("Level"),note:value("Note")};
           if(!n.skill) throw Error("Add the skill to track.");
@@ -13705,6 +13730,7 @@ const teacherRoom = (() => {
         case "print": {
           const sheet=$("#roomPrint").cloneNode(true);
           sheet.id="teacherPrint";
+          sheet.querySelectorAll("button").forEach(el=>el.remove());
           document.body.append(sheet);
           try {window.print();} finally {sheet.remove();}
           break;
@@ -15323,7 +15349,7 @@ window.addEventListener("beforeunload", (e) => {
   // Begin the outstanding transaction before pagehide, while the revision
   // check can still run. Never bypass another window's changes on close.
   finishSaving();
-  if (saveLabel === "Saving…" || saveLabel.startsWith("Save failed")) {
+  if (saveLabel === "Saving…" || saveLabel.startsWith("Save failed") || (diskState === "ok" && diskQueued)) {
     e.preventDefault();
     e.returnValue = true;
   }
@@ -16589,6 +16615,7 @@ const node = (o) => $('.area [data-id="' + o.id + '"]');
 function show(o, hide = false, chain = []) {
   if (!o) return;
   o.hidden = hide;
+  teacherRoom.mark();
   if (hide) stopMotion(o);
   node(o).style.display = hide ? "none" : "";
   if (!hide && o.anim && (!o.tapPlay || o.auto)) animate(o, false, false, chain);
@@ -18151,6 +18178,7 @@ function saveNow({ diskConflict = null, beforeRender = false } = {}) {
       try {
         lastBrowserSaveOK = true;
         settleRev(rev);
+        if (diskState) diskQueued = rev;
         status(savedLabel());
         tabChannel?.postMessage(rev);
         saveToDisk();
@@ -18220,7 +18248,7 @@ document.addEventListener("visibilitychange", () => schedulePull(50));
 
 // Browsers may clear ordinary site storage when space runs low.
 function savedLabel() {
-  if (diskState === "ok") return "Saved";
+  if (diskState === "ok") return diskQueued ? "Updating Mac…" : "Saved";
   if (diskState === "failed") return "Saved in browser only";
   if (diskState === "pending") return "Saved in browser · Mac copy pending";
   const from = library.lastBackup || library.since || Date.now();
@@ -18237,6 +18265,7 @@ function askForStorage() {
     .catch(() => {});
 }
 function storageNote() {
+  if (diskState === "ok" && diskQueued) return "Saved in this browser. Wait for Saved before closing while the Mac file updates.";
   if (diskState === "pending")
     return "Work is saved in the browser. Waiting to update the Mac copy; the kit will retry when you finish editing.";
   if (diskState === "ok")
@@ -19033,6 +19062,7 @@ function importData(data) {
 let diskState = "", // "" when there is no helper, then "ok" or "failed"
   diskFolder = "",
   diskRecoveryNotice = "",
+  diskQueued = null,
   diskTimer,
   diskBusy = false,
   diskAgain = false;
@@ -19128,6 +19158,7 @@ function saveToDisk(ms = diskPause) {
 async function writeDisk() {
   if (diskBusy) return (diskAgain = true);
   if (diskState === "pending" && !idleEditor()) return saveToDisk(3000);
+  const queued = diskQueued;
   diskBusy = true;
   diskAgain = false;
   const began = performance.now();
@@ -19172,8 +19203,9 @@ async function writeDisk() {
   }
   diskPause = clamp((performance.now() - began) * 8, 1200, 10000);
   diskBusy = false;
+  if (ok && diskQueued === queued) diskQueued = null;
   diskState = ok ? "ok" : deferred ? "pending" : "failed";
-  if (saveLabel.startsWith("Saved")) {
+  if (saveLabel.startsWith("Saved") || saveLabel === "Updating Mac…") {
     saveLabel = savedLabel();
     if ($("#status")) $("#status").textContent = saveLabel;
   }

@@ -163,7 +163,7 @@ window.addEventListener("beforeunload", (e) => {
   // Begin the outstanding transaction before pagehide, while the revision
   // check can still run. Never bypass another window's changes on close.
   finishSaving();
-  if (saveLabel === "Saving…" || saveLabel.startsWith("Save failed")) {
+  if (saveLabel === "Saving…" || saveLabel.startsWith("Save failed") || (diskState === "ok" && diskQueued)) {
     e.preventDefault();
     e.returnValue = true;
   }
@@ -1429,6 +1429,7 @@ const node = (o) => $('.area [data-id="' + o.id + '"]');
 function show(o, hide = false, chain = []) {
   if (!o) return;
   o.hidden = hide;
+  teacherRoom.mark();
   if (hide) stopMotion(o);
   node(o).style.display = hide ? "none" : "";
   if (!hide && o.anim && (!o.tapPlay || o.auto)) animate(o, false, false, chain);
@@ -2991,6 +2992,7 @@ function saveNow({ diskConflict = null, beforeRender = false } = {}) {
       try {
         lastBrowserSaveOK = true;
         settleRev(rev);
+        if (diskState) diskQueued = rev;
         status(savedLabel());
         tabChannel?.postMessage(rev);
         saveToDisk();
@@ -3060,7 +3062,7 @@ document.addEventListener("visibilitychange", () => schedulePull(50));
 
 // Browsers may clear ordinary site storage when space runs low.
 function savedLabel() {
-  if (diskState === "ok") return "Saved";
+  if (diskState === "ok") return diskQueued ? "Updating Mac…" : "Saved";
   if (diskState === "failed") return "Saved in browser only";
   if (diskState === "pending") return "Saved in browser · Mac copy pending";
   const from = library.lastBackup || library.since || Date.now();
@@ -3077,6 +3079,7 @@ function askForStorage() {
     .catch(() => {});
 }
 function storageNote() {
+  if (diskState === "ok" && diskQueued) return "Saved in this browser. Wait for Saved before closing while the Mac file updates.";
   if (diskState === "pending")
     return "Work is saved in the browser. Waiting to update the Mac copy; the kit will retry when you finish editing.";
   if (diskState === "ok")
@@ -3873,6 +3876,7 @@ function importData(data) {
 let diskState = "", // "" when there is no helper, then "ok" or "failed"
   diskFolder = "",
   diskRecoveryNotice = "",
+  diskQueued = null,
   diskTimer,
   diskBusy = false,
   diskAgain = false;
@@ -3968,6 +3972,7 @@ function saveToDisk(ms = diskPause) {
 async function writeDisk() {
   if (diskBusy) return (diskAgain = true);
   if (diskState === "pending" && !idleEditor()) return saveToDisk(3000);
+  const queued = diskQueued;
   diskBusy = true;
   diskAgain = false;
   const began = performance.now();
@@ -4012,8 +4017,9 @@ async function writeDisk() {
   }
   diskPause = clamp((performance.now() - began) * 8, 1200, 10000);
   diskBusy = false;
+  if (ok && diskQueued === queued) diskQueued = null;
   diskState = ok ? "ok" : deferred ? "pending" : "failed";
-  if (saveLabel.startsWith("Saved")) {
+  if (saveLabel.startsWith("Saved") || saveLabel === "Updating Mac…") {
     saveLabel = savedLabel();
     if ($("#status")) $("#status").textContent = saveLabel;
   }

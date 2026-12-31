@@ -166,11 +166,17 @@ const teacherRoom = (() => {
       (t.people.length?'<h3>Individual observations</h3>'+t.people.map(k=>row(person(k).name,"",button("observe/"+k+"/"+id,"Add note")+button("folder/"+k,"Folder"))).join(""):"")+
       '<hr>'+button("delete/"+id,"Delete this assignment","danger"));
   }
-  function observe(id,task) {
+  function observe(id,task,note) {
     modal("Observation · "+person(id).name,input("Skill","Skill",taskOf(task)?.skill)+
       '<label>Level of support<select id="rmLevel">'+list(levels.map(k=>[k,k]))+'</select></label>'+
       '<label>What did you notice?<textarea id="rmNote" rows="4" maxlength="1800"></textarea></label>'+
-      button("saveNote/"+id+"/"+(task||""),"Save observation","primary","Check"),"people");
+      button((note?"updateNote/"+note.id:"saveNote/"+id+"/"+(task||"")),"Save observation","primary","Check")+
+      (note?button("removeNote/"+note.id,"Delete observation","danger"):""),"people");
+    if(note){
+      $("#rmSkill").value=note.skill;
+      $("#rmLevel").value=note.level;
+      $("#rmNote").value=note.note;
+    }
   }
   async function report(id,skill="") {
     folder=id||""; filter=skill; view=folder?"people":"reports";
@@ -189,7 +195,7 @@ const teacherRoom = (() => {
       hint((skill||"All skills")+" · "+individual.length+" individual attempts · "+observations.length+" observations")+
       '<h3>First try · individual responses only</h3>'+(graph||hint("Scored picture questions and targeted drops will appear here."))+
       '<h3>Observations</h3>'+observations.map(n=>row((folder?"":person(n.person).name+" · ")+n.skill+" · "+n.level,
-        date(n.at)+(taskOf(n.task)?" · "+taskOf(n.task).name:"")+"\n"+n.note,"")).join("")+'</div>';
+        date(n.at)+(taskOf(n.task)?" · "+taskOf(n.task).name:"")+"\n"+n.note,button("editNote/"+n.id,"Edit"))).join("")+'</div>';
     modal(folder?"Student folder":"Progress",'<div class="rmActions"><select id="rmFilter" aria-label="Filter by skill">'+
       list([["","All skills"],...goals.map(g=>[g,g])],skill)+'</select>'+
       (folder?button("observe/"+folder,"Add note","primary","Plus")+button("assignOne/"+folder,"Assign"):"")+
@@ -377,6 +383,8 @@ const teacherRoom = (() => {
       if(k==="save") return await saveOrdinary();
       if(k==="fork"&&active) {
         const old=active;
+        if(old.pending) await old.pending.catch(()=>{});
+        clearTimeout(old.delay);
         const task={...old.task,id:uid(),at:Date.now()};
         roster=await read("roster");
         if(!await read("p/"+task.pack)) throw Error("The original assignment was removed.");
@@ -386,6 +394,8 @@ const teacherRoom = (() => {
       }
       if(playing) return;
       if(k==="open") {
+        finishSaving();
+        if(diskQueued) saveToDisk(0);
         roster=await read("roster")||empty();
         askForStorage();
         return await home();
@@ -440,6 +450,7 @@ const teacherRoom = (() => {
         case "create": {
           const ids=checked();
           if(!ids.length) throw Error("Select one or more students.");
+          if(value("Mode")==="shared"&&ids.length<2) throw Error("Choose at least two students for a shared board, or select Individual.");
           const p=library.projects.find(p=>p.id===value("Project"));
           await create(p,value("Mode")==="each"?ids.map(id=>[id]):[ids],value("Skill"));
           return await home();
@@ -504,6 +515,19 @@ const teacherRoom = (() => {
         case "folder": return await report(id);
         case "filter": return await report(folder,arg);
         case "observe": return observe(id,extraId);
+        case "editNote": case "updateNote": case "removeNote": {
+          const n=roster.notes.find(n=>n.id===id);
+          if(k==="editNote")return observe(n.person,n.task,n);
+          if(k==="removeNote"){
+            if(!confirm("Delete this observation permanently?"))return;
+            await change(r=>r.notes=r.notes.filter(item=>item.id!==id));
+          }else{
+            const fields={skill:value("Skill"),level:value("Level"),note:value("Note")};
+            if(!fields.skill)throw Error("Add the skill to track.");
+            await change(r=>Object.assign(r.notes.find(item=>item.id===id),fields));
+          }
+          return await report(n.person);
+        }
         case "saveNote": {
           const n={id:uid(),person:id,task:extraId,at:Date.now(),skill:value("Skill"),level:value("Level"),note:value("Note")};
           if(!n.skill) throw Error("Add the skill to track.");
@@ -513,6 +537,7 @@ const teacherRoom = (() => {
         case "print": {
           const sheet=$("#roomPrint").cloneNode(true);
           sheet.id="teacherPrint";
+          sheet.querySelectorAll("button").forEach(el=>el.remove());
           document.body.append(sheet);
           try {window.print();} finally {sheet.remove();}
           break;
