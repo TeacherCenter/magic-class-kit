@@ -349,7 +349,7 @@ function toolMode(k) {
 function resetPiece(el) {
   let o = find(el?.dataset.id);
   if (!o) return;
-  let orig = project.pages[idx].items.find((t) => t.id === o.id);
+  let orig = (teacherRoom.pack?.project || project).pages[idx].items.find((t) => t.id === o.id);
   if (orig) page().items[page().items.indexOf(o)] = copy(orig);
   else if (o.spawn) page().items = page().items.filter((t) => t !== o);
   lesson.mode = "select";

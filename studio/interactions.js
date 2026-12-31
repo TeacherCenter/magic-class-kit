@@ -229,6 +229,7 @@ function unlockPiece(o) {
     if (!playing || !root.isConnected || node(o) !== root || find(o.id) !== o || o.hidden)
       return;
     openedLocks.add(o);
+    teacherRoom.mark();
     // Preserve the SVG and any longer tap motion targeting it.
     root.querySelector(".unlockArt")?.setAttribute("data-lock-state", "open");
     shackleMotion?.cancel();
@@ -753,6 +754,7 @@ function duplicateLive() {
 }
 function finishDrop(o, orig, e) {
   const targets = eligible(o), t = landing(o, e);
+  if (targets.length) teacherRoom.record(o,!!t);
   if (t) {
     if (o.snap) {
       const box = liveBox(t);

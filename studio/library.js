@@ -881,7 +881,7 @@ function startCue(ctx, voices) {
 function playSound(k) {
   if (!k || (playing && kitMuted)) return;
   const voices = Object.hasOwn(builtInSounds, k) ? builtInSounds[k][1] : null;
-  const media = library.media[k];
+  const media = teacherRoom.pack?.media[k] || library.media[k];
   if (!voices && media?.kind !== "audio") return;
   const token = soundPass, active = () => token === soundPass && !(playing && kitMuted);
   if (voices) {

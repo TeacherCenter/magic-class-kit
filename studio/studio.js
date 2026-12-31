@@ -234,7 +234,7 @@ function src(k) {
   if (Object.hasOwn(collectionArt, k)) return collectionArt[k];
   if (Object.hasOwn(clipart, k)) return clipUrl(k);
   if (Object.hasOwn(artwork, k)) return artwork[k];
-  const url = library.assets[k]?.url || "";
+  const url = teacherRoom.pack?.assets[k]?.url || library.assets[k]?.url || "";
   return url.length < 20000 ? url : shortUrl(k, url);
 }
 // Large pictures are shown through a short address, so redrawing the editor
@@ -326,6 +326,7 @@ const thumb = (p, w) =>
   `<div class="frame" style="height:${Math.min(w * 0.7, (w * H(p)) / W(p))}px;width:${Math.min(w, (w * 0.7 * W(p)) / H(p))}px">${scene(p, Math.min(w / W(p), (w * 0.7) / H(p)), true)}</div>`;
 const tabs = {
   Projects: "FolderOpen",
+  ...(teacherRoom.enabled() ? { Classroom:"Home" } : {}),
   Images: "Images",
   Elements: "Shapes",
   Graphics: "Palette",
@@ -676,8 +677,8 @@ function draw() {
         idx === live.pages.length - 1,
       ) +
       btn("reset", "RotateCcw", "Reset page") +
-      btn("full", "Maximize", "Full screen") + soundMuteButton() +
-      (sharedActivity ? "" : btn("exit", "X", fromProjects ? "Projects" : "Edit")) +
+      btn("full", "Maximize", "Full screen") + soundMuteButton() + teacherRoom.controls() +
+      (sharedActivity ? "" : btn("exit", "X", teacherRoom.active ? "Save & exit" : fromProjects ? "Projects" : "Edit")) +
       "</footer>";
   } else {
     let bar = o
@@ -856,17 +857,19 @@ function remove() {
   }
   sel = null;
 }
-function playPage(prior) {
+function playPage(prior, resuming=false) {
   hoverEnd(false);
   clearHolds();
   render();
   for (let o of page().items) if (o.scratch) coverScratch(o);
   mountLesson();
   if (prior) pageTransition(prior);
+  teacherRoom.mark();
+  if(resuming) return;
   for (let o of page().items) if (o.auto && !o.hidden) animate(o, false, true);
 }
 function displayPage(i) {
-  if (i < 0 || i >= project.pages.length) return;
+  if (i < 0 || i >= (playing ? live : project).pages.length) return;
   const prior = page();
   idx = i;
   sel = null;
@@ -880,6 +883,9 @@ function act(key) {
     if (k === "cancelConnect") finishConnection();
     return;
   }
+  if (k === "Classroom" && !playing) return teacherRoom.dispatch("open");
+  if (k === "room") return teacherRoom.dispatch(v);
+  if (k === "exit" && teacherRoom.active) return teacherRoom.dispatch("exit");
   if (!playing && ["tab", "settings", "bgEdit", "text", "body", "bg"].includes(k))
     showSide("right");
   if (
@@ -1159,7 +1165,7 @@ function act(key) {
         lesson.mode = "select";
       }
       stopKitSounds();
-      live.pages[idx] = copy(project.pages[idx]);
+      live.pages[idx] = copy((teacherRoom.pack?.project || project).pages[idx]);
       playPage();
       break;
     case "prev":
@@ -1420,6 +1426,7 @@ function show(o, hide = false, chain = []) {
   if (!hide && o.anim && (!o.tapPlay || o.auto)) animate(o, false, false, chain);
 }
 function interact(o) {
+  teacherRoom.quiz(o);
   if (o.widget === "unlock") return unlockPiece(o);
   tryPictureChange(o, "tap");
   if (o.tapPlay && tracks(o).length) animate(o);
