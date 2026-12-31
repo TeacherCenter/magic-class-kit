@@ -60,6 +60,7 @@ fs.writeFileSync(
         read("saved-lessons.js") + ";\n" +
         read("board.js") + ";\n" +
         read("workshop.js") + ";\n" +
+        read("classroom-cards.js") + ";\n" +
         read("lesson-tools.js") + ";\n" +
         read("deck.js") + ";\n" +
         read("games.js") +

@@ -46,6 +46,29 @@ const names =
       );
     }
   }
+  // Classroom stickers use slightly different gutters on each row.
+  const labels = [
+    "sunny cloudy rainy snowy windy",
+    "happy sad excited worried calm",
+    "arrival breakfast circle-time blocks outside",
+    "lunch art books science clean-up",
+    "music line-leader door-holder helper library",
+  ];
+  const boundaries = [
+    [0,263,510,753,994,1254],
+    [0,266,498,747,998,1254],
+    [0,256,479,763,987,1254],
+    [0,259,492,746,983,1254],
+    [0,246,498,733,993,1254],
+  ];
+  const yCuts = [0,259,515,762,1001,1254];
+  for (const [row, labelsInRow] of labels.entries()) {
+    const cuts = boundaries[row];
+    for (const [col, label] of labelsInRow.split(" ").entries()) {
+      art["sticker-"+label] = await extractCell("classroom", cuts[col], yCuts[row],
+        cuts[col+1]-cuts[col], yCuts[row+1]-yCuts[row]);
+    }
+  }
   fs.writeFileSync(
     "collections.js",
     "const collectionArt=" + JSON.stringify(art) + ";\n",

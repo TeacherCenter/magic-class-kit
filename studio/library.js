@@ -119,7 +119,7 @@ function folderSelect(id, value, first, more = []) {
 function savedTile(k) {
   let fav = library.favorites.includes(k),
     name = labelFor(k);
-  return `<div class="card">${left === "Uploads" ? btn("trashUpload:" + k, "Trash2", "", "binButton", "Move to Trash") : ""}<button class="tile" draggable="true" data-act="asset:${k}" title="Add ${esc(name)}"><img src="${esc(src(k))}" draggable="false" loading="lazy" alt=""><span>${esc(name)}</span></button>${btn("fav:" + k, "Heart", "", fav ? "liked pin" : "pin", fav ? "Remove favorite" : "Favorite")}${btn("manage:" + k, "Ellipsis", "", "meta", "Rename, organize or see source")}</div>`;
+  return `<div class="card">${left === "Uploads" ? btn("trashUpload:" + k, "Trash2", "", "binButton", "Move to Trash") : ""}<button class="tile" draggable="true" data-act="asset:${k}" title="Add ${esc(name)}"><img src="${esc(src(k))}" draggable="false" loading="${left==="Graphics"?"eager":"lazy"}" alt=""><span>${esc(name)}</span></button>${btn("fav:" + k, "Heart", "", fav ? "liked pin" : "pin", fav ? "Remove favorite" : "Favorite")}${btn("manage:" + k, "Ellipsis", "", "meta", "Rename, organize or see source")}</div>`;
 }
 // Topics may overlap. Keep the original collections accessible too.
 const topics = [
@@ -281,6 +281,11 @@ for (const [name, items] of Object.entries({
 function topicMatch(k, t) {
   if (Object.hasOwn(collectionArt, k)) {
     const name = k.slice(k.indexOf("-") + 1);
+    if (["sunny","cloudy","rainy","snowy","windy"].includes(name)) return t.label==="Weather";
+    if (["happy","sad","excited","worried","calm"].includes(name)) return t.label==="Feelings";
+    if (["breakfast","lunch"].includes(name)) return ["Routines","Food & drink"].includes(t.label);
+    if (["arrival","circle-time","blocks","outside","art","books","science","clean-up","music",
+         "line-leader","door-holder","helper","library"].includes(name)) return ["School","Routines"].includes(t.label);
     if (name === "school-bus")
       return ["School", "Vehicles", "Routines"].includes(t.label);
     return t.keys.has(

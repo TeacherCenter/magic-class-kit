@@ -139,7 +139,7 @@ const lessonTools=(()=>{
     if(document.fullscreenElement)document.exitFullscreen();
     render();dialog.replaceChildren(t.form);dialog.showModal();
   }
-  let draft;
+  let draft, visual;
   function setup(k,layout){
     const [,name,,title,sample,hint]=entry(k);
     const image=["mystery","puzzle"].includes(k);
@@ -154,20 +154,22 @@ const lessonTools=(()=>{
       (["order","sort","spell","pattern","letters","phonics","puzzle"].includes(k)?'<label class="wkCheck"><input id="lsCheck" type="checkbox"> Wait for Check answers</label>':"")+
       '</div><div class="wkPreview"></div></div>';
     layout(name,body,"Add to lesson");
+    visual=classroomCards.setup(k,iconOptions,colors);
     if(simpleStudio&&k==="sort")setupGroups(iconOptions);
     ($(".wkFields").oninput=()=>{
       draft=null;
       try{
         draft=build(k);
-        $(".wkPreview").innerHTML=(simpleStudio?'<div class="spread"><b>Live preview</b>'+btn("tryDraft","Play","Try it","outline")+'</div>':"")+thumb(draft[0],Math.max(120,Math.min(simpleStudio?495:383,$(".wkPreview").clientWidth-24)))+info(draft.length+" page"+(draft.length===1?"":"s")+" · Edit each piece after adding.");
+        $(".wkPreview").innerHTML=(simpleStudio||visual?'<div class="spread"><b>Live preview</b>'+btn("tryDraft","Play","Try it","outline")+'</div>':"")+thumb(draft[0],Math.max(120,Math.min(simpleStudio?495:383,$(".wkPreview").clientWidth-24)))+info(draft.length+" page"+(draft.length===1?"":"s")+" · Edit each piece after adding.");
         $("#wkIssue").textContent="";
-      }catch(e){$(".wkPreview").innerHTML="";$("#wkIssue").textContent=e.message;}
+      }catch(e){$(".wkPreview").innerHTML=visual?info(e.message):"";$("#wkIssue").textContent=e.message;}
     })();
   }
   function info(t){return "<p>"+esc(t)+"</p>";}
   function build(k){
     const title=$("#lsTitle").value.trim()||entry(k)[3], accent=$("#lsAccent").value;
-    const rows=($("#sortBy")?.value==="Pictures"?"pictures":$("#lsRows")?.value||"").split("\n").map(t=>t.trim()).filter(Boolean);
+    const rows=visual?.labels()||($("#sortBy")?.value==="Pictures"?"pictures":$("#lsRows")?.value||"").split("\n").map(t=>t.trim()).filter(Boolean);
+    const columns=visual?.columns();
     const check=!!$("#lsCheck")?.checked;
     const pages=[];
     let p;
@@ -185,7 +187,11 @@ const lessonTools=(()=>{
     }
     function slots(n,fn,cols=Math.min(4,Math.ceil(Math.sqrt(n*1.5))),top=95,height=410){
       const w=900/cols,h=height/Math.ceil(n/cols);
-      for(let i=0;i<n;i++)fn(i,38+i%cols*w,top+Math.floor(i/cols)*h,w-16,h-14);
+      for(let i=0;i<n;i++){
+        const last=visual&&n%cols&&i>=n-n%cols;
+        const inset=last?(cols-n%cols)*w/2:0;
+        fn(i,38+inset+i%cols*w,top+Math.floor(i/cols)*h,w-16,h-14);
+      }
     }
     const drop=target=>({drag:true,snap:true,freeze:true,back:true,target:target.id,waitCheck:check,dropSound:"cue-ping"});
     const zone=(x,y,w,h,props={})=>put(piece("Answer space",x,y,w,h,{asset:"",zone:"drop",capacity:1,...props}));
@@ -292,7 +298,7 @@ const lessonTools=(()=>{
       put(gameText("Drag a star",720,328,225,62,27));
     }else if(k==="graph"||k==="vote"){
       range(2,5);
-      slots(rows.length,(i,x,y,w,h)=>card(rows[i],x,y,w,h,i,{school:"vote",votes:0}),rows.length);
+      slots(rows.length,(i,x,y,w,h)=>card(rows[i],x,y,w,h,i,{school:"vote",votes:0,...visual?.props(i)}),columns||rows.length);
     }else if(k==="time"||k==="countdown"){
       if(k==="countdown"&&!$("#lsDate").value)invalid("Choose an event date.");
       card(k==="time"?"Clock":"Days left",110,139,740,285,-1,{school:k,until:$("#lsDate")?.value});
@@ -312,15 +318,19 @@ const lessonTools=(()=>{
     }else if(k==="centers"||k==="jobs"){
       range(2,6);
       slots(rows.length,(i,x,y,w,h)=>{
-        card(rows[i],x,y,w,h*.45,i);
-        card((k==="centers"?"Group ":"Helper ")+(i+1),x,y+h*.5,w,h*.46,-1,{school:k==="centers"?"group":"",drag:k==="jobs"});
-      },Math.min(3,rows.length),100,335);
+        card(rows[i],x,y,w,h*.64,i,visual.props(i));
+        card((k==="centers"?"Group ":"Helper ")+(i+1),x,y+h*.68,w,h*.32,-1,{school:k==="centers"?"group":"",drag:k==="jobs"});
+      },columns,100,k==="jobs"?410:335);
       if(k==="centers")card("Rotate",362,456,236,62,-1,{school:"rotate"});
     }else{
       range(k==="first"?2:1,k==="first"?2:16);
       if(k==="bingo"&&(![4,9,16].includes(rows.length)||new Set(rows).size!==rows.length))invalid("Use 4, 9 or 16 unique entries.");
       const list=k==="bingo"?mixList(rows):rows;
-      slots(rows.length,(i,x,y,w,h)=>card((k==="first"?(i?"Then · ":"First · "):"")+list[i],x,y,w,h,i,{school:["feelings","choice","weather"].includes(k)?"choice":"toggle"}),k==="bingo"?Math.sqrt(rows.length):undefined);
+      const single=["feelings","choice","weather"].includes(k)&&!visual?.multiple();
+      slots(rows.length,(i,x,y,w,h)=>{
+        const prefix=k==="first"?(i?"Then · ":"First · "):"";
+        card(prefix+list[i],x,y,w,h,i,{school:single?"choice":"toggle",...visual?.props(i)});
+      },k==="bingo"?Math.sqrt(rows.length):columns);
     }
     return pages;
   }
@@ -336,7 +346,7 @@ const lessonTools=(()=>{
       selectMany([]);left="Activities";right="";
     });
     draft=null;
-    toast("Added to the lesson. Select any piece to edit it.");
+    toast("Added to the lesson. Select any piece to edit it.", true);
   }
   const dateInfo=(o,now=new Date())=>{
     const first=new Date(now.getFullYear(),now.getMonth(),1).getDay();
@@ -348,7 +358,14 @@ const lessonTools=(()=>{
     if(Number.isInteger(o.slice)&&o.slice>=0&&o.slice<6){
       return '<div class="art" style="position:relative;width:100%;height:100%;overflow:hidden"><img draggable="false" alt="" style="position:absolute;object-fit:cover;width:300%;height:200%;max-width:none;left:-'+100*(o.slice%3)+'%;top:-'+100*Math.floor(o.slice/3)+'%" src="'+esc(src(o.asset))+'"></div>';
     }
-    if(o.cardPicture && src(o.asset) && !(o.school==="memory" && playing&&!o.up&&!o.matched)){
+    if(o.classCard && o.cardPicture && src(o.asset) && o.school!=="vote"){
+      const ink=hex(o.color,"#252240"), bg=hex(o.labelColor,"#ffffff");
+      const size=Math.min(o.size,o.h*.22,o.w*1.48/Math.max(2,String(o.text||"").length));
+      return '<div class="art ccFace'+(o.marked?' ccMarked':'')+'" style="background:'+bg+';color:'+ink+';border-radius:'+Number(o.radius||0)+'px;font-size:'+size+'px">'+
+        img(src(o.asset),"")+(o.pictureOnly?"":"<strong>"+esc(o.text)+"</strong>")+
+        (o.marked?'<b style="font-size:'+Math.min(32,o.w*.13,o.h*.2)+'px">✓</b>':"")+'</div>';
+    }
+    if(o.cardPicture && src(o.asset) && !(o.classCard&&o.school==="vote") && !(o.school==="memory" && playing&&!o.up&&!o.matched)){
       const selected=o.matched||o.marked;
       return '<div class="art lessonPic" style="border-radius:'+Number(o.radius||12)+'px;background:'+hex(o.labelColor,"#ffffff")+';box-shadow:'+(selected?"inset 0 0 0 5px #188764":"none")+'">'+img(src(o.asset),"")+
         '<strong style="color:'+hex(o.color,"#24183a")+';font-size:'+Math.min(o.size,o.h*.24)+'px">'+(selected?"✓ ":"")+esc(o.text)+'</strong></div>';
@@ -370,7 +387,10 @@ const lessonTools=(()=>{
       case "vote":{
         const max=Math.max(1,...pageVotes(o));
         const amount=Number(o.votes)||0;
-        return '<div class="art voteBox" style="background:'+hex(o.labelColor,"#d8f1e4")+';font-size:'+o.h*.065+'px"><span>'+esc(o.text)+'</span><div><i style="height:'+amount/max*100+'%"></i></div><b>'+amount+'</b></div>';
+        const voteSize=o.classCard?Math.min(o.h*.085,o.w*.14,o.w*1.4/Math.max(2,o.text.length)):o.h*.065;
+        return '<div class="art voteBox" style="background:'+hex(o.labelColor,"#d8f1e4")+';color:'+(o.classCard?hex(o.color,"#24213a"):"#24213a")+';font-size:'+voteSize+'px">'+
+          (o.classCard&&o.cardPicture?img(src(o.asset),"ccVote"):"")+
+          (o.pictureOnly&&o.cardPicture?"":'<span>'+esc(o.text)+'</span>')+'<div><i style="height:'+amount/max*100+'%"></i></div><b>'+amount+'</b></div>';
       }
       case "jar":return label("★".repeat(clamp(o.stars||0,0,30))+"☆".repeat(clamp(o.goal-(o.stars||0),0,30))+"\n"+(o.stars||0)+" / "+o.goal,{size:Math.min(o.w*.072,o.h*.136),color:"#764509",labelColor:"#fff1bb"});
       case "time":return label(now.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}),{size:o.w*.15});

@@ -51,7 +51,8 @@ let drawing = false,
   picking = false;
 // An open window covers the page, so messages move inside it.
 const toastBox = document.getElementById("toast");
-function toast(msg) {
+function toast(msg, editorOnly = false) {
+  toastBox.dataset.editorOnly = String(editorOnly);
   const home = document.querySelector("dialog[open]") || document.body;
   if (toastBox.parentNode !== home) home.append(toastBox);
   toastBox.textContent = msg;
@@ -1911,27 +1912,28 @@ function shrunk(im, type) {
   const small = canvas.toDataURL(type, 0.9);
   return small.length < im.src.length ? small : "";
 }
+async function readPictureFile(f) {
+  if (!f.type.startsWith("image/")) throw Error("Choose a picture");
+  let url = await new Promise((resolve, reject) => {
+    let r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = reject;
+    r.readAsDataURL(f);
+  });
+  let im = new Image();
+  im.src = url;
+  await im.decode();
+  url = shrunk(im, f.type) || url;
+  return {url, name: f.name || "Pasted image", ratio: im.width / im.height};
+}
 async function upload(files, x, y, replace) {
   for (let f of files) {
     if (!f.type.startsWith("image/")) continue;
     try {
-      let url = await new Promise((resolve, reject) => {
-        let r = new FileReader();
-        r.onload = () => resolve(r.result);
-        r.onerror = reject;
-        r.readAsDataURL(f);
-      });
-      let im = new Image();
-      im.src = url;
-      await im.decode();
-      url = shrunk(im, f.type) || url;
+      const data = await readPictureFile(f);
       if (playing) return;
       let k = uid();
-      library.assets[k] = {
-        url,
-        name: f.name || "Pasted image",
-        ratio: im.width / im.height,
-      };
+      library.assets[k] = data;
       if (replace?.mask && find(replace.id) === replace) {
         fillFrame(replace, k);
         finishSaving();

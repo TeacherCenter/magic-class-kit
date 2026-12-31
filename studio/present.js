@@ -68,6 +68,7 @@ const toolColors = [
   "#ffffff",
 ];
 function startLesson() {
+  if (toastBox.dataset.editorOnly === "true") toastBox.textContent = "";
   endLesson();
   if (!kitMuted) armKitAudio();
   lesson = {

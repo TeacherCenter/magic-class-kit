@@ -40,11 +40,13 @@ function graphicsPanel() {
 }
 function changeSeries(o) {
   if (!Object.hasOwn(collectionArt, o.asset)) return "";
+  const suffix=o.asset.slice(o.asset.indexOf("-"));
+  const styles=Object.entries(artSeries).filter(([k])=>Object.hasOwn(collectionArt,k+suffix));
+  if(styles.length<2)return "";
   return (
     '<h3>Picture style</h3><div class="seriesRow">' +
-    Object.entries(artSeries)
-      .map(([k, n]) => {
-        const id = k + o.asset.slice(o.asset.indexOf("-"));
+    styles.map(([k, n]) => {
+        const id = k + suffix;
         return `<button data-act="switchArt:${id}" aria-pressed="${o.asset === id}">${img(src(id))}${n}</button>`;
       })
       .join("") +

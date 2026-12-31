@@ -22,6 +22,18 @@ In a presentation, use **Tools** for the timer, highlighter, spotlight, eraser a
 
 To switch layouts, use **… → Use expanded workspace** in the editor or the layout button at the bottom of Projects. The standalone HTML starts in the expanded layout. The Mac launcher starts in the simplified layout. Each browser profile remembers its own choice.
 
+## Picture cards
+
+Choose **Class tools** and open Weather, Visual schedule, Feelings, First / Then, Class jobs, Center rotations, Attendance or Question of the day. For Choice board, open **Activities → More activities**. The last two classroom tools start with words. Pick **Pictures + words** to add photos or drawings.
+
+- Click a picture to search, browse stickers, choose from My uploads or upload a new image. Uploads stay in the library. Pictures and visible labels travel with a shared lesson.
+- Use **Show** to switch between pictures with labels, pictures alone or words. Choose **Layout** to change how many cards fit across. Use the color swatch on a row to change its card.
+- Drag the handle beside a card or focus it and press the up or down arrow. **Edit labels as a list** accepts one label per line and keeps pictures in their current positions.
+- **Try it** lets you practice before adding a page. **Back to builder** discards practice taps. **Add to lesson** creates editable pieces. Previously saved pages retain their original content.
+- Weather starts with a single selection. Turn on **Allow more than one weather choice** to mark conditions such as sunny and windy together.
+
+The illustrations are also in **Elements → Graphics → Stickers**.
+
 ## Saved lessons on Mac
 
 Open **Lessons → Start & save** to teach on a separate board. Changes to the board save automatically. Use **Save & exit**, then **Lessons → Resume** to pick up where you left off. Wait for **Saved** before closing. The board uses the design and media from when you started.

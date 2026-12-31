@@ -3382,3 +3382,31 @@ body.studio{--p:#6742d9;background:#f1f1f7;color:#282541}
 .studio .recentStudio button{background:#f7f6fb;padding:8px}
 .studio .recentStudio img{width:43px;height:43px;object-fit:contain}
 .studio .recentStudio button:hover{background:#eee9ff}
+
+/* Picture cards in classroom builders */
+.classCards,.ccList,.ccPicker{display:grid;gap:8px;min-width:0}
+.classCards [hidden]{display:none!important}
+.classCards small{color:#635e7a}
+.ccRow{display:flex;gap:5px;align-items:center;border:1px solid #e6e4ef;background:#f7f6fc;border-radius:12px;padding:5px}
+.ccRow button,.ccPicker button{padding:4px;background:white;flex:none}
+.ccRow [data-cc=move]{touch-action:none;cursor:grab;font-size:22px;color:#766e91;background:transparent;min-width:22px}
+.ccRow [data-cc=pick]{height:50px;width:50px}
+.ccRow img,.ccArt img{width:100%;height:100%;object-fit:contain}
+.ccRow input:not([type]){min-width:0;flex:1}
+.ccRow input[type=color]{width:34px;flex:none;height:36px;padding:2px}
+.ccRow [data-cc=delete]{min-width:30px}
+.ccRow.ccTarget{outline:3px solid #7256df}
+.ccPicker{padding:10px;border-radius:12px;background:#f2efff}
+.ccPicker select{flex:1;min-width:105px}
+.ccArt{display:grid;grid-template-columns:repeat(auto-fill,minmax(53px,1fr));max-height:202px;overflow:auto;gap:6px;padding:3px}
+.ccArt button{height:58px;min-width:0}
+.ccArt button:hover,.ccRow [data-cc=pick]:hover{outline:2px solid #6746db}
+.obj .ccFace{display:flex;flex-direction:column;justify-content:center;align-items:center;position:relative;width:100%;height:100%;padding:5px;overflow:hidden;gap:3px}
+.obj .ccFace img{width:96%;height:0;min-height:0;flex:1;object-fit:contain}
+.ccFace strong{line-height:1.1;text-align:center;overflow-wrap:anywhere;max-width:100%;padding-bottom:3px}
+.ccFace.ccMarked{box-shadow:inset 0 0 0 6px #13765d}
+.ccFace b{position:absolute;top:6px;right:6px;color:white;background:#13765d;border-radius:50%;width:1.55em;line-height:1.55;text-align:center}
+.obj .voteBox img.ccVote{width:90%;height:32%;object-fit:contain}
+.classCards details summary{cursor:pointer;color:#5537b4;font-weight:600}
+.classCards details[open] label{margin:10px 0}
+.classCards details small{display:block}
