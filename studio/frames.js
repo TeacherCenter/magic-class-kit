@@ -113,7 +113,7 @@ function adjustCSS(o) {
 }
 function cropGeometry(o) {
   const ratio =
-    library.assets[o.asset]?.ratio || (o.asset === "Meadow" ? 16 / 9 : 1);
+    teacherRoom.pack?.assets[o.asset]?.ratio || library.assets[o.asset]?.ratio || (o.asset === "Meadow" ? 16 / 9 : 1);
   const boxRatio = (o.w / o.h) * (o.mask === "Snapshot" ? 0.9 / 0.76 : 1);
   const z = o.photoZoom || 1;
   let w = Math.max(1, ratio / boxRatio) * z,
@@ -130,6 +130,11 @@ function cropGeometry(o) {
   };
 }
 function photoArt(o) {
+  if(!o.mask&&Array.isArray(o.inset)&&o.inset.some(Number)) {
+    const [l,t,r,b]=o.inset.map(n=>clamp(Math.abs(+n||0),0,.92));
+    const w=100/Math.max(.1,1-l-r),h=100/Math.max(.1,1-t-b);
+    return '<div class="art" style="position:relative;overflow:hidden"><img draggable="false" alt="" src="'+esc(src(o.asset))+'" style="position:absolute;object-fit:fill;left:'+(-l*w)+'%;top:'+(-t*h)+'%;width:'+w+'%;height:'+h+'%;'+adjustCSS(o)+'"></div>';
+  }
   if (!o.mask) {
     if (
       o.light == null &&
