@@ -113,7 +113,7 @@ function adjustCSS(o) {
 }
 function cropGeometry(o) {
   const ratio =
-    teacherRoom.pack?.assets[o.asset]?.ratio || library.assets[o.asset]?.ratio || (o.asset === "Meadow" ? 16 / 9 : 1);
+    savedLessons.pack?.assets[o.asset]?.ratio || library.assets[o.asset]?.ratio || (o.asset === "Meadow" ? 16 / 9 : 1);
   const boxRatio = (o.w / o.h) * (o.mask === "Snapshot" ? 0.9 / 0.76 : 1);
   const z = o.photoZoom || 1;
   let w = Math.max(1, ratio / boxRatio) * z,

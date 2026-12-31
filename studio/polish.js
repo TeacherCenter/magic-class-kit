@@ -181,6 +181,9 @@ function toolFinder() {
       }[k] || "",
     ]),
     ["Upload images", "upload", "finder files photos"],
+    ...workshop.designs.map(([id,name])=>[name,"make:"+id,"design"]),
+    ...["games","class"].flatMap(group=>lessonTools.catalog(group).map(([id,name])=>
+      [name,"make:"+id,group==="class"?"classroom tools":"activity builder"])),
   ];
   if (single)
     list.push(["Design", "tab:Design", "format color opacity position"]);
@@ -256,7 +259,7 @@ function toolFinder() {
     e.stopPropagation();
     let key = list[+b.dataset.act.split(":")[1]][1];
     dialog.close();
-    if (key in tabs && key !== "Projects") openShelf(key, true);
+    if (key in tabs && !["Projects","Create","Lessons"].includes(key)) openShelf(key, true);
     else act(key);
   };
   refresh();
@@ -354,7 +357,7 @@ function showSide(side) {
 function workspaceLayout() {
   const shelf = $(".left"), settings = $(".right");
   const focus = focusCanvas && !bgDraft && !cropping;
-  const single = narrowKit.matches && shelf && settings;
+  const single = (simpleStudio || narrowKit.matches) && shelf && settings;
   main.dataset.layout = focus ? "focus" : single ? panelSide : "both";
   for (const [el, side] of [[shelf, "left"], [settings, "right"]]) {
     if (!el) continue;

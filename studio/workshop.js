@@ -272,6 +272,9 @@ const workshop=(()=>{
   function route(k) {
     try{
       if(["design","games","class"].includes(k)) return menu(k);
+      if(designs.some(d=>d[0]===k)) section="design";
+      else if(lessonTools.catalog("class").some(d=>d[0]===k)) section="class";
+      else if(lessonTools.catalog("games").some(d=>d[0]===k)) section="games";
       if(k==="ppt")return deckPanel(layout);
       if(k==="undoInk"){strokes.pop();return drawPad();}
       if(k==="apply")return section==="design"?apply():lessonTools.apply(tool);
@@ -279,5 +282,5 @@ const workshop=(()=>{
       tool=k;lessonTools.setup(k,layout);
     }catch(e){if($("#wkIssue"))$("#wkIssue").textContent=e.message;else toast(e.message);}
   }
-  return {route,gradient};
+  return {route,gradient,designs};
 })();

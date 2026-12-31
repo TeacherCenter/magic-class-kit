@@ -40,6 +40,105 @@ const lessonTools=(()=>{
   const entry=k=>[...games,...classroom].find(a=>a[0]===k);
   const colors=["#e0d7ff","#c6f1e3","#ffdfb4","#cfe9ff","#ffd4de","#f5eca4"];
   const invalid=t=>{throw Error(t);};
+  // The builder keeps the original list editor alongside visual picture groups.
+  // Only the chosen mode is materialized into ordinary editable page objects.
+  let groups, trial=null;
+  function setupGroups(keys) {
+    groups=["Red","Green"].map(name=>({name,items:Array(3).fill(name+" apple")}));
+    const fields=$(".wkFields"), rows=$("#lsRows").closest("label");
+    const hint=fields.querySelector("p");
+    const box=document.createElement("div");
+    rows.before(box);
+    box.innerHTML='<div class="wkLine"><label>Sort by<select id="sortBy"><option>Pictures</option><option>Words</option></select></label><label id="sortStyleLabel">Layout<select id="sortStyle"><option>Baskets</option><option>Boxes</option></select></label></div><div id="groupList"></div><div id="sortPicker" hidden></div>';
+    const list=$("#groupList"), picker=$("#sortPicker"),mode=$("#sortBy");
+    const refresh=()=>fields.oninput();
+    function show(){
+      rows.hidden=hint.hidden=mode.value==="Pictures";
+      list.hidden=$("#sortStyleLabel").hidden=!rows.hidden;picker.hidden=true;
+      list.innerHTML=groups.map((g,i)=>'<div class="sortGroup"><div class="row"><input aria-label="Group '+(i+1)+'" maxlength="32" value="'+esc(g.name)+'">'+
+        (groups.length>2?'<button title="Remove group" data-remove="'+i+'">'+icon("Trash2")+'</button>':'')+'</div><div class="row">'+
+        g.items.map((k,j)=>'<button data-pick="'+i+','+j+'" title="Change '+esc(labelFor(k))+'">'+img(src(k))+'</button>').join("")+
+        (g.items.length<4?'<button data-pick="'+i+','+g.items.length+'" title="Add picture">'+icon("Plus")+'</button>':'')+'</div></div>').join("")+
+        (groups.length<3?'<button class="outline" data-group>Add group</button>':'');
+      list.querySelectorAll("input").forEach((el,i)=>el.oninput=()=>groups[i].name=el.value);
+    }
+    mode.onchange=()=>{show();refresh();};
+    list.onclick=e=>{
+      const b=e.target.closest("button");
+      if(!b)return;
+      if(b.hasAttribute("data-group"))groups.push({name:"Group 3",items:[]});
+      else if(b.hasAttribute("data-remove"))groups.splice(+b.dataset.remove,1);
+      else if(b.dataset.pick){
+        const [i,j]=b.dataset.pick.split(",").map(Number), items=groups[i].items;
+        picker.innerHTML='<div class="spread"><b>Choose a picture</b><button title="Close pictures">'+icon("X")+'</button></div><input type="search" aria-label="Find picture" placeholder="Search pictures"><div class="sortArt"></div>'+
+          (items[j]?'<button data-delete>Remove picture</button>':'');
+        const search=picker.querySelector("input"),grid=picker.querySelector(".sortArt");
+        const results=()=>{
+          const term=search.value.toLowerCase().trim();
+          const matches=keys.filter(k=>labelFor(k).toLowerCase().includes(term));
+          grid.innerHTML=matches.slice(0,80).map(k=>'<button title="'+esc(labelFor(k))+'" data-picture="'+esc(k)+'">'+img(src(k))+'</button>').join("")||
+            "<small>No matches</small>";
+          if(matches.length>80)grid.insertAdjacentHTML("beforeend","<small>Search to narrow the results</small>");
+        };
+        search.oninput=e=>{e.stopPropagation();results();};
+        picker.onclick=ev=>{
+          const choice=ev.target.closest("button");
+          if(!choice)return;
+          if(choice.dataset.picture)items[j]=choice.dataset.picture;
+          else if(choice.hasAttribute("data-delete"))items.splice(j,1);
+          else{picker.hidden=true;return;}
+          show();refresh();
+        };
+        picker.hidden=false;results();search.focus();picker.scrollIntoView({block:"nearest"});
+        return;
+      }
+      show();refresh();
+    };
+    $("#lsTitle").value="Sort the apples";
+    $("#lsBg").value="#e6f7ff";$("#lsAccent").value="#26496a";
+    show();
+  }
+  function pictureSort(put,card,slots,drop,controls){
+    const deck=[], baskets=$("#sortStyle").value==="Baskets";
+    if(baskets)put(gameText("Drag each picture to its basket.",120,70,720,36,25,{color:"#524777"}));
+    groups.forEach((g,i)=>{
+      const title=g.name.trim();
+      if(!title||!g.items.length)invalid("Give each group a name and at least one picture.");
+      const w=880/groups.length-14,x=40+890/groups.length*i;
+      let target;
+      const props={capacity:4,arrange:true,alt:title};
+      if(baskets){
+        const mid=x+w/2;
+        target=put(gamePicture("Basket",mid-111,203,222,222,{...props,name:title+" basket"}));
+        card(title,mid-95,400,190,49,i);
+      }else{
+        card(title,x,82,w,48,i);
+        target=card("",x,135,w,155,i,props);
+      }
+      for(const key of g.items)deck.push({key,target});
+    });
+    const pieces=mixList(deck);
+    slots(pieces.length,(i,x,y,w,h)=>{
+      const {key,target}=pieces[i],size=Math.min(w,h,76);
+      put(gamePicture(key,x+(w-size)/2,y+(h-size)/2,size,size,drop(target)));
+    },baskets?pieces.length:Math.min(6,pieces.length),baskets?111:304,baskets?95:154);
+    controls();
+  }
+  function tryDraft(){
+    if(!draft?.length || trial || playing)return;
+    trial={pages:draft,idx,sel,extra,form:$("#workshop")};
+    dialog.close();trial.form.remove();
+    startLesson();
+    live={...project,pages:copy(trial.pages)};
+    idx=0;sel=null;extra=[];playing=true;playPage();
+  }
+  function endTrial(){
+    const t=trial; trial=null;
+    ({idx,sel,extra}=t);
+    live=null;playing=false;
+    if(document.fullscreenElement)document.exitFullscreen();
+    render();dialog.replaceChildren(t.form);dialog.showModal();
+  }
   let draft;
   function setup(k,layout){
     const [,name,,title,sample,hint]=entry(k);
@@ -50,16 +149,17 @@ const lessonTools=(()=>{
       (sample?'<label>Content<textarea id="lsRows" maxlength="2500" rows="6">'+esc(sample)+'</textarea></label>':"")+
       (image?'<label>Picture<select id="lsPicture">'+iconOptions.map(key=>'<option value="'+esc(key)+'">'+esc(labelFor(key))+'</option>').join("")+'</select></label>':"")+
       (k==="countdown"?'<label>Event date<input id="lsDate" type="date" value="'+date.toLocaleDateString("sv-SE")+'"></label>':"")+
-      info(hint)+(k==="attendance"||k==="pick"?info("Text here is part of the exported lesson. Keep student records in Classroom."):"")+
+      info(hint)+(k==="attendance"||k==="pick"?info("Text here is part of the exported lesson. Use only labels you want to show on screen."):"")+
       '<div class="wkLine"><label>Background<input id="lsBg" type="color" value="#f7f4ff"></label><label>Accent<input id="lsAccent" type="color" value="#5434a3"></label></div>'+
       (["order","sort","spell","pattern","letters","phonics","puzzle"].includes(k)?'<label class="wkCheck"><input id="lsCheck" type="checkbox"> Wait for Check answers</label>':"")+
       '</div><div class="wkPreview"></div></div>';
     layout(name,body,"Add to lesson");
+    if(simpleStudio&&k==="sort")setupGroups(iconOptions);
     ($(".wkFields").oninput=()=>{
       draft=null;
       try{
         draft=build(k);
-        $(".wkPreview").innerHTML=thumb(draft[0],Math.min(383,innerWidth*.42))+info(draft.length+" page"+(draft.length===1?"":"s")+" · Edit each piece after adding.");
+        $(".wkPreview").innerHTML=(simpleStudio?'<div class="spread"><b>Live preview</b>'+btn("tryDraft","Play","Try it","outline")+'</div>':"")+thumb(draft[0],Math.max(120,Math.min(simpleStudio?495:383,$(".wkPreview").clientWidth-24)))+info(draft.length+" page"+(draft.length===1?"":"s")+" · Edit each piece after adding.");
         $("#wkIssue").textContent="";
       }catch(e){$(".wkPreview").innerHTML="";$("#wkIssue").textContent=e.message;}
     })();
@@ -67,7 +167,7 @@ const lessonTools=(()=>{
   function info(t){return "<p>"+esc(t)+"</p>";}
   function build(k){
     const title=$("#lsTitle").value.trim()||entry(k)[3], accent=$("#lsAccent").value;
-    const rows=($("#lsRows")?.value||"").split("\n").map(t=>t.trim()).filter(Boolean);
+    const rows=($("#sortBy")?.value==="Pictures"?"pictures":$("#lsRows")?.value||"").split("\n").map(t=>t.trim()).filter(Boolean);
     const check=!!$("#lsCheck")?.checked;
     const pages=[];
     let p;
@@ -131,6 +231,8 @@ const lessonTools=(()=>{
     start();
     if(k==="order"||k==="pattern"){
       range(k==="order"?2:3,6);ordered(rows);
+    }else if(k==="sort" && $("#sortBy")?.value==="Pictures"){
+      pictureSort(put,card,slots,drop,controls);
     }else if(k==="sort"){
       range(2,3);
       const deck=[];
@@ -319,7 +421,6 @@ const lessonTools=(()=>{
         o.up=true;redraw(o);
         if(open.length){
           const first=open[0],ok=first.pair===o.pair;
-          teacherRoom.record(first,ok,"pair-"+first.pair);
           if(ok) {
             first.matched=o.matched=true;redraw(first);redraw(o);ding();
             if(cards.every(a=>a.matched))celebrate();
@@ -335,5 +436,5 @@ const lessonTools=(()=>{
     for(const o of page().items) if(["time","date","month","countdown","day"].includes(o.school))redraw(o);
   }
   setInterval(tick,30000);
-  return {catalog,setup,apply,art,tap};
+  return {catalog,setup,apply,art,tap,tryDraft,endTrial,get trial(){return trial;}};
 })();

@@ -3195,18 +3195,12 @@ header #title:not(:focus) { text-overflow: ellipsis; }
   section .workspaceTools .pair { flex: none; }
 }
 
-/* Teacher folders stay separate from the stage. */
+#room,.rmScroll {display:flex;flex-direction:column;min-height:0}
+#room {max-height:86dvh;color:#272444}
 dialog:has(#room) { width:min(960px,95vw);padding:0;overflow:hidden; }
-#room { display:grid;grid-template-columns:184px minmax(0,1fr);height:min(720px,86dvh);color:#272444; }
 #room h2 {font-size:21px;letter-spacing:-.6px;margin:0}
-#room h3,#teacherPrint h3 {font-size:17px;letter-spacing:-.35px;margin:14px 0 5px}
-.rmSide,.rmBody,.rmScroll {display:flex;flex-direction:column;min-height:0;min-width:0}
-.rmSide {background:#f3f1fb;padding:24px 13px 18px;gap:6px}
-.rmSide h2 {padding:0 6px 20px}
-.rmSide button {justify-content:flex-start;padding:12px;gap:12px}
-.rmSide button.active {background:white;color:#5722bc;box-shadow:0 2px 5px #23174d10}
-.rmSide small {margin:auto 7px 0;line-height:1.6;color:#645986}
-.rmTop,.rmHero,.rmRow,.rmActions,.rmPick label {display:flex;align-items:center;gap:10px}
+#room h3 {font-size:17px;letter-spacing:-.35px;margin:14px 0 5px}
+.rmTop,.rmHero,.rmRow,.rmActions {display:flex;align-items:center;gap:10px}
 .rmTop {padding:18px 25px 15px;justify-content:space-between;border-bottom:1px solid #eeebf7}
 .rmScroll {overflow:auto;padding:18px 25px;gap:11px;align-items:stretch}
 .rmScroll>* {flex:none;min-width:0}
@@ -3218,33 +3212,11 @@ dialog:has(#room) { width:min(960px,95vw);padding:0;overflow:hidden; }
 .rmHero small {font-weight:650;color:#5631a5}
 .rmRow {padding:10px 2px 13px;border-bottom:1px solid #e9e7f1;break-inside:avoid;flex-wrap:wrap}
 .rmRow strong {font-size:15px}
-.rmAvatar {width:36px;height:36px;display:inline-grid;place-items:center;border-radius:50%;background:color-mix(in srgb,var(--ink) 11%,white);color:var(--ink);font-size:17px;font-weight:bold;flex:none}
-.rmPick {display:grid;grid-template-columns:repeat(auto-fit,minmax(154px,1fr));gap:8px}
-.rmPick label {border:1px solid #ded9ee;border-radius:12px;padding:8px;cursor:pointer;overflow-wrap:anywhere}
-.rmPick label:has(:checked) {background:#f4f1ff;border-color:#9563e8}
 .rmScroll>label {display:grid;gap:6px;color:#464263;font-weight:600}
 .rmScroll :is(select,textarea,input:not([type=checkbox])) {width:100%;font-weight:400;border:1px solid #d8d5e6;padding:10px;font-size:15px}
 .rmActions {flex-wrap:wrap}
 .rmActions select {flex:1;min-width:140px}
-.rmGraph {display:grid;grid-template-columns:1fr 1fr 50px;align-items:center;gap:3px 12px;padding:10px 0;break-inside:avoid}
-.rmGraph small {grid-column:1/-1}
-.rmGraph meter {width:100%;height:19px}
-.rmGraph meter::-webkit-meter-optimum-value {background:#198675}
-.rmSamples {display:flex;gap:12px;overflow:auto;padding:12px 4px}
-.rmSamples .frame {overflow:hidden;position:relative}
 #roomStatus {color:#9b3142;padding:0 24px 12px}
-#teacherPrint {display:none}
-@media print {
-  body:has(#teacherPrint) {overflow:visible;background:white;print-color-adjust:exact}
-  body:has(#teacherPrint)>:not(#teacherPrint) {display:none!important}
-  #teacherPrint {display:block}
-}
-@media(max-width:740px){
- #room {grid-template-columns:1fr;grid-template-rows:auto 1fr}
- .rmSide {flex-direction:row;overflow:auto;padding:6px}
- .rmSide h2,.rmSide small,.rmSide svg {display:none!important}
- .rmScroll {padding:12px}
-}
 
 /* Fit the two new destinations without scrolling on laptop displays. */
 main:not(.player) nav:has([data-act=Create]) {gap:2px;padding:6px 3px}
@@ -3292,6 +3264,125 @@ dialog:has(#workshop){width:min(840px,94vw);padding:0}
 #rmSample article {pointer-events:none}
 #deckPreview {display:flex;gap:10px;flex-wrap:wrap}
 #deckPreview .frame {overflow:hidden;position:relative;box-shadow:0 1px 6px #27252c2a}
+
+/* Mac Studio. Keep the canvas and exported artwork independent of the chrome. */
+body.studio{--p:#6742d9;background:#f1f1f7;color:#282541}
+.studio header,.studio #desk>.spread{background:white;border-bottom:1px solid #e7e5f0;color:#282541;padding-inline:22px;gap:10px}
+.studio header{height:68px}
+.studio header strong,.studio #desk h2{color:#282541;font-size:20px;letter-spacing:-.65px}
+.studio header strong svg,.studio #desk>.spread h2 svg{background:var(--p);color:white;padding:7px;border-radius:11px;width:35px;height:35px}
+.studio header #title{flex:1;min-width:80px;border:1px solid transparent;border-radius:9px}
+.studio header #title:is(:hover,:focus){background:#f5f3ff;border-color:#dfd9f6}
+.studio header #status{color:#615d76;white-space:normal}
+.studio header button:hover,.studio #desk>.spread button:hover{background:#f1edff;color:#5934bd}
+.studio header button.white,.studio .primary,.studio #desk>.spread button.primary{background:#6742da;color:white}
+.studio header button.white:hover,.studio .primary:hover{background:#5231bc;color:white}
+.studio #mode{background:#f3f1fa;border:1px solid #e2deee}
+.studio #mode button{color:#514a6c}
+.studio #mode:before{background:white;box-shadow:0 1px 4px #3722711c}
+.studio main:not(.player){height:calc(100dvh - 68px)}
+.studio main:not(.player) nav{width:96px;gap:5px;background:white;padding:12px 8px}
+.studio nav button{font-size:13px;padding:clamp(7px,1.7vh,16px) 0;gap:7px;border-radius:12px}
+.studio nav button svg{width:24px;height:24px}
+.studio button.active,.studio .deskNav .active{background:#efebff;color:#5f36cc}
+.studio main:not(.player)>aside.stack:is(.left,.right){width:clamp(272px,22vw,323px);order:1;border-right:1px solid #e5e3ed;box-shadow:none;padding-inline:17px}
+.studio main>section{order:2}
+.studio .bar{padding:5px 9px;border:1px solid #e3e0ed;box-shadow:0 3px 10px #2520420a;margin-top:14px}
+.studio .bar button{font-size:14px}
+.studio .workspaceTools{padding-bottom:9px}
+.studio section footer{background:white;border-top:1px solid #e6e4ef;min-height:91px;gap:12px}
+.studio section footer [data-act=pageOverview]{order:2}
+.studio section footer .pageStrip{gap:12px}
+.studio .studioLinks{display:grid;gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.studio .studioLinks button{min-height:78px;white-space:normal;text-align:center;flex-direction:column;gap:9px;background:#f7f6fb;font-size:13px;line-height:1.25}
+.studio .studioLinks button:hover{background:#eee9ff}
+.studio .studioLinks svg{width:25px;height:25px;color:#6440c7}
+.studio .player,.studio .player footer{background:#222039}
+.studio .player footer{min-height:66px;flex-wrap:wrap;flex:none;gap:7px;max-height:32vh}
+.studio .player footer button{padding:10px 12px}
+.studio .player footer button:is([data-act="saved:save"],[data-act=exit]:has(svg)){background:#ffffff19}
+.studio #teacherBar[hidden]{display:none}
+.studio #rmSaved{color:white}
+.studio dialog:has(#desk){width:100vw;max-width:100vw;max-height:100dvh;height:100dvh;border-radius:0}
+.studio #desk>.spread{height:72px}
+.studio #desk>.spread h2{margin-right:auto;white-space:nowrap}
+.studio #desk #homeSearch{max-width:min(350px,36vw)}
+.studio #desk .deskLayout{height:calc(100dvh - 72px);grid-template-columns:clamp(200px,18vw,260px) minmax(0,1fr)}
+.studio .deskNav{background:#fbfafd;border-right:1px solid #e7e5ef;gap:6px}
+.studio .deskNav button{font-size:15px;min-height:42px;gap:12px}
+.studio .deskNav h3{text-transform:uppercase;font-size:12px;color:#76718d;letter-spacing:1px;margin:9px}
+.studio .deskNav button:nth-of-type(4n+6) svg{color:#008574}
+.studio .deskNav button:nth-of-type(4n+7) svg{color:#cd7634}
+.studio .deskNav button:nth-of-type(4n+8) svg{color:#9061d3}
+.studio #desk .deskBody{padding:30px clamp(22px,3vw,52px)}
+.studio #desk .deskBody h2{font-size:30px;margin-right:auto;overflow-wrap:anywhere}
+.studio #projectSection{margin:20px 0 8px;font-size:21px;letter-spacing:-.4px}
+.studio #homeGrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:25px 20px}
+.studio .deskCard{border:none;box-shadow:none;padding:0}
+.studio .deskCard .project{height:auto;aspect-ratio:16/9;border-radius:14px;overflow:hidden;padding:0}
+.studio .deskCard strong{font-size:16px;margin-right:auto}
+.studio .deskCard .spread{gap:1px;padding:0}
+.studio .deskCard .spread button{padding:6px}
+.studio .deskCard .spread small+button{color:var(--p)}
+.studio .deskBody details{margin:18px 0;color:#615b78}
+.studio summary{cursor:pointer}
+.studio .continueCard{margin-top:24px;padding:18px;display:flex;align-items:center;gap:24px;background:#f7f5ff;border:1px solid #e4ddfc;border-radius:20px;flex-wrap:wrap}
+.studio .continueCard>div:nth-child(2){flex:1;min-width:160px;overflow-wrap:anywhere}
+.studio .continueCard b{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#6543bf}
+.studio #desk .continueCard h2{margin:7px 0;font-size:24px}
+.studio progress{max-width:100%;width:220px;accent-color:var(--p)}
+.studio .lessonPreview .frame{position:relative;overflow:hidden;border-radius:12px;margin:auto}
+.studio .lessonPreview canvas{position:absolute;inset:0}
+.studio .lessonPreview article{pointer-events:none}
+.studio #room .lessonPreview{padding:8px;background:#f2f1f7;border-radius:12px}
+.studio .rmActions{justify-content:flex-end}
+.studio #room{max-height:90dvh}
+.studio dialog:has(#workshop){width:min(1000px,94vw)}
+.studio .wkPreview{border-radius:14px;padding:15px 8px;background:#f5f4fb;gap:16px;overflow:hidden}
+.studio .wkPreview .frame{position:relative;overflow:hidden}
+.studio .wkTiles button{background:#f7f6fb;border-color:#efecf8}
+.studio .wkTiles button:hover{background:#efebff}
+@media(max-width:1120px){
+ .studio header strong.center span{display:none}
+ .studio main:not(.player) nav{width:82px;padding-inline:5px}
+ .studio main:not(.player)>aside.stack:is(.left,.right){width:264px;padding-inline:12px}
+ .studio .player footer button{padding:7px}
+ .studio .continueCard{gap:14px;padding:14px}
+}
+@media(max-height:745px){
+ .studio section footer{min-height:74px}
+ .studio .bar{margin-top:6px}
+ .studio nav button{padding-block:7px}
+}
+@media(max-width:840px){
+ .studio header {padding-inline:8px;gap:4px}
+ .studio header strong.center{display:none}
+ .studio header #status{font-size:11px}
+ .studio #desk .deskLayout{grid-template-columns:165px minmax(0,1fr)}
+ .studio #desk .deskNav{padding:10px}
+ .studio #desk>.spread h2{font-size:0}
+ .studio #desk .deskBody{padding:15px}
+ .studio .deskBody>.spread{flex-wrap:wrap}
+ .studio .continueCard .lessonPreview{display:none}
+}
+@media(max-width:720px){
+ .studio header{height:98px;flex-wrap:wrap}
+ .studio main:not(.player){height:calc(100dvh - 98px)}
+}
+.studio .wkFields [hidden]{display:none!important}
+.studio .wkPreview>.spread{width:100%;padding:0 12px}
+.studio .wkPreview .outline{background:white}
+.studio .sortGroup,.studio #sortPicker{background:#f7f6fb;border-radius:14px;padding:10px;margin:10px 0}
+.studio .sortGroup .row input{flex:1;min-width:70px}
+.studio .sortGroup .row+.row{margin-top:9px}
+.studio .sortGroup button,.studio .sortArt button{background:white;min-width:40px;min-height:40px;padding:4px}
+.studio .sortGroup button:hover,.studio .sortArt button:hover{box-shadow:0 0 0 2px var(--p)}
+.studio .sortArt{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:6px;max-height:180px;overflow:auto;padding:6px}
+.studio :is(.sortArt,.sortGroup) img{width:44px;height:44px;object-fit:contain}
+.studio .recentStudio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.studio .recentStudio button{background:#f7f6fb;padding:8px}
+.studio .recentStudio img{width:43px;height:43px;object-fit:contain}
+.studio .recentStudio button:hover{background:#eee9ff}
 </style>
 <body><header></header><main></main><dialog></dialog><div id="toast" role="status"></div>
 <input hidden type=file id="upload" accept="image/*" multiple><input hidden type=file id="importer" accept=".json">
@@ -4456,7 +4547,7 @@ function startCue(ctx, voices) {
 function playSound(k) {
   if (!k || (playing && kitMuted)) return;
   const voices = Object.hasOwn(builtInSounds, k) ? builtInSounds[k][1] : null;
-  const media = teacherRoom.pack?.media[k] || library.media[k];
+  const media = savedLessons.pack?.media[k] || library.media[k];
   if (!voices && media?.kind !== "audio") return;
   const token = soundPass, active = () => token === soundPass && !(playing && kitMuted);
   if (voices) {
@@ -5659,7 +5750,7 @@ function unlockPiece(o) {
     if (!playing || !root.isConnected || node(o) !== root || find(o.id) !== o || o.hidden)
       return;
     openedLocks.add(o);
-    teacherRoom.mark();
+    savedLessons.mark();
     // Preserve the SVG and any longer tap motion targeting it.
     root.querySelector(".unlockArt")?.setAttribute("data-lock-state", "open");
     shackleMotion?.cancel();
@@ -6194,11 +6285,9 @@ function finishDrop(o, orig, e) {
   if(o.waitCheck&&targets.length) return pendingDrop(o,orig,e);
   if (t) {
     if(!placeBoardPiece(o,t,orig)) return;
-    teacherRoom.record(o,true);
     acceptPiece(o,t);
     if(!node(o)) return;
   } else if (targets.length) {
-    teacherRoom.record(o,false);
     if(!o.back) delete o.placed;
     fireRules(o, "Missed drop");
     if (o.missChime) ding();
@@ -8409,7 +8498,7 @@ function startLesson() {
     sizes: { pen: 5, highlight: 23, erase: 28, spot: 110, lens: 94 },
     clock: { length: 60000, remaining: 60000 },
     toolbar: null,
-    fold: false,
+    fold: simpleStudio,
   };
 }
 function endLesson() {
@@ -8464,6 +8553,7 @@ function toolPanel() {
     }[mode] || "";
   let controls = palette + size + (hint ? "<span>" + hint + "</span>" : "");
   let bar = $("#teacherBar");
+  bar.hidden=simpleStudio && lesson.fold;
   bar.innerHTML =
     '<div class="toolRow"><button class="grip" data-grip="toolbar" title="Drag tools">' +
     icon("GripVertical") +
@@ -8666,6 +8756,7 @@ function focusTool() {
 function toolMode(k) {
   hoverEnd(false);
   clearHolds();
+  if(simpleStudio && k!=="fold")lesson.fold=false;
   if (k === "fold") {
     lesson.fold = !lesson.fold;
     k = "select";
@@ -8680,7 +8771,7 @@ function toolMode(k) {
 function resetPiece(el) {
   let o = find(el?.dataset.id);
   if (!o) return;
-  let orig = (teacherRoom.pack?.project || project).pages[idx].items.find((t) => t.id === o.id);
+  let orig = (lessonTools.trial || savedLessons.pack?.project || project).pages[idx].items.find((t) => t.id === o.id);
   if (orig) page().items[page().items.indexOf(o)] = copy(orig);
   else if (o.spawn) page().items = page().items.filter((t) => t !== o);
   lesson.mode = "select";
@@ -8823,7 +8914,7 @@ function clockTick() {
     if (!t.remaining) {
       t.end = null;
       for(const item of page().items) fireRules(item,"Timer ends");
-      teacherRoom.mark();
+      savedLessons.mark();
       clearInterval(lesson.tick);
       t.visible = true;
       clockPanel();
@@ -8995,6 +9086,9 @@ function safeThumb(p, w) {
 function homeCard(p) {
   let m = library.desks[p.id],
     folder = library.projectFolders.find((f) => f.id === m.folder);
+  if(simpleStudio)return '<div class="deskCard"><button class="project" data-act="open:'+esc(p.id)+'" aria-label="Open '+esc(p.name)+'">'+safeThumb(p,clamp(Math.floor((innerWidth-360)/3),172,310))+'</button>'+
+    '<div class="spread"><strong>'+esc(p.name)+'</strong>'+btn("starProject:"+p.id,"Star","",m.star?"starred":"","Favorite")+btn("deskMore:"+p.id,"Ellipsis","","","Project options")+'</div>'+
+    '<div class="spread"><small>'+esc(folder?.name||"My projects")+" · "+(p.pages?.length||0)+" page"+(p.pages?.length===1?"":"s")+'</small>'+btn("presentDesk:"+p.id,"Play","Present")+'</div></div>';
   return `<div class="deskCard">
  <button class="project" aria-label="Open ${esc(p.name)}" data-act="open:${esc(p.id)}">${safeThumb(p, 204)}</button>
  <div class="spread"><strong>${esc(p.name)}</strong>${btn("starProject:" + p.id, "Star", "", m.star ? "starred" : "", m.star ? "Unfavorite" : "Favorite")}</div>
@@ -9017,13 +9111,18 @@ function homeResults() {
           homeView === "recent" ||
           m[homeView] === true ||
           m.folder === homeView) &&
-        p.name.toLowerCase().includes(homeQuery.toLowerCase().trim())
+        (p.name+" "+(library.projectFolders.find(f=>f.id===m.folder)?.name||"")).toLowerCase().includes(homeQuery.toLowerCase().trim())
       );
     })
     .sort(
       (a, b) =>
         (library.desks[b.id].used || 0) - (library.desks[a.id].used || 0),
     );
+  if(simpleStudio) {
+    const hide=!!homeQuery.trim() || homeView!=="recent";
+    $("#continueSlot").hidden=hide;
+    $("#startShelf").parentElement.hidden=hide;
+  }
   $("#startShelf").hidden = !!homeQuery.trim() || homeView !== "recent";
   $("#projectSection").textContent = homeQuery.trim() ? "Search results" :
     ({ recent: "Recent projects", star: "Favorites", template: "Templates", trash: "Trash" })[homeView]
@@ -9054,6 +9153,26 @@ function projects() {
  <details class="deskStorage" ${diskState === "failed" || diskRecoveryNotice ? "open" : ""}><summary>Where your work is saved</summary><p id="storageNote">${esc(storageNote())}</p><p>Use Import backup to bring in a Magic Class Kit file.</p></details></div></div></div>`;
   const again = dialog.open && document.activeElement?.dataset.act;
   dialog.innerHTML = html;
+  const desk=$("#desk"), nav=desk.querySelector(".deskNav");
+  nav.insertAdjacentHTML("beforeend",btn("layoutSwitch","PanelLeft",simpleStudio?"Expanded workspace":"Simplified workspace"));
+  if(simpleStudio){
+    const top=desk.firstElementChild, body=desk.querySelector(".deskBody");
+    $("#homeSearch").placeholder="Search projects and folders";
+    top.insertBefore($("#homeSearch"),top.lastElementChild);
+    top.insertBefore(nav.querySelector('[data-act=new]'),top.lastElementChild);
+    const recent=nav.querySelector('[data-act="deskView:recent"]');
+    recent.innerHTML=icon("Grid2X2")+"My projects";
+    recent.insertAdjacentHTML("afterend",btn("Lessons","History","Saved lessons"));
+    const heading=body.firstElementChild;
+    heading.prepend(nav.querySelector('[data-act=import]'));
+    heading.insertAdjacentHTML("afterbegin","<h2>My projects</h2>");
+    heading.insertAdjacentHTML("afterend",'<div id="continueSlot"></div>');
+    const starters=$("#startShelf");
+    const more=document.createElement("details");
+    more.innerHTML="<summary>Quick starts</summary>";
+    starters.before(more);more.append(starters);
+    savedLessons.latest($("#continueSlot"));
+  }
   dialog.showModal();
   if (again)
     dialog.querySelector('[data-act="' + CSS.escape(again) + '"]')?.focus();
@@ -10320,7 +10439,7 @@ const spectrum = [
 ];
 const letters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 function faceName(f) {
-  if ((teacherRoom.pack?.media[f]||library.media[f])?.kind === "font" && /^[a-f0-9-]+$/i.test(f))
+  if ((savedLessons.pack?.media[f]||library.media[f])?.kind === "font" && /^[a-f0-9-]+$/i.test(f))
     return "custom" + f;
   return fonts.includes(f) && f !== "Rounded" ? f : "Arial Rounded MT Bold";
 }
@@ -11092,7 +11211,7 @@ function adjustCSS(o) {
 }
 function cropGeometry(o) {
   const ratio =
-    teacherRoom.pack?.assets[o.asset]?.ratio || library.assets[o.asset]?.ratio || (o.asset === "Meadow" ? 16 / 9 : 1);
+    savedLessons.pack?.assets[o.asset]?.ratio || library.assets[o.asset]?.ratio || (o.asset === "Meadow" ? 16 / 9 : 1);
   const boxRatio = (o.w / o.h) * (o.mask === "Snapshot" ? 0.9 / 0.76 : 1);
   const z = o.photoZoom || 1;
   let w = Math.max(1, ratio / boxRatio) * z,
@@ -12141,7 +12260,7 @@ function fireRules(o, event, chain = []) {
     let t = r.to ? find(r.to) : o;
     if (!t) continue;
     if (r.action === "Change state" || r.action === "Toggle selection") {
-      teacherRoom.mark();
+      savedLessons.mark();
       t.look =
         r.action === "Change state"
           ? r.state
@@ -12598,6 +12717,9 @@ function toolFinder() {
       }[k] || "",
     ]),
     ["Upload images", "upload", "finder files photos"],
+    ...workshop.designs.map(([id,name])=>[name,"make:"+id,"design"]),
+    ...["games","class"].flatMap(group=>lessonTools.catalog(group).map(([id,name])=>
+      [name,"make:"+id,group==="class"?"classroom tools":"activity builder"])),
   ];
   if (single)
     list.push(["Design", "tab:Design", "format color opacity position"]);
@@ -12673,7 +12795,7 @@ function toolFinder() {
     e.stopPropagation();
     let key = list[+b.dataset.act.split(":")[1]][1];
     dialog.close();
-    if (key in tabs && key !== "Projects") openShelf(key, true);
+    if (key in tabs && !["Projects","Create","Lessons"].includes(key)) openShelf(key, true);
     else act(key);
   };
   refresh();
@@ -12771,7 +12893,7 @@ function showSide(side) {
 function workspaceLayout() {
   const shelf = $(".left"), settings = $(".right");
   const focus = focusCanvas && !bgDraft && !cropping;
-  const single = narrowKit.matches && shelf && settings;
+  const single = (simpleStudio || narrowKit.matches) && shelf && settings;
   main.dataset.layout = focus ? "focus" : single ? panelSide : "both";
   for (const [el, side] of [[shelf, "left"], [settings, "right"]]) {
     if (!el) continue;
@@ -13191,15 +13313,13 @@ async function savePicture() {
   }
 }
 ;
-// Teacher data is never a property of library, project, or a playable export.
-// A pack freezes a design and its dependencies once per assignment. Separate
-// attempts share that pack but never share a working page or score.
-const teacherRoom = (() => {
-  let previewPack, connection, roster, active, busy = false, view = "home", folder = "", filter = "";
+// Saved boards use their own database. A frozen design is shared across versions.
+const savedLessons = (() => {
+  let previewPack, connection, catalog, active, busy = false;
+  const empty = () => ({ rev:0, tasks:[] });
   const enabled = () => !sharedActivity && !document.querySelector('meta[name="magic-kit-preview"]');
-  const empty = () => ({ rev: 0, people: [], groups: [], tasks: [], notes: [] });
   const getDB = () => connection ||= new Promise((resolve, reject) => {
-    const req = indexedDB.open("MagicClassKit.Teacher", 1);
+    const req = indexedDB.open("MagicClassKit.Lessons", 1);
     req.onupgradeneeded = () => req.result.createObjectStore("records");
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => { connection = null; reject(req.error); };
@@ -13220,7 +13340,7 @@ const teacherRoom = (() => {
       const tx = db.transaction("records", "readwrite"), store = tx.objectStore("records");
       const r = store.get(key);
       if(key.startsWith("s/")){
-        const owner=store.get("roster");
+        const owner=store.get("catalog");
         owner.onsuccess=()=>{
           if(!owner.result?.tasks.some(t=>"s/"+t.id===key)){stale=true;tx.abort();}
         };
@@ -13231,43 +13351,43 @@ const teacherRoom = (() => {
           stale = true;
           return tx.abort();
         }
-        for (const [id, value] of additions) store.add(value, id);
-        for (const id of remove) store.delete(id);
+        // List views need only the page and date. Keep the lightweight index
+        // in the same transaction as each board, including imports and copies.
+        function summarize(id, board) {
+          if(!id.startsWith("s/"))return;
+          const {index,at,done}=board;
+          store.put({index,at,done,id:id.slice(2)},"summary/"+id.slice(2));
+        }
+        summarize(key,record);
+        for (const [id,value] of additions) {store.add(value,id);summarize(id,value);}
+        for (const id of remove) {
+          store.delete(id);
+          if(id.startsWith("s/"))store.delete("summary/"+id.slice(2));
+        }
         store.put({...record, rev:record.rev + 1}, key);
       };
       tx.oncomplete = () => { record.rev++; resolve(); };
-      tx.onabort = () => reject(Error(stale ? "A newer copy exists. Reopen Classroom or save a separate attempt." :
+      tx.onabort = () => reject(Error(stale ? "A newer copy exists. Reopen Lessons or save a separate copy." :
         "Could not save. Check available storage and try again."));
     });
   }
   async function change(edit, additions, remove) {
-    const next = copy(roster);
+    const next = copy(catalog);
     edit(next);
-    await write("roster", next, additions, remove);
-    roster = next;
+    await write("catalog", next, additions, remove);
+    catalog = next;
   }
-  const person = id => roster.people.find(p => p.id === id);
-  const names = ids => ids.map(id => person(id)?.name || "Former student").join(", ");
   const date = time => new Date(time).toLocaleString([], { month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit" });
-  const button = (cmd, text, kind="outline", i) => btn("room:" + cmd, i, text, kind);
-  const taskOf = id => roster.tasks.find(t => t.id === id);
+  const button = (cmd, text, kind="outline", i) => btn("saved:" + cmd, i, text, kind);
+  const taskOf = id => catalog.tasks.find(t => t.id === id);
   const input = (id, label, value="", max=90) => '<label>'+esc(label)+'<input autocomplete="off" id="rm'+id+'" maxlength="'+max+'" value="'+esc(value)+'"></label>';
-  const value = id => $("#rm"+id).value.trim();
   const list = (items, selected) => items.map(([k,n]) => '<option value="'+esc(k)+'" '+(selected===k?"selected":"")+'>'+esc(n)+'</option>').join("");
-  const byId = obj => [obj.id, obj.name];
-  const current = () => roster.people.filter(p => !p.archived);
-  const levels = ["Not observed","Independent","Verbal prompt","Visual support","Physical assistance","Not yet"];
-  const avatar = p => '<span class="rmAvatar" style="--ink:'+["#5832a1","#08786d","#a34363","#205ba3","#985005"][p.color || 0]+'">'+esc(p.symbol || p.name.slice(0,1).toUpperCase())+'</span>';
   const row = (main, sub, actions, prefix="") => '<div class="rmRow">'+prefix+'<div><strong>'+esc(main)+'</strong><small>'+esc(sub)+'</small></div>'+actions+'</div>';
   const hint = text => '<p class="rmHint">'+esc(text)+'</p>';
-  const choices = ids => '<div class="rmPick">'+current().map(p => '<label><input type="checkbox" name="classMember" value="'+p.id+'" '+(ids.includes(p.id)?"checked":"")+'>'+avatar(p)+esc(p.name)+'</label>').join("")+'</div>';
-  const checked = () => Array.from(dialog.querySelectorAll('[name=classMember]:checked'), e => e.value);
-  const modal = (title, body, tab=view) => {
-    const tabs = [["home","Lessons","FolderOpen"],["people","Students","Smile"],["groups","Groups","Layers"],["reports","Progress","ArrowUp"],["backup","Backup","Download"]];
-    dialog.innerHTML = '<div id="room"><div class="rmSide"><h2>My classroom</h2>'+
-      tabs.map(([k,label,ico])=>button(k,label,k===tab?"active":"",icons[ico]?ico:"Grid2X2")).join("")+
-      '<small>Teacher records<br>On this Mac only</small></div><div class="rmBody"><div class="rmTop"><h2>'+esc(title)+'</h2>'+
-      btn("dismiss","X","","","Close classroom")+'</div><div class="rmScroll">'+body+'</div><div id="roomStatus" role="status"></div></div></div>';
+  const modal = (title,body) => {
+    dialog.innerHTML='<div id="room"><div class="rmTop"><h2>'+esc(title)+'</h2>'+
+      btn("dismiss","X","","","Close lessons")+'</div><div class="rmScroll">'+body+
+      '</div><div id="roomStatus" role="status"></div></div>';
     dialog.scrollTop = 0;
     if (!dialog.open) dialog.showModal();
     $("#room .rmScroll").scrollTop=0;
@@ -13277,124 +13397,131 @@ const teacherRoom = (() => {
     if (dialog.open && status) status.textContent = message;
     else toast(message);
   }
-  function attempts(task) { return task.people.length>1 ? "Shared · "+names(task.people) : names(task.people) || "Unassigned"; }
   async function sessions(tasks) {
-    return Promise.all(tasks.map(async t => ({t, s:await read("s/"+t.id)})));
-  }
-  function score(s) {
-    const events = s?.events || [], first = new Map();
-    for (const e of events) if (!first.has(e.item)) first.set(e.item, e);
-    const correct = [...first.values()].filter(e=>e.ok).length;
-    return { total:first.size, correct, tries:events.length, retries:events.length-first.size };
-  }
-  function scoreText(s) {
-    const r = score(s);
-    return r.total ? r.correct+"/"+r.total+" right on first try · "+r.retries+" retries" : "No scored responses";
+    if(!tasks.length)return [];
+    const db=await getDB();
+    const summaries=await new Promise((resolve,reject)=>{
+      const req=db.transaction("records").objectStore("records").getAll(IDBKeyRange.bound("summary/","summary0",false,true));
+      req.onerror=()=>reject(req.error);
+      req.onsuccess=()=>resolve(new Map(req.result.map(s=>[s.id,s])));
+    });
+    return tasks.map(t=>({t,s:summaries.get(t.id)}));
   }
   function taskRow({t,s}) {
-    const state = s?.done ? "Finished" : s ? "Continue · page "+(s.index+1) : "Assigned";
-    return row(t.name, attempts(t)+" · "+state+" · "+date(s?.at || t.at),
-      (!s?.done ? button("run/"+t.id,s?"Resume":"Start","primary","Play"):"")+button("detail/"+t.id,"Details"));
+    const state = s?.done ? "Finished" : s ? "Continue · page "+(s.index+1) : "Ready";
+    return row(t.name, state+" · "+date(s?.at || t.at),
+      (!s?.done ? button((s&&simpleStudio?"resume/":"run/")+t.id,s?"Resume":"Start","primary","Play"):"")+button("detail/"+t.id,"Details"));
   }
   async function home() {
-    view="home"; folder="";
-    const all = await sessions(roster.tasks);
+    const all = await sessions(catalog.tasks);
     all.sort((a,b)=>(b.s?.at||b.t.at)-(a.s?.at||a.t.at));
     const open = all.filter(r=>!r.s?.done), past=all.filter(r=>r.s?.done);
     modal("Lessons",'<div class="rmHero"><div><small>Current design</small><h3>'+esc(project.name)+'</h3><p>Save a separate board and come back to it later.</p></div>'+
-      button("track","Start & save","primary","Play")+button("assign","Assign","outline","Plus")+'</div>'+
-      hint("Present still starts fresh. Saved boards keep their own copy of the design. Stop mirroring before opening student records.")+
-      '<h3>In progress & assigned</h3>'+(open.map(taskRow).join("") || hint("No open lessons. Start a saved board or assign a lesson."))+
+      button("track","Start & save","primary","Play")+'</div>'+
+      hint("Saved boards stay in this browser profile. Present starts fresh. Your original design stays unchanged.")+
+      '<h3>In progress</h3>'+(open.map(taskRow).join("") || hint("No lessons in progress."))+
       (past.length?'<h3>Finished lessons</h3>'+past.map(taskRow).join(""):""));
   }
-  function people(groups=false) {
-    view=groups?"groups":"people"; folder="";
-    const noun=groups?"group":"student";
-    modal(groups?"Groups":"Student folders",'<div class="spread">'+button(groups?"group":"student","Add "+noun,"primary","Plus")+
-      (groups?"":button("bulk","Add a list","outline"))+'</div>'+
-      hint(groups?"Changing a group does not change its previous assignments.":"Use first names or classroom aliases. Folders keep attempts and observations together.")+
-      (groups ? roster.groups.map(g=>row(g.name,names(g.people),button("group/"+g.id,"Edit")+button("assignGroup/"+g.id,"Assign"))).join("") :
-      roster.people.map(p=>row(p.name,(p.archived?"Archived · ":"")+roster.tasks.filter(t=>t.people.includes(p.id)).length+" lessons",
-      button("student/"+p.id,"Edit")+button("folder/"+p.id,"Open"),avatar(p))).join("")));
+
+  // One-way compatibility for unassigned boards only. Never update or delete
+  // the previous database. Commit imports and the marker atomically.
+  async function importBoards() {
+    if(catalog.imported || !indexedDB.databases) return;
+    const name="MagicClassKit.Teacher";
+    if(!(await indexedDB.databases()).some(d=>d.name===name)) return;
+    const db=await new Promise((resolve,reject)=>{
+      const req=indexedDB.open(name);
+      req.onupgradeneeded=()=>req.transaction.abort();
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+    });
+    const get=key=>new Promise((resolve,reject)=>{
+      const req=db.transaction("records","readonly").objectStore("records").get(key);
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+    });
+    try {
+      const previous=await get("roster"), additions=new Map(), boards=[];
+      for(const t of previous?.tasks||[]) {
+        if(!Array.isArray(t.people)||t.people.length!==0) continue;
+        const s=await get("s/"+t.id);
+        if(!s) continue;
+        const key="p/"+t.pack;
+        if(!additions.has(key)) {
+          const pack=await get(key);
+          if(!pack) throw Error("Cannot read an earlier lesson.");
+          additions.set(key,pack);
+        }
+        const {index,live,clock,pages,flags,at,rev,done}=s;
+        additions.set("s/"+t.id,{index,live,clock,pages,flags,at,rev,done});
+        boards.push({id:t.id,pack:t.pack,name:t.name,at:t.at});
+      }
+      await change(c=>{c.tasks.push(...boards);c.imported=true;},[...additions]);
+    } finally {db.close();}
   }
-  function editPerson(id) {
-    const p=person(id);
-    modal(p?"Edit student":"Add student",input("Name","Name or alias",p?.name,60)+
-      '<label>Folder symbol<select id="rmSymbol">'+list(["","★","♥","☀","✿","◆","☁","♫"].map(k=>[k,k||"Initial"]),p?.symbol)+'</select></label>'+
-      '<label>Folder color<select id="rmColor">'+list(["Plum","Teal","Berry","Blue","Amber"].map((n,i)=>[String(i),n]),String(p?.color??roster.people.length%5))+'</select></label>'+
-      button("savePerson/"+(id||""),"Save student","primary")+(p?button("archive/"+id,p.archived?"Restore":"Archive"):""),"people");
-    $("#rmName").focus();
+  async function create(p) {
+    const t={id:uid(),pack:uid(),at:Date.now(),name:p.name};
+    await change(c=>c.tasks.push(t),[["p/"+t.pack,portable(p)]]);
+    return t;
   }
-  function assign(ids=[]) {
-    const projects=library.projects.filter(p=>!library.desks[p.id]?.trashed);
-    modal("Assign a lesson",'<label>Lesson<select id="rmProject">'+list(projects.map(byId),project.id)+'</select></label>'+
-      input("Skill","Skill or learning goal (optional)")+
-      '<label>Who will work on it?<select id="rmGroup">'+list([["","Choose students"],["all","Whole class"],...roster.groups.map(byId)])+'</select></label>'+
-      choices(ids)+(current().length?"":hint("Add students before assigning a lesson.")+button("student","Add student"))+
-      '<label>How will they work?<select id="rmMode"><option value="each">Individual · a separate board for each child</option><option value="shared">Shared · one board for the group</option></select></label>'+
-      hint("Shared scores stay with the group. Record individual observations separately.")+
-      button("create","Assign lesson","primary","Check"),"home");
-    $("#rmGroup").onchange=e=>{
-      const ids=roster.groups.find(g=>g.id===e.target.value)?.people || [];
-      dialog.querySelectorAll("[name=classMember]").forEach(c=>c.checked=e.target.value==="all"||ids.includes(c.value));
-    };
+  function sample(container,pack,s,i,w) {
+    const p=s.live.pages[i];
+    for(const [j,o] of p.items.entries())flags().forEach((f,k)=>{if(s.flags[i][j][k]) f.add(o);});
+    previewPack=pack;
+    try{
+      const visible={...p,items:p.items.filter(a=>!a.hidden&&!a.zone).map(a=>{
+        if(changedPictures.has(a)) return {...a,asset:a.afterAsset};
+        if(a.step&&a.sequence?.[a.step-1])return {...a,asset:a.sequence[a.step-1]};
+        if(a.school==="memory"&&!a.up&&!a.matched)return {...a,text:"?",cardPicture:false};
+        return a;
+      })};
+      container.innerHTML=thumb(visible,w);
+      const root=container.querySelector("article"), canvas=document.createElement("canvas");
+      canvas.width=W(p); canvas.height=H(p);root.append(canvas);
+      const covers=document.createElement("div");root.append(covers);
+      drawMarks(canvas,covers,new Map(s.pages).get(i)||[],p);
+      covers.querySelectorAll("button").forEach(el=>el.remove());
+    }finally{previewPack=null;}
+
   }
-  async function create(p, members, skill) {
-    const pack=uid(), at=Date.now();
-    const tasks=members.map(people=>({id:uid(),pack,people,at,name:p.name,skill}));
-    await change(r=>r.tasks.push(...tasks),[["p/"+pack,portable(p)]]);
-    return tasks[0];
+  async function latest(slot){
+    if(!enabled())return;
+    try {
+      const c=await read("catalog");
+      if(!c)return;
+      const [entry]= (await sessions(c.tasks)).filter(x=>x.s&&!x.s.done).sort((a,b)=>b.s.at-a.s.at);
+      if(!entry || !slot.isConnected)return;
+      const {t}=entry, [s,pack]=await Promise.all([read("s/"+t.id),read("p/"+t.pack)]);
+      if(!slot.isConnected||!pack||!s||s.done)return;
+      slot.innerHTML='<div class="continueCard"><div class="lessonPreview"></div><div><b>Continue teaching</b><h2>'+esc(t.name)+'</h2>'+
+        '<progress value="'+(s.index+1)+'" max="'+s.live.pages.length+'"></progress><p>Page '+(s.index+1)+' of '+s.live.pages.length+' · '+esc(date(s.at))+'</p></div>'+
+        button("resume/"+t.id,"Resume","primary","Play")+'</div>';
+      sample(slot.querySelector(".lessonPreview"),pack,s,s.index,Math.min(300,innerWidth*.22));
+    }catch{if(slot.isConnected)slot.textContent="Open Saved lessons to review your boards.";}
+  }
+  async function resume(id){
+    const t=taskOf(id),s=await read("s/"+id),pack=await read("p/"+t.pack);
+    if(!dialog.open)return;
+    if(!s||s.done||!pack)return home();
+    const original=library.projects.find(p=>p.id===pack.project.id&&!library.desks[p.id]?.trashed);
+    modal(t.name,hint("Page "+(s.index+1)+" of "+s.live.pages.length+" · "+date(s.at))+
+      '<div class="lessonPreview"></div><div class="rmActions">'+
+      (original?btn("open:"+original.id,"Pencil","Edit original"):"")+
+      button("detail/"+id,"More options")+button("again/"+id,"Start fresh","outline","RotateCcw")+
+      button("run/"+id,"Resume","primary","Play")+'</div>'+hint("Starting fresh keeps this board in your history."));
+    sample($("#room .lessonPreview"),pack,s,s.index,Math.min(645,innerWidth*.75,innerHeight*.79));
   }
   async function detail(id) {
     const t=taskOf(id), s=await read("s/"+id);
     const actions=(s?.done?"":button("run/"+id,s?"Resume":"Start","primary","Play"))+
-      (s?button("again/"+id,"New attempt"):"")+(s&&!s.done?button("complete/"+id,"Mark finished"):"");
-    const reset=s?'<details><summary>Start a new day</summary>'+hint("Check pages to keep. All other pages reset. The old board and scores stay in history.")+
+      (s?button("again/"+id,"Start fresh"):"")+(s&&!s.done?button("complete/"+id,"Mark finished"):"");
+    const reset=s?'<details><summary>Start a new day</summary>'+hint("Check pages to keep. All other pages reset. The old board stays in history.")+
       s.live.pages.map((p,i)=>'<label class="rmKeep"><input type="checkbox" name="keepPage" value="'+i+'">'+esc((i+1)+" · "+(p.pageName||"Page "+(i+1)))+'</label>').join("")+
       button("day/"+id,"Start new day","primary")+'</details>':"";
-    modal(t.name,hint(attempts(t)+(t.skill?" · "+t.skill:""))+'<div class="rmActions">'+actions+'</div>'+reset+
-      (s?'<h3>'+esc(scoreText(s))+'</h3>'+hint("First tries count only items attempted. Resets and retries stay in this attempt.")+
-      (s.events.length?'<details><summary>Response history</summary>'+s.events.map(e=>row(e.label,(e.ok?"Correct":"Try again")+" · Page "+(e.page+1)+" · "+date(e.at),"")).join("")+'</details>':"")+
-      button("review/"+id,"Review saved work","outline","Eye"):"")+
-      (t.people.length?'<h3>Individual observations</h3>'+t.people.map(k=>row(person(k).name,"",button("observe/"+k+"/"+id,"Add note")+button("folder/"+k,"Folder"))).join(""):"")+
-      '<hr>'+button("delete/"+id,"Delete this assignment","danger"));
-  }
-  function observe(id,task,note) {
-    modal("Observation · "+person(id).name,input("Skill","Skill",taskOf(task)?.skill)+
-      '<label>Level of support<select id="rmLevel">'+list(levels.map(k=>[k,k]))+'</select></label>'+
-      '<label>What did you notice?<textarea id="rmNote" rows="4" maxlength="1800"></textarea></label>'+
-      button((note?"updateNote/"+note.id:"saveNote/"+id+"/"+(task||"")),"Save observation","primary","Check")+
-      (note?button("removeNote/"+note.id,"Delete observation","danger"):""),"people");
-    if(note){
-      $("#rmSkill").value=note.skill;
-      $("#rmLevel").value=note.level;
-      $("#rmNote").value=note.note;
-    }
-  }
-  async function report(id,skill="") {
-    folder=id||""; filter=skill; view=folder?"people":"reports";
-    const tasks=roster.tasks.filter(t=>!folder||t.people.includes(folder));
-    const notes=roster.notes.filter(n=>!folder||n.person===folder);
-    const goals=[...new Set([...tasks,...notes].map(t=>t.skill).filter(Boolean))];
-    const all=await sessions(tasks.filter(t=>!skill||t.skill===skill));
-    all.sort((a,b)=>(b.s?.at||b.t.at)-(a.s?.at||a.t.at));
-    const observations=notes.filter(n=>!skill||n.skill===skill).reverse();
-    const individual=all.filter(({t,s})=>s&&t.people.length===1);
-    const graph=individual.filter(({s})=>score(s).total).map(({t,s})=>{
-      const r=score(s);
-      return '<div class="rmGraph"><strong>'+esc(folder?t.name:names(t.people)+" · "+t.name)+'</strong><meter min="0" max="'+r.total+'" value="'+r.correct+'"></meter><span>'+r.correct+" / "+r.total+'</span><small>'+esc(date(s.at))+' · '+esc(t.skill)+'</small></div>';
-    }).join("");
-    const summary = '<div id="roomPrint"><h2>'+esc(folder?person(folder).name:"Class progress")+'</h2>'+
-      hint((skill||"All skills")+" · "+individual.length+" individual attempts · "+observations.length+" observations")+
-      '<h3>First try · individual responses only</h3>'+(graph||hint("Scored picture questions and targeted drops will appear here."))+
-      '<h3>Observations</h3>'+observations.map(n=>row((folder?"":person(n.person).name+" · ")+n.skill+" · "+n.level,
-        date(n.at)+(taskOf(n.task)?" · "+taskOf(n.task).name:"")+"\n"+n.note,button("editNote/"+n.id,"Edit"))).join("")+'</div>';
-    modal(folder?"Student folder":"Progress",'<div class="rmActions"><select id="rmFilter" aria-label="Filter by skill">'+
-      list([["","All skills"],...goals.map(g=>[g,g])],skill)+'</select>'+
-      (folder?button("observe/"+folder,"Add note","primary","Plus")+button("assignOne/"+folder,"Assign"):"")+
-      button("print","Print report")+'</div>'+summary+
-      '<h3>Lessons</h3>'+hint("Shared work is listed as an assignment, never as an individual score.")+all.map(taskRow).join(""));
-    $("#rmFilter").onchange=e=>dispatch("filter",e.target.value);
+    modal(t.name,button("home","All lessons")+"<div class='rmActions'>"+actions+"</div>"+reset+
+      (s?button("review/"+id,"Review saved work","outline","Eye"):"")+
+      input("Name","Saved board name",t.name)+button("rename/"+id,"Rename")+
+      "<hr>"+button("delete/"+id,"Delete saved board","danger"));
   }
   const flags = () => [openedLocks, changedPictures, revealedAfterChange];
   function snapshotBoard() {
@@ -13435,7 +13562,7 @@ const teacherRoom = (() => {
       return mark();
     }
     a.dirty=false;
-    const state={...snapshotBoard(),at:Date.now(),rev:a.rev,done,events:copy(a.events)};
+    const state={...snapshotBoard(),at:Date.now(),rev:a.rev,done};
     a.pending=write("s/"+a.task.id,state);
     try {
       await a.pending;
@@ -13448,25 +13575,14 @@ const teacherRoom = (() => {
       throw err;
     } finally { a.pending=null; }
   }
-  function record(o, ok, item=o.id) {
-    if (!active || active.closing) return;
-    active.events.push({item:idx+"/"+item, page:idx, at:Date.now(), label:describe(o), ok:!!ok});
-    mark();
-  }
-  function quiz(o) {
-    if (!active) return;
-    // Track only explicit quiz answers. Arbitrary clicks are unscored.
-    const right=page().items.find(a=>a.quizAnswer && a.rules?.some(r=>r.state==="Disabled"));
-    if (o.quizAnswer && right) record(o, o===right, "question");
-  }
   function bind(task, pack, saved) {
-    active={task,pack,rev:saved?.rev||0,events:saved?.events||[],
+    active={task,pack,rev:saved?.rev||0,
       previous:{idx,sel,extra,fromProjects}};
     active.ticker=setInterval(()=>{if(lesson?.clock.end) mark();},4000);
   }
   async function run(id) {
     const t=taskOf(id), pack=await read("p/"+t.pack), s=await read("s/"+id);
-    if(!pack||s?.done) throw Error("Reopen Classroom to load the latest record.");
+    if(!pack||s?.done) throw Error("Reopen Lessons to load the latest record.");
     if(!dialog.open||!$("#room"))return;
     for(const [key,m] of Object.entries(pack.media)) if(m.kind==="font"&&!library.media[key])
       loadFace(key,m).catch(()=>toast("Could not load a stored font."));
@@ -13497,80 +13613,24 @@ const teacherRoom = (() => {
     active=null;
     ({idx,sel,extra,fromProjects}=a.previous);
     act("exit");
-    toast(done?"Lesson finished · review in Classroom":"Progress saved · resume in Classroom");
+    toast(done?"Lesson finished · review in Lessons":"Progress saved · resume in Lessons");
   }
   async function saveOrdinary() {
     if(!playing||previewOrigin||active||sharedActivity) return;
     const design=copy(portable(project)), original=live;
-    roster=await read("roster")||empty();
+    catalog=await read("catalog")||empty();
     if(!playing||live!==original) return;
-    const t=await create(project,[[]],"");
+    const t=await create(project);
     if(!playing||live!==original) return;
     bind(t,design);
     active.previous.idx=idx;
     render();mountLesson();
     await finish(false);
   }
-  function backupScreen() {
-    view="backup";
-    modal("Private classroom backup",hint("Records are in this Chrome profile on this Mac. Clearing site data can erase them. Regular lesson exports and Mac project backups exclude this folder.")+
-      hint("Choose a password of at least 12 characters. Keep it somewhere safe. A forgotten backup password cannot be recovered.")+
-      '<label>Backup password<input id="rmPass" type="password" autocomplete="new-password"></label>'+
-      button("download","Download protected backup","primary","Download")+
-      '<hr><h3>Restore a backup</h3>'+hint("Restore your own trusted backup into an empty classroom. Enter its password above first. Existing records are never overwritten.")+
-      '<input id="rmFile" type="file" accept=".mckroom">'+button("recover","Restore classroom"));
-  }
-  async function backup(restore) {
-    const password=$("#rmPass").value;
-    if(password.length<12) throw Error("Enter at least 12 characters.");
-    if(restore && (roster.tasks.length||roster.people.length||roster.groups.length||roster.notes.length))
-      throw Error("Restore needs an empty classroom.");
-    const file=$("#rmFile").files[0];
-    if(restore&&!file) throw Error("Choose your .mckroom backup.");
-    const bytes=restore?new Uint8Array(await file.arrayBuffer()):crypto.getRandomValues(new Uint8Array(28));
-    const encoder=new TextEncoder(), salt=bytes.slice(0,16), iv=bytes.slice(16,28);
-    const material=await crypto.subtle.importKey("raw",encoder.encode(password),"PBKDF2",false,["deriveKey"]);
-    const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:600000,hash:"SHA-256"},material,
-      {name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
-    if(restore) {
-      let result;
-      try {
-        const raw=await crypto.subtle.decrypt({name:"AES-GCM",iv},key,bytes.slice(28));
-        result=JSON.parse(new TextDecoder().decode(raw));
-      } catch { throw Error("Check the password and backup file."); }
-      if(result.format!=="classroom-1") throw Error("This is not a classroom backup.");
-      const data=new Map(result.data), next=data.get("roster");
-      data.delete("roster");
-      for(const arr of [next.groups,next.people,next.tasks,next.notes])
-        if(!Array.isArray(arr)||arr.some(v=>!safeId(v.id))) throw Error("Invalid classroom data.");
-      for(const t of next.tasks) {
-        const pack=data.get("p/"+t.pack), s=data.get("s/"+t.id);
-        if(!pack||!safeId(t.pack)||!t.people.every(id=>next.people.some(p=>p.id===id))) throw Error("Incomplete lesson.");
-        for(const design of [pack.project,...(s?[s.live]:[])]) validateProject(copy(design),new Map(),new Map());
-      }
-      next.rev=roster.rev;
-      await write("roster",next,[...data]);
-      roster=next;
-      return home();
-    }
-    const db=await getDB();
-    const data=await new Promise((resolve,reject)=>{
-      const tx=db.transaction("records"), store=tx.objectStore("records");
-      const keys=store.getAllKeys(), values=store.getAll();
-      tx.oncomplete=()=>resolve(keys.result.map((k,i)=>[k,values.result[i]]));
-      tx.onabort=()=>reject(tx.error);
-    });
-    if(!data.length) throw Error("Add a student or save a lesson first.");
-    const raw=encoder.encode(JSON.stringify({format:"classroom-1",data}));
-    const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,raw);
-    saveBlob(new Blob([bytes,encrypted]),"Classroom-"+new Date().toISOString().slice(0,10)+".mckroom");
-    $("#rmPass").value="";
-    warn("Backup prepared. Check Downloads before clearing any local data.");
-  }
-  async function dispatch(cmd, arg) {
+  async function dispatch(cmd) {
     if(busy||!enabled()) return;
     busy=true;
-    const [k,id,extraId]=cmd.split("/");
+    const [k,id]=cmd.split("/");
     try {
       if(k==="exit"||k==="finish") return await finish(k==="finish");
       if(k==="save") return await saveOrdinary();
@@ -13579,76 +13639,35 @@ const teacherRoom = (() => {
         if(old.pending) await old.pending.catch(()=>{});
         clearTimeout(old.delay);
         const task={...old.task,id:uid(),at:Date.now()};
-        roster=await read("roster");
-        if(!await read("p/"+task.pack)) throw Error("The original assignment was removed.");
+        catalog=await read("catalog");
+        if(!await read("p/"+task.pack)) throw Error("The original saved board was removed.");
         await change(r=>r.tasks.push(task));
         old.task=task; old.rev=0;
         return await finish(false);
       }
       if(playing) return;
-      if(k==="open") {
+      if(k==="open"||k==="resume") {
         finishSaving();
         if(diskQueued) saveToDisk(0);
-        roster=await read("roster")||empty();
+        catalog=await read("catalog")||empty();
+        let warning="";
+        try {await importBoards();} catch {warning="Earlier boards could not be copied. Originals are safe. Reopen Lessons to retry.";}
         askForStorage();
-        return await home();
+        if(k==="resume"&&taskOf(id))return await resume(id);
+        await home();
+        if(warning)warn(warning);
+        return;
       }
-      if(!roster||!dialog.open||!$("#room")) return;
-      const name=$("#rmName")&&value("Name");
-      if(["saveGroup","savePerson"].includes(k)&&!name) throw Error("Enter a name.");
+      if(!catalog||!dialog.open||!$("#room")) return;
       switch(k) {
-        case "home": return await home();
-        case "people": return people();
-        case "groups": return people(true);
-        case "student": return editPerson(id);
-        case "bulk":
-          return modal("Add students",'<label>One name or alias per line<textarea id="rmList" rows="9" maxlength="3500"></textarea></label>'+button("saveList","Create folders","primary"));
-        case "saveList": {
-          const lines=value("List").split(/\n/).map(x=>x.trim()).filter(Boolean);
-          if(!lines.length||lines.some(n=>n.length>60)) throw Error("Use one name per line, up to 60 characters.");
-          await change(r=>{
-            for(const n of lines) {
-              if(r.people.some(p=>p.name.toLowerCase()===n.toLowerCase())) throw Error("Use distinct aliases for students with the same name.");
-              r.people.push({id:uid(),name:n,color:r.people.length%5});
-            }
-          });
-          return people();
-        }
-        case "savePerson": {
-          const values={name,symbol:value("Symbol"),color:+value("Color")};
-          if(roster.people.some(p=>p.id!==id&&p.name.toLowerCase()===name.toLowerCase())) throw Error("That name is taken. Use a different alias.");
-          await change(r=>id?Object.assign(r.people.find(p=>p.id===id),values):r.people.push({id:uid(),...values}));
-          return people();
-        }
-        case "archive":
-          await change(r=>{r.people.find(p=>p.id===id).archived=!person(id).archived;});
-          return people();
-        case "group": {
-          const g=roster.groups.find(g=>g.id===id);
-          return modal(g?"Edit group":"New group",input("Name","Group name",g?.name)+choices(g?.people||[])+button("saveGroup/"+(id||""),"Save group","primary"));
-        }
-        case "saveGroup": {
-          const members=checked();
-          if(!members.length) throw Error("Select at least one student.");
-          await change(r=>{
-            const g={id:id||uid(),name,people:members};
-            if(id) r.groups[r.groups.findIndex(x=>x.id===id)]=g;
-            else r.groups.push(g);
-          });
-          return people(true);
-        }
-        case "assign": return assign();
-        case "assignGroup": return assign(roster.groups.find(g=>g.id===id).people);
-        case "assignOne": return assign([id]);
-        case "create": {
-          const ids=checked();
-          if(!ids.length) throw Error("Select one or more students.");
-          if(value("Mode")==="shared"&&ids.length<2) throw Error("Choose at least two students for a shared board, or select Individual.");
-          const p=library.projects.find(p=>p.id===value("Project"));
-          await create(p,value("Mode")==="each"?ids.map(id=>[id]):[ids],value("Skill"));
+        case "home":return await home();
+        case "rename": {
+          const name=$("#rmName").value.trim();
+          if(!name) throw Error("Enter a board name.");
+          await change(c=>c.tasks.find(t=>t.id===id).name=name);
           return await home();
         }
-        case "track": return await run((await create(project,[[]],"")).id);
+        case "track": return await run((await create(project)).id);
         case "run": return await run(id);
         case "detail": return await detail(id);
         case "review": {
@@ -13657,22 +13676,7 @@ const teacherRoom = (() => {
             list(s.live.pages.map((p,i)=>[i,(i+1)+" · "+(p.pageName||"Page "+(i+1))]))+'</select></div><div id="rmSample"></div>');
           const draw=()=>{
             const i=+$("#rmPage").value, p=s.live.pages[i], w=Math.min(600,$("#rmSample").clientWidth-8);
-            for(const [j,o] of p.items.entries())flags().forEach((f,k)=>{if(s.flags[i][j][k]) f.add(o);});
-            previewPack=pack;
-            try{
-              const visible={...p,items:p.items.filter(a=>!a.hidden&&!a.zone).map(a=>{
-                if(changedPictures.has(a)) return {...a,asset:a.afterAsset};
-                if(a.step&&a.sequence?.[a.step-1])return {...a,asset:a.sequence[a.step-1]};
-                if(a.school==="memory"&&!a.up&&!a.matched)return {...a,text:"?",cardPicture:false};
-                return a;
-              })};
-              $("#rmSample").innerHTML=thumb(visible,w);
-              const root=$("#rmSample article"), canvas=document.createElement("canvas");
-              canvas.width=W(p); canvas.height=H(p);root.append(canvas);
-              const covers=document.createElement("div");root.append(covers);
-              drawMarks(canvas,covers,new Map(s.pages).get(i)||[],p);
-              covers.querySelectorAll("button").forEach(el=>el.remove());
-            }finally{previewPack=null;}
+            sample($("#rmSample"),pack,s,i,w);
           };
           $("#rmPage").value=String(s.index);$("#rmPage").onchange=draw;draw();return;
         }
@@ -13682,7 +13686,7 @@ const teacherRoom = (() => {
           for(const [i,p] of pack.project.pages.entries()) if(!keep.has(i)){
             s.live.pages[i]=p;s.flags[i]=p.items.map(()=>[false,false,false]);
           }
-          Object.assign(s,{at:t.at,rev:1,events:[],pages:s.pages.filter(([i])=>keep.has(i)),index:0,done:false,
+          Object.assign(s,{at:t.at,rev:1,pages:s.pages.filter(([i])=>keep.has(i)),index:0,done:false,
             clock:{length:60000,remaining:60000}});
           await change(r=>r.tasks.push(t),[["s/"+t.id,s]]);
           return await run(t.id);
@@ -13698,47 +13702,14 @@ const teacherRoom = (() => {
           return await detail(id);
         }
         case "delete": {
-          if(!confirm("Delete this assignment and saved board? Observations and the original lesson will stay.")) return;
+          if(!confirm("Delete this saved board? Your original design will stay.")) return;
           const t=taskOf(id), remove=["s/"+id];
-          if(!roster.tasks.some(x=>x.id!==id&&x.pack===t.pack)) remove.push("p/"+t.pack);
+          if(!catalog.tasks.some(x=>x.id!==id&&x.pack===t.pack)) remove.push("p/"+t.pack);
           await change(r=>r.tasks=r.tasks.filter(x=>x.id!==id),[],remove);
           return await home();
         }
-        case "reports": return await report();
-        case "folder": return await report(id);
-        case "filter": return await report(folder,arg);
-        case "observe": return observe(id,extraId);
-        case "editNote": case "updateNote": case "removeNote": {
-          const n=roster.notes.find(n=>n.id===id);
-          if(k==="editNote")return observe(n.person,n.task,n);
-          if(k==="removeNote"){
-            if(!confirm("Delete this observation permanently?"))return;
-            await change(r=>r.notes=r.notes.filter(item=>item.id!==id));
-          }else{
-            const fields={skill:value("Skill"),level:value("Level"),note:value("Note")};
-            if(!fields.skill)throw Error("Add the skill to track.");
-            await change(r=>Object.assign(r.notes.find(item=>item.id===id),fields));
-          }
-          return await report(n.person);
-        }
-        case "saveNote": {
-          const n={id:uid(),person:id,task:extraId,at:Date.now(),skill:value("Skill"),level:value("Level"),note:value("Note")};
-          if(!n.skill) throw Error("Add the skill to track.");
-          await change(r=>r.notes.push(n));
-          return await report(id);
-        }
-        case "print": {
-          const sheet=$("#roomPrint").cloneNode(true);
-          sheet.id="teacherPrint";
-          sheet.querySelectorAll("button").forEach(el=>el.remove());
-          document.body.append(sheet);
-          try {window.print();} finally {sheet.remove();}
-          break;
-        }
-        case "backup": return backupScreen();
-        case "download": case "recover": return await backup(k==="recover");
       }
-    } catch(e) {warn(e.message||"Could not open the local classroom.");}
+    } catch(e) {warn(e.message||"Could not open the saved lessons.");}
     finally {busy=false;}
   }
   function controls() {
@@ -13757,7 +13728,7 @@ const teacherRoom = (() => {
       e.preventDefault(); e.returnValue=true;
     }
   });
-  return {enabled,dispatch,controls,mark,record,quiz,
+  return {latest,enabled,dispatch,controls,mark,
     get active(){return active;}, get pack(){return active?.pack||previewPack;}};
 })();
 ;
@@ -13786,7 +13757,7 @@ function stepPicture(o) {
   if (!o?.sequence?.length) return;
   o.step=((o.step||0)+1)%(o.sequence.length+1);
   redraw(o,{keepMotion:true});
-  teacherRoom.mark();
+  savedLessons.mark();
 }
 function limitMove(o,orig) {
   if(o.dragAxis==="x") o.y=orig.y;
@@ -13862,7 +13833,6 @@ function checkBoard() {
     const ok=eligible(a).some(t=>t.id===a.placed);
     if(ok) total++;
     if(!a.checked&&a.placed) {
-      teacherRoom.record(a,ok);
       if(ok) acceptPiece(a,find(a.placed));
       else { fireRules(a,"Missed drop");show(find(a.missReveal)); }
       a.checked=true;
@@ -13907,7 +13877,7 @@ function mixList(items) {
 function boardAction(k) {
   if(k==="check") return checkBoard();
   if(!["return","shuffle"].includes(k)) return;
-  const design=(teacherRoom.pack?.project||project).pages[idx];
+  const design=(lessonTools.trial||savedLessons.pack?.project||project).pages[idx];
   const source=design.items.filter(o=>o.drag);
   const slots=k==="shuffle"?mixList(source):source;
   page().items=page().items.filter(a=>!a.spawn);
@@ -14204,6 +14174,9 @@ const workshop=(()=>{
   function route(k) {
     try{
       if(["design","games","class"].includes(k)) return menu(k);
+      if(designs.some(d=>d[0]===k)) section="design";
+      else if(lessonTools.catalog("class").some(d=>d[0]===k)) section="class";
+      else if(lessonTools.catalog("games").some(d=>d[0]===k)) section="games";
       if(k==="ppt")return deckPanel(layout);
       if(k==="undoInk"){strokes.pop();return drawPad();}
       if(k==="apply")return section==="design"?apply():lessonTools.apply(tool);
@@ -14211,7 +14184,7 @@ const workshop=(()=>{
       tool=k;lessonTools.setup(k,layout);
     }catch(e){if($("#wkIssue"))$("#wkIssue").textContent=e.message;else toast(e.message);}
   }
-  return {route,gradient};
+  return {route,gradient,designs};
 })();
 ;
 // Teacher-authored activities use the editor's regular objects, so layouts,
@@ -14256,6 +14229,105 @@ const lessonTools=(()=>{
   const entry=k=>[...games,...classroom].find(a=>a[0]===k);
   const colors=["#e0d7ff","#c6f1e3","#ffdfb4","#cfe9ff","#ffd4de","#f5eca4"];
   const invalid=t=>{throw Error(t);};
+  // The builder keeps the original list editor alongside visual picture groups.
+  // Only the chosen mode is materialized into ordinary editable page objects.
+  let groups, trial=null;
+  function setupGroups(keys) {
+    groups=["Red","Green"].map(name=>({name,items:Array(3).fill(name+" apple")}));
+    const fields=$(".wkFields"), rows=$("#lsRows").closest("label");
+    const hint=fields.querySelector("p");
+    const box=document.createElement("div");
+    rows.before(box);
+    box.innerHTML='<div class="wkLine"><label>Sort by<select id="sortBy"><option>Pictures</option><option>Words</option></select></label><label id="sortStyleLabel">Layout<select id="sortStyle"><option>Baskets</option><option>Boxes</option></select></label></div><div id="groupList"></div><div id="sortPicker" hidden></div>';
+    const list=$("#groupList"), picker=$("#sortPicker"),mode=$("#sortBy");
+    const refresh=()=>fields.oninput();
+    function show(){
+      rows.hidden=hint.hidden=mode.value==="Pictures";
+      list.hidden=$("#sortStyleLabel").hidden=!rows.hidden;picker.hidden=true;
+      list.innerHTML=groups.map((g,i)=>'<div class="sortGroup"><div class="row"><input aria-label="Group '+(i+1)+'" maxlength="32" value="'+esc(g.name)+'">'+
+        (groups.length>2?'<button title="Remove group" data-remove="'+i+'">'+icon("Trash2")+'</button>':'')+'</div><div class="row">'+
+        g.items.map((k,j)=>'<button data-pick="'+i+','+j+'" title="Change '+esc(labelFor(k))+'">'+img(src(k))+'</button>').join("")+
+        (g.items.length<4?'<button data-pick="'+i+','+g.items.length+'" title="Add picture">'+icon("Plus")+'</button>':'')+'</div></div>').join("")+
+        (groups.length<3?'<button class="outline" data-group>Add group</button>':'');
+      list.querySelectorAll("input").forEach((el,i)=>el.oninput=()=>groups[i].name=el.value);
+    }
+    mode.onchange=()=>{show();refresh();};
+    list.onclick=e=>{
+      const b=e.target.closest("button");
+      if(!b)return;
+      if(b.hasAttribute("data-group"))groups.push({name:"Group 3",items:[]});
+      else if(b.hasAttribute("data-remove"))groups.splice(+b.dataset.remove,1);
+      else if(b.dataset.pick){
+        const [i,j]=b.dataset.pick.split(",").map(Number), items=groups[i].items;
+        picker.innerHTML='<div class="spread"><b>Choose a picture</b><button title="Close pictures">'+icon("X")+'</button></div><input type="search" aria-label="Find picture" placeholder="Search pictures"><div class="sortArt"></div>'+
+          (items[j]?'<button data-delete>Remove picture</button>':'');
+        const search=picker.querySelector("input"),grid=picker.querySelector(".sortArt");
+        const results=()=>{
+          const term=search.value.toLowerCase().trim();
+          const matches=keys.filter(k=>labelFor(k).toLowerCase().includes(term));
+          grid.innerHTML=matches.slice(0,80).map(k=>'<button title="'+esc(labelFor(k))+'" data-picture="'+esc(k)+'">'+img(src(k))+'</button>').join("")||
+            "<small>No matches</small>";
+          if(matches.length>80)grid.insertAdjacentHTML("beforeend","<small>Search to narrow the results</small>");
+        };
+        search.oninput=e=>{e.stopPropagation();results();};
+        picker.onclick=ev=>{
+          const choice=ev.target.closest("button");
+          if(!choice)return;
+          if(choice.dataset.picture)items[j]=choice.dataset.picture;
+          else if(choice.hasAttribute("data-delete"))items.splice(j,1);
+          else{picker.hidden=true;return;}
+          show();refresh();
+        };
+        picker.hidden=false;results();search.focus();picker.scrollIntoView({block:"nearest"});
+        return;
+      }
+      show();refresh();
+    };
+    $("#lsTitle").value="Sort the apples";
+    $("#lsBg").value="#e6f7ff";$("#lsAccent").value="#26496a";
+    show();
+  }
+  function pictureSort(put,card,slots,drop,controls){
+    const deck=[], baskets=$("#sortStyle").value==="Baskets";
+    if(baskets)put(gameText("Drag each picture to its basket.",120,70,720,36,25,{color:"#524777"}));
+    groups.forEach((g,i)=>{
+      const title=g.name.trim();
+      if(!title||!g.items.length)invalid("Give each group a name and at least one picture.");
+      const w=880/groups.length-14,x=40+890/groups.length*i;
+      let target;
+      const props={capacity:4,arrange:true,alt:title};
+      if(baskets){
+        const mid=x+w/2;
+        target=put(gamePicture("Basket",mid-111,203,222,222,{...props,name:title+" basket"}));
+        card(title,mid-95,400,190,49,i);
+      }else{
+        card(title,x,82,w,48,i);
+        target=card("",x,135,w,155,i,props);
+      }
+      for(const key of g.items)deck.push({key,target});
+    });
+    const pieces=mixList(deck);
+    slots(pieces.length,(i,x,y,w,h)=>{
+      const {key,target}=pieces[i],size=Math.min(w,h,76);
+      put(gamePicture(key,x+(w-size)/2,y+(h-size)/2,size,size,drop(target)));
+    },baskets?pieces.length:Math.min(6,pieces.length),baskets?111:304,baskets?95:154);
+    controls();
+  }
+  function tryDraft(){
+    if(!draft?.length || trial || playing)return;
+    trial={pages:draft,idx,sel,extra,form:$("#workshop")};
+    dialog.close();trial.form.remove();
+    startLesson();
+    live={...project,pages:copy(trial.pages)};
+    idx=0;sel=null;extra=[];playing=true;playPage();
+  }
+  function endTrial(){
+    const t=trial; trial=null;
+    ({idx,sel,extra}=t);
+    live=null;playing=false;
+    if(document.fullscreenElement)document.exitFullscreen();
+    render();dialog.replaceChildren(t.form);dialog.showModal();
+  }
   let draft;
   function setup(k,layout){
     const [,name,,title,sample,hint]=entry(k);
@@ -14266,16 +14338,17 @@ const lessonTools=(()=>{
       (sample?'<label>Content<textarea id="lsRows" maxlength="2500" rows="6">'+esc(sample)+'</textarea></label>':"")+
       (image?'<label>Picture<select id="lsPicture">'+iconOptions.map(key=>'<option value="'+esc(key)+'">'+esc(labelFor(key))+'</option>').join("")+'</select></label>':"")+
       (k==="countdown"?'<label>Event date<input id="lsDate" type="date" value="'+date.toLocaleDateString("sv-SE")+'"></label>':"")+
-      info(hint)+(k==="attendance"||k==="pick"?info("Text here is part of the exported lesson. Keep student records in Classroom."):"")+
+      info(hint)+(k==="attendance"||k==="pick"?info("Text here is part of the exported lesson. Use only labels you want to show on screen."):"")+
       '<div class="wkLine"><label>Background<input id="lsBg" type="color" value="#f7f4ff"></label><label>Accent<input id="lsAccent" type="color" value="#5434a3"></label></div>'+
       (["order","sort","spell","pattern","letters","phonics","puzzle"].includes(k)?'<label class="wkCheck"><input id="lsCheck" type="checkbox"> Wait for Check answers</label>':"")+
       '</div><div class="wkPreview"></div></div>';
     layout(name,body,"Add to lesson");
+    if(simpleStudio&&k==="sort")setupGroups(iconOptions);
     ($(".wkFields").oninput=()=>{
       draft=null;
       try{
         draft=build(k);
-        $(".wkPreview").innerHTML=thumb(draft[0],Math.min(383,innerWidth*.42))+info(draft.length+" page"+(draft.length===1?"":"s")+" · Edit each piece after adding.");
+        $(".wkPreview").innerHTML=(simpleStudio?'<div class="spread"><b>Live preview</b>'+btn("tryDraft","Play","Try it","outline")+'</div>':"")+thumb(draft[0],Math.max(120,Math.min(simpleStudio?495:383,$(".wkPreview").clientWidth-24)))+info(draft.length+" page"+(draft.length===1?"":"s")+" · Edit each piece after adding.");
         $("#wkIssue").textContent="";
       }catch(e){$(".wkPreview").innerHTML="";$("#wkIssue").textContent=e.message;}
     })();
@@ -14283,7 +14356,7 @@ const lessonTools=(()=>{
   function info(t){return "<p>"+esc(t)+"</p>";}
   function build(k){
     const title=$("#lsTitle").value.trim()||entry(k)[3], accent=$("#lsAccent").value;
-    const rows=($("#lsRows")?.value||"").split("\n").map(t=>t.trim()).filter(Boolean);
+    const rows=($("#sortBy")?.value==="Pictures"?"pictures":$("#lsRows")?.value||"").split("\n").map(t=>t.trim()).filter(Boolean);
     const check=!!$("#lsCheck")?.checked;
     const pages=[];
     let p;
@@ -14347,6 +14420,8 @@ const lessonTools=(()=>{
     start();
     if(k==="order"||k==="pattern"){
       range(k==="order"?2:3,6);ordered(rows);
+    }else if(k==="sort" && $("#sortBy")?.value==="Pictures"){
+      pictureSort(put,card,slots,drop,controls);
     }else if(k==="sort"){
       range(2,3);
       const deck=[];
@@ -14535,7 +14610,6 @@ const lessonTools=(()=>{
         o.up=true;redraw(o);
         if(open.length){
           const first=open[0],ok=first.pair===o.pair;
-          teacherRoom.record(first,ok,"pair-"+first.pair);
           if(ok) {
             first.matched=o.matched=true;redraw(first);redraw(o);ding();
             if(cards.every(a=>a.matched))celebrate();
@@ -14551,7 +14625,7 @@ const lessonTools=(()=>{
     for(const o of page().items) if(["time","date","month","countdown","day"].includes(o.school))redraw(o);
   }
   setInterval(tick,30000);
-  return {catalog,setup,apply,art,tap};
+  return {catalog,setup,apply,art,tap,tryDraft,endTrial,get trial(){return trial;}};
 })();
 ;
 // Local-only reader for common PowerPoint and Canva PPTX exports. No macro,
@@ -15184,6 +15258,70 @@ function makeQuizPage(d,title,ids,i) {
   return p;
 }
 ;
+// The Mac launcher uses the streamlined workspace. Keep the layout preference
+// in this browser, separate from projects, exports and undo history.
+let simpleStudio = ["127.0.0.1","localhost"].includes(location.hostname);
+try {
+  const pref=localStorage.getItem("mck.layout");
+  if(pref) simpleStudio=pref==="studio";
+} catch {}
+const studioRail=[
+  ["Projects","FolderOpen","Projects"],["designShelf","WandSparkles","Design"],
+  ["Elements","Shapes","Elements"],["Text","Type","Text"],
+  ["mediaShelf","Images","Media"],["Activities","MousePointerClick","Activities"],
+  ["classShelf","Sun","Class tools"]
+];
+const mediaShelves=[["Images","Images","Image library"],["Uploads","Upload","Uploads"],["Media","Music","Audio & fonts"],["YouTube","MonitorPlay","YouTube"],["Embed","CodeXml","Embed"]];
+const hasMediaShelf=()=>mediaShelves.some(([k])=>k===left);
+function studioNav(){
+  const key=hasMediaShelf()?"mediaShelf":["Graphics","Frames"].includes(left)?"Elements":left;
+  return studioRail.map(([id,i,label])=>btn(id,i,label,key===id?"active":"")).join("");
+}
+const studioLinks=entries=>'<div class="studioLinks">'+entries.map(([k,i,t])=>btn(k,i,t)).join("")+'</div>';
+function studioShelf(){
+  if(left==="designShelf")return panel("Design",
+    studioLinks([["scenes","Images","Backgrounds"],["settings","Settings2","Page settings"],["make:palette","Palette","Theme & colors"],["make:gradient","Sun","Gradient fill"]])+
+    '<h3>Artwork & layout</h3>'+studioLinks([["make:ink","Pencil","Draw artwork"],["make:shapes","Shapes","Combine shapes"],["make:vector","Paintbrush","SVG colors"],["make:grid","Grid2X2","Arrange in grid"],["make:master","Layers","Master elements"],["make:pages","Copy","Copy a page"]])+
+    btn("Create","WandSparkles","All design tools","outline"));
+  if(left==="mediaShelf")return panel("Media",studioLinks(mediaShelves));
+  if(left==="classShelf")return panel("Class tools",studioLinks(lessonTools.catalog("class").map(([k,n,i])=>["make:"+k,i,n])));
+}
+function studioBack(){
+  if(left==="Elements"){
+    const recent=library.recent.filter(k=>!library.trash[k]&&src(k)).slice(0,3);
+    return studioLinks([["Graphics","Palette","Graphics"],["Frames","Scaling","Frames"],["Images","Images","Pictures"],["make:ink","Pencil","Drawing"]])+
+      (recent.length?'<h3>Recently used</h3><div class="recentStudio">'+recent.map(k=>'<button data-act="asset:'+esc(k)+'" title="'+esc(labelFor(k))+'">'+img(src(k))+'</button>').join("")+'</div>':"");
+  }
+  if(["Frames","Graphics"].includes(left))return btn("Elements","ArrowLeft","All elements");
+  if(hasMediaShelf())return btn("mediaShelf","ArrowLeft","All media");
+  return "";
+}
+function studioActions(k,v){
+  if(k==="layoutSwitch"){
+    simpleStudio=!simpleStudio;
+    try {localStorage.setItem("mck.layout",simpleStudio?"studio":"expanded");} catch {}
+    left=simpleStudio?"":"Images"; right=simpleStudio?"":"Design";
+    showSide("right");dialog.close();render();return true;
+  }
+  if(!simpleStudio)return false;
+  if(["designShelf","mediaShelf","classShelf"].includes(k)){openShelf(k);return true;}
+  if(k==="moreStudio"){
+    dialog.innerHTML='<div class="stack"><div class="spread"><h2>More tools</h2>'+btn("dismiss","X","","","Close")+'</div>'+
+      [["findTools","Search","Find a tool"],["Create","WandSparkles","All design tools"],["Lessons","History","Saved lessons"],["sendLesson","Upload","Send lesson"],["make:ppt","FilePlus2","Import PowerPoint · beta"],["layoutSwitch","PanelLeft","Use expanded workspace"]]
+        .map(([key,i,n])=>btn("studioGo:"+key.replace(":","/"),i,n,"outline")).join("")+'</div>';
+    dialog.showModal();return true;
+  }
+  if(k==="studioGo"){dialog.close();act(v.replace("/",":"));return true;}
+  if(k==="deskMore"){
+    const p=library.projects.find(t=>t.id===v);
+    if(p)deskForm(p.name,btn("copyDesk:"+v,"Copy",library.desks[v].template?"Use template":"Duplicate","outline")+
+      btn("manageDesk:"+v,"Pencil","Rename, move or mark as template","outline")+
+      btn("versions:"+v,"History","Version history","outline")+btn("trashProject:"+v,"Trash2","Delete project","danger"));
+    return true;
+  }
+  return false;
+}
+;
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   head = $("header"),
@@ -15220,8 +15358,8 @@ let drawing = false,
   project,
   idx = 0,
   sel,
-  left = "Images",
-  right = "Interact",
+  left = simpleStudio?"":"Images",
+  right = simpleStudio?"":"Interact",
   previewOrigin = null,
   playing = false,
   live,
@@ -15396,9 +15534,9 @@ function openProject(p) {
   limit = 16;
   extra = [];
   magnification = 1;
-  left = "Images";
+  left = simpleStudio?"":"Images";
   search = "";
-  right = "Interact";
+  right = simpleStudio?"":"Interact";
   if (!library.projects.includes(p)) library.projects.push(p);
   project = p;
   library.desks[p.id] ??= {
@@ -15420,7 +15558,7 @@ function src(k) {
   if (Object.hasOwn(collectionArt, k)) return collectionArt[k];
   if (Object.hasOwn(clipart, k)) return clipUrl(k);
   if (Object.hasOwn(artwork, k)) return artwork[k];
-  const url = teacherRoom.pack?.assets[k]?.url || library.assets[k]?.url || "";
+  const url = savedLessons.pack?.assets[k]?.url || library.assets[k]?.url || "";
   return url.length < 20000 ? url : shortUrl(k, url);
 }
 // Large pictures are shown through a short address, so redrawing the editor
@@ -15515,7 +15653,7 @@ const thumb = (p, w) =>
   `<div class="frame" style="height:${Math.min(w * 0.7, (w * H(p)) / W(p))}px;width:${Math.min(w, (w * 0.7 * W(p)) / H(p))}px">${scene(p, Math.min(w / W(p), (w * 0.7) / H(p)), true)}</div>`;
 const tabs = {
   Projects: "FolderOpen",
-  ...(teacherRoom.enabled() ? { Classroom:"Home", Create:"WandSparkles" } : {}),
+  ...(savedLessons.enabled() ? { Lessons:"FolderOpen", Create:"WandSparkles" } : {}),
   Images: "Images",
   Elements: "Shapes",
   Graphics: "Palette",
@@ -15529,9 +15667,10 @@ const tabs = {
   Layers: "Layers",
 };
 function panel(title, content, side = "left") {
-  return `<aside class="stack ${side}"><div class="spread"><h2>${title}</h2>${btn("close" + side, "X", "", "", "Close panel")}</div>${content}</aside>`;
+  return `<aside class="stack ${side}"><div class="spread"><h2>${title}</h2>${btn("close" + side, "X", "", "", "Close panel")}</div>${simpleStudio&&side==="left"?studioBack():""}${content}</aside>`;
 }
 function sidebar() {
+  if(simpleStudio && ["designShelf","mediaShelf","classShelf"].includes(left))return studioShelf();
   if (left === "Graphics") return graphicsPanel();
   if (left === "Frames") return framesPanel();
   if (left === "Embed" || left === "YouTube") return linkPanel();
@@ -15607,6 +15746,8 @@ function inspector(o) {
     );
   let body = `<div class="row">${src(o.asset) ? img(src(o.asset)) : icon(o.mask ? "Scaling" : shapes[o.shape] || "Type")}<strong>${esc(o.layerName || o.name)}</strong></div><hr>`;
   if (right === "Interact") {
+    if(simpleStudio) body+=btn("previewMode","Play","Try it","primary");
+    const advancedStart=body.length;
     body += btn("linkMap", "MousePointerClick", "Page connections", "outline");
     if (o.widget === "unlock")
       return panel(
@@ -15615,10 +15756,12 @@ function inspector(o) {
     if (canChangePicture(o)) body += changePictureControls(o);
     if (o.zone !== "drop" && !o.scratch && !o.site) body += rulePanel(o);
     if (o.widget || o.zone || o.scratch) body += widgetControls(o);
-    if (!o.zone && !o.scratch) body += check("drag", "Draggable", o);
+    const advanced = simpleStudio && !o.widget && !o.zone && !o.scratch && !o.site ? body.slice(advancedStart) : "";
+    if(advanced)body=body.slice(0,advancedStart);
+    if (!o.zone && !o.scratch) body += check("drag", simpleStudio?"Drag this piece":"Draggable", o);
     if (o.drag) {
       body +=
-        "<h3>Drop target</h3>" +
+        (simpleStudio?"<h3>Drop it on</h3>":"<h3>Drop target</h3>") +
         targets("target", o, "Anywhere • free movement") +
         btn(
           "choose",
@@ -15642,6 +15785,7 @@ function inspector(o) {
           check("missShake", "Shake on miss", o) +
           targets("missReveal", o, "Reveal a hint…") + "</div></details>";
     }
+    if(advanced)body+='<details class="dropChoices"><summary>Rules, picture changes & connections</summary><div class="stack">'+advanced+'</div></details>';
     if (!o.scratch && o.zone !== "drop") {
       body +=
         "<hr><h3>When clicked</h3>" +
@@ -15803,6 +15947,7 @@ function render() {
   el?.focus({ preventScroll: true });
 }
 function draw() {
+  document.body.classList.toggle("studio",simpleStudio);
   clearSequencePreview();
   if (writing) finishWriting();
   if (!playing && !selected()) extra = [];
@@ -15823,7 +15968,7 @@ function draw() {
     $(".workspaceTools").inert = true;
     document
       .querySelectorAll(
-        "nav,aside,header > :not(#mode),section footer [data-act=addPage],section footer [data-act=pageOverview]",
+        "nav,aside,header > :not(#mode),section footer [data-act=Layers],section footer [data-act=addPage],section footer [data-act=pageOverview]",
       )
       .forEach((n) => (n.inert = true));
     $(".area .frame").innerHTML = scene(page());
@@ -15848,7 +15993,11 @@ function draw() {
     head.querySelectorAll("[inert]").forEach((n) => (n.inert = false));
   } else {
     head.innerHTML = `<strong class="center">${icon("Sparkles")}<span>Magic Class Kit</span></strong>${btn("Projects", "FolderOpen", "File")}${btn("findTools", "Search", "", "", "Find a tool (/)")}${btn("undo", "Undo2", "", "", "Undo", !historyStack.length)}${btn("redo", "Redo2", "", "", "Redo", !future.length)}<input id="title" value="${esc(project.name)}" aria-label="Project name"><small id="status" role="status">${saveLabel}</small>${btn("exportOptions", "Download", "Export")}${btn("sendLesson", "Upload", "Send lesson", "", "Send an editable lesson copy")}${btn("play", "Play", "Present", "white")}`;
-    head.insertBefore(toggle, head.querySelector("[data-act=exportOptions]"));
+    if(simpleStudio){
+      head.querySelector('[data-act="Projects"]').remove();
+      head.querySelector('[data-act="sendLesson"]').outerHTML=btn("moreStudio","Ellipsis","","","More tools");
+      head.insertBefore(toggle,head.querySelector('[data-act="play"]'));
+    }else head.insertBefore(toggle, head.querySelector("[data-act=exportOptions]"));
   }
   let area =
     '<div class="area"><div class="frame">' + scene(page()) + "</div></div>";
@@ -15869,9 +16018,10 @@ function draw() {
         "Next page",
         idx === live.pages.length - 1,
       ) +
-      btn("reset", "RotateCcw", "Reset page") +
-      btn("full", "Maximize", "Full screen") + soundMuteButton() + teacherRoom.controls() +
-      (sharedActivity ? "" : btn("exit", "X", teacherRoom.active ? "Save & exit" : fromProjects ? "Projects" : "Edit")) +
+      (simpleStudio && lesson && !sharedActivity ? btn("tool:pen","PenLine","Pen")+btn("tool:cover","SquareDashed","Cover")+btn("tool:fold","Ellipsis","Tools") : "")+
+      btn("reset", "RotateCcw", simpleStudio?"Reset":"Reset page") +
+      btn("full", "Maximize", "Full screen") + soundMuteButton() + (lessonTools.trial?"":savedLessons.controls()) +
+      (sharedActivity ? "" : btn("exit", "X", lessonTools.trial?"Back to builder":savedLessons.active ? "Save & exit" : fromProjects ? "Projects" : "Edit")) +
       "</footer>";
   } else {
     let bar = o
@@ -15897,7 +16047,7 @@ function draw() {
       : btn("settings", "Settings2", "Page settings") +
         btn("text", "Type", "Add text") +
         btn("dupPage", "Copy", "Duplicate page");
-    if (extra.length && o) bar = groupTools();
+    if (extra.length && o) bar = (simpleStudio?btn("tab:Design","Settings2","Selection"):"")+groupTools();
     if (cropping)
       bar =
         btn("cancelCrop", null, "Cancel", "outline") +
@@ -15906,9 +16056,9 @@ function draw() {
     const strip = [...document.querySelectorAll(".pageStrip .page")];
     main.innerHTML =
       "<nav>" +
-      Object.entries(tabs)
+      (simpleStudio ? studioNav() : Object.entries(tabs)
         .map(([k, i]) => btn(k, i, k, left === k ? "active" : ""))
-        .join("") +
+        .join("")) +
       "</nav>" +
       sidebar() +
       '<section><div class="bar">' +
@@ -15917,6 +16067,7 @@ function draw() {
       area +
       tools() +
       "<footer>" +
+      (simpleStudio?btn("Layers","Layers","Layers","outline"):"")+
       btn(
         "pageOverview",
         "Grid2X2",
@@ -16057,7 +16208,7 @@ function playPage(prior, resuming=false) {
   for (let o of page().items) if (o.scratch) coverScratch(o);
   mountLesson();
   if (prior) pageTransition(prior);
-  teacherRoom.mark();
+  savedLessons.mark();
   if(resuming) return;
   for (let o of page().items) if (o.auto && !o.hidden) animate(o, false, true);
 }
@@ -16076,10 +16227,12 @@ function act(key) {
     if (k === "cancelConnect") finishConnection();
     return;
   }
+  if(!playing && k==="tryDraft")return lessonTools.tryDraft();
+  if(!playing && studioActions(k,v))return;
   if(!playing && (k==="Create"||k==="make"))return workshop.route(k==="Create"?"design":v);
-  if (k === "Classroom" && !playing) return teacherRoom.dispatch("open");
-  if (k === "room") return teacherRoom.dispatch(v);
-  if (k === "exit" && teacherRoom.active) return teacherRoom.dispatch("exit");
+  if (k === "Lessons" && !playing) return savedLessons.dispatch("open");
+  if (k === "saved") return savedLessons.dispatch(v);
+  if (k === "exit" && savedLessons.active) return savedLessons.dispatch("exit");
   if (!playing && ["tab", "settings", "bgEdit", "text", "body", "bg"].includes(k))
     showSide("right");
   if (
@@ -16203,10 +16356,12 @@ function act(key) {
       );
       break;
     case "closeleft":
+      if(simpleStudio)right="";
       openShelf("");
       break;
     case "closeright":
       showSide("left");
+      if(simpleStudio) left="";
       right = "";
       render();
       break;
@@ -16246,7 +16401,8 @@ function act(key) {
       );
       break;
     case "tab":
-      right = v;
+      if(simpleStudio && right===v && $(".right:not([hidden])")) {right="";left="";}
+      else right = v;
       render();
       break;
     case "pick":
@@ -16339,6 +16495,7 @@ function act(key) {
       hoverEnd(false);
       clearHolds();
       stopKitSounds();
+      if (lessonTools.trial)return lessonTools.endTrial();
       if (previewOrigin) {
         switchMode(false);
         break;
@@ -16359,7 +16516,7 @@ function act(key) {
         lesson.mode = "select";
       }
       stopKitSounds();
-      live.pages[idx] = copy((teacherRoom.pack?.project || project).pages[idx]);
+      live.pages[idx] = copy((lessonTools.trial || savedLessons.pack?.project || project).pages[idx]);
       playPage();
       break;
     case "prev":
@@ -16615,14 +16772,13 @@ const node = (o) => $('.area [data-id="' + o.id + '"]');
 function show(o, hide = false, chain = []) {
   if (!o) return;
   o.hidden = hide;
-  teacherRoom.mark();
+  savedLessons.mark();
   if (hide) stopMotion(o);
   node(o).style.display = hide ? "none" : "";
   if (!hide && o.anim && (!o.tapPlay || o.auto)) animate(o, false, false, chain);
 }
 function interact(o) {
   if(o.school && lessonTools.tap(o))return;
-  teacherRoom.quiz(o);
   boardTap(o);
   if (o.widget === "unlock") return unlockPiece(o);
   tryPictureChange(o, "tap");

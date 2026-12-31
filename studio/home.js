@@ -84,6 +84,9 @@ function safeThumb(p, w) {
 function homeCard(p) {
   let m = library.desks[p.id],
     folder = library.projectFolders.find((f) => f.id === m.folder);
+  if(simpleStudio)return '<div class="deskCard"><button class="project" data-act="open:'+esc(p.id)+'" aria-label="Open '+esc(p.name)+'">'+safeThumb(p,clamp(Math.floor((innerWidth-360)/3),172,310))+'</button>'+
+    '<div class="spread"><strong>'+esc(p.name)+'</strong>'+btn("starProject:"+p.id,"Star","",m.star?"starred":"","Favorite")+btn("deskMore:"+p.id,"Ellipsis","","","Project options")+'</div>'+
+    '<div class="spread"><small>'+esc(folder?.name||"My projects")+" · "+(p.pages?.length||0)+" page"+(p.pages?.length===1?"":"s")+'</small>'+btn("presentDesk:"+p.id,"Play","Present")+'</div></div>';
   return `<div class="deskCard">
  <button class="project" aria-label="Open ${esc(p.name)}" data-act="open:${esc(p.id)}">${safeThumb(p, 204)}</button>
  <div class="spread"><strong>${esc(p.name)}</strong>${btn("starProject:" + p.id, "Star", "", m.star ? "starred" : "", m.star ? "Unfavorite" : "Favorite")}</div>
@@ -106,13 +109,18 @@ function homeResults() {
           homeView === "recent" ||
           m[homeView] === true ||
           m.folder === homeView) &&
-        p.name.toLowerCase().includes(homeQuery.toLowerCase().trim())
+        (p.name+" "+(library.projectFolders.find(f=>f.id===m.folder)?.name||"")).toLowerCase().includes(homeQuery.toLowerCase().trim())
       );
     })
     .sort(
       (a, b) =>
         (library.desks[b.id].used || 0) - (library.desks[a.id].used || 0),
     );
+  if(simpleStudio) {
+    const hide=!!homeQuery.trim() || homeView!=="recent";
+    $("#continueSlot").hidden=hide;
+    $("#startShelf").parentElement.hidden=hide;
+  }
   $("#startShelf").hidden = !!homeQuery.trim() || homeView !== "recent";
   $("#projectSection").textContent = homeQuery.trim() ? "Search results" :
     ({ recent: "Recent projects", star: "Favorites", template: "Templates", trash: "Trash" })[homeView]
@@ -143,6 +151,26 @@ function projects() {
  <details class="deskStorage" ${diskState === "failed" || diskRecoveryNotice ? "open" : ""}><summary>Where your work is saved</summary><p id="storageNote">${esc(storageNote())}</p><p>Use Import backup to bring in a Magic Class Kit file.</p></details></div></div></div>`;
   const again = dialog.open && document.activeElement?.dataset.act;
   dialog.innerHTML = html;
+  const desk=$("#desk"), nav=desk.querySelector(".deskNav");
+  nav.insertAdjacentHTML("beforeend",btn("layoutSwitch","PanelLeft",simpleStudio?"Expanded workspace":"Simplified workspace"));
+  if(simpleStudio){
+    const top=desk.firstElementChild, body=desk.querySelector(".deskBody");
+    $("#homeSearch").placeholder="Search projects and folders";
+    top.insertBefore($("#homeSearch"),top.lastElementChild);
+    top.insertBefore(nav.querySelector('[data-act=new]'),top.lastElementChild);
+    const recent=nav.querySelector('[data-act="deskView:recent"]');
+    recent.innerHTML=icon("Grid2X2")+"My projects";
+    recent.insertAdjacentHTML("afterend",btn("Lessons","History","Saved lessons"));
+    const heading=body.firstElementChild;
+    heading.prepend(nav.querySelector('[data-act=import]'));
+    heading.insertAdjacentHTML("afterbegin","<h2>My projects</h2>");
+    heading.insertAdjacentHTML("afterend",'<div id="continueSlot"></div>');
+    const starters=$("#startShelf");
+    const more=document.createElement("details");
+    more.innerHTML="<summary>Quick starts</summary>";
+    starters.before(more);more.append(starters);
+    savedLessons.latest($("#continueSlot"));
+  }
   dialog.showModal();
   if (again)
     dialog.querySelector('[data-act="' + CSS.escape(again) + '"]')?.focus();
