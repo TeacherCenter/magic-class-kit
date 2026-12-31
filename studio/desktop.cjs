@@ -4,6 +4,7 @@ const http = require("node:http"),
   fs = require("node:fs"),
   os = require("node:os"),
   path = require("node:path");
+const { youtubeRoute } = require("./desktop-youtube.cjs");
 const { pipeline } = require("node:stream/promises");
 const { randomUUID } = require("node:crypto");
 const host = "127.0.0.1",
@@ -256,6 +257,7 @@ const server = http.createServer((req, res) => {
   if ((req.headers["sec-fetch-site"] || "same-origin") !== "same-origin" ||
       !req.headers["x-kit"])
     return reply(404);
+  if (req.url.startsWith("/youtube/")) return void youtubeRoute(req, req.url, origin, reply);
   if (route === "PUT /library") {
     if (req.headers.origin !== origin) return reply(403);
     // One write at a time.

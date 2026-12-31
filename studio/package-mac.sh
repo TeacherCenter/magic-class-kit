@@ -1,12 +1,15 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
-out="$HOME/Applications/Magic Class Kit.app"
+out="${KIT_APP_OUT:-$HOME/Applications/Magic Class Kit.app}"
 mkdir -p "$HOME/Applications"
 if [[ -e "$out" && ! -f "$out/Contents/Resources/desktop.cjs" ]]; then exit 1; fi
 if [[ ! -e "$out" ]]; then osacompile -o "$out" launcher.applescript; fi
-cp desktop.cjs '../Magic Class Kit.html' "$out/Contents/Resources/"
 tmpdir=$(mktemp -d)
+trap 'rm -rf "$tmpdir"' EXIT
+xcrun swiftc -O youtube-keychain.swift -o "$tmpdir/youtube-keychain"
+codesign --force --sign - --identifier local.magicclasskit.youtube-keychain "$tmpdir/youtube-keychain"
+cp desktop.cjs desktop-youtube.cjs "$tmpdir/youtube-keychain" '../Magic Class Kit.html' "$out/Contents/Resources/"
 osacompile -o "$tmpdir/main.scpt" launcher.applescript
 cp "$tmpdir/main.scpt" "$out/Contents/Resources/Scripts/main.scpt"
 mkdir "$tmpdir/kit.iconset"

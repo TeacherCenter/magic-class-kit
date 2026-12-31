@@ -144,8 +144,8 @@ test('Mac alerts wait out brief problems, then repeat at most daily',()=>{
 const root = join(__dirname,'..');
 const isCheckout = fs.existsSync(join(root,'.git'));
 test('Project setup and GitHub checks are allowed without opening up similar paths',()=>{
-  for (const f of ['package.json','package-lock.json','.github/workflows/checks.yml']) assert(allowed(f),f);
-  for (const f of ['studio/package.json','settings.json','data.json','node_modules/a/package.json','.github/secrets.yml',
+  for (const f of ['package.json','package-lock.json','.github/workflows/checks.yml','studio/youtube-keychain.swift']) assert(allowed(f),f);
+  for (const f of ['studio/package.json','studio/other.swift','settings.json','data.json','node_modules/a/package.json','.github/secrets.yml',
     '.github/workflows/.env','.github/workflows/key.pem','.github/workflows/x/y.yml','.npmrc']) assert(!allowed(f),f);
 });
 test('Setup files are visible to Git while saved work stays ignored',{skip:!isCheckout},()=>{
@@ -153,7 +153,7 @@ test('Setup files are visible to Git while saved work stays ignored',{skip:!isCh
     try { execFileSync('git',['check-ignore','-q','--no-index',f],{cwd:root}); return true; }
     catch (e) { if (e.status === 1) return false; throw e; }
   };
-  for (const f of ['package.json','package-lock.json','.github/workflows/checks.yml']) assert(!ignored(f),f);
+  for (const f of ['package.json','package-lock.json','.github/workflows/checks.yml','studio/youtube-keychain.swift']) assert(!ignored(f),f);
   for (const f of ['Saved work.json','demo.magic.json','studio/package.json','node_modules/a.js']) assert(ignored(f),f);
 });
 test('Every committed file is one the Mac backup accepts',{skip:!isCheckout},()=>{

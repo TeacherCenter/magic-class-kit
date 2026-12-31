@@ -40,3 +40,10 @@ Saved boards live in the current Chrome profile on this Mac, separately from pro
 The first time Lessons opens with a previous Classroom database present, it copies only saved boards with no assigned participants. It leaves the old database unchanged. Names typed on a lesson page are still visible on that page. Activities and classroom tools such as calendar, attendance and schedules remain available.
 
 Student folders, assigned boards, observations, individual reports and protected classroom backup tools remain accessible in the previous build at ffca780 using the original profile and app address. Keep the profile and any .mckroom backups. This version does not open protected classroom files or synchronize boards with the previous build.
+
+
+### Remember YouTube search on your Mac
+
+Open **Media → YouTube → Search inside the editor**. Enter your existing YouTube Data API v3 key, leave **Remember on this Mac** checked, and choose **Connect**. The app checks the connection before saving the key in macOS Keychain, then reconnects when you reopen Magic Class Kit. Use **Test connection**, **Replace key**, or **Disconnect** from the same panel.
+
+The remembered key stays on this Mac and is not included in lessons, exports, or backups. The browser and iPad versions still use a tab-only key; pasting a video link never requires a key. A website-referrer-only key may not work with Mac Keychain mode because requests are made by the local Mac app rather than the browser. If Google rejects that key, leave **Remember on this Mac** unchecked to keep the existing browser-only connection.
